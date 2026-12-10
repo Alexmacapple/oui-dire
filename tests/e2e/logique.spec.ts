@@ -121,16 +121,16 @@ test("z02-001 : un démarrage dont la première écriture échoue rend le verrou
 });
 
 test("logic-004 : un échec du moteur pendant l'enregistrement ne bloque pas l'arrêt, et l'énoncé perdu est rattrapé", async ({ page }) => {
-  // Arrange : la première transcription définitive échoue, une seule fois
+  // Arrange : la première transcription définitive échoue, et sa nouvelle tentative aussi
   await openReady(page, ISOLATED);
   await page.evaluate(() => {
     type Engine = { transcribeChunk: (audio: unknown, options?: { timestamps?: boolean }) => Promise<unknown> };
     const { speech } = (globalThis as unknown as { ouiDire: { speech: Engine } }).ouiDire;
     const chunk = speech.transcribeChunk.bind(speech);
-    let failed = false;
+    let failures = 0;
     speech.transcribeChunk = async (audio, options) => {
-      if (options?.timestamps && !failed) {
-        failed = true;
+      if (options?.timestamps && failures < 2) {
+        failures++;
         throw new Error("moteur en panne");
       }
       return chunk(audio, options);
