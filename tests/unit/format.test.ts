@@ -1,7 +1,7 @@
 // L'écriture française des durées, des heures et des dates.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, dateParts, duration, hour, megabytes, spokenDuration } from "../../src/format.ts";
+import { clock, dateParts, duration, hour, megabytes, space, spokenDuration } from "../../src/format.ts";
 
 test("une durée s'écrit en minutes et secondes, avec les heures seulement s'il y en a", () => {
   assert.equal(duration(41), "00:41");
@@ -35,4 +35,10 @@ test("une date donne les morceaux du bloc-date", () => {
 test("une taille s'écrit en mégaoctets, avec une décimale sous 10 Mo", () => {
   assert.equal(megabytes(71_200_000), "71 Mo");
   assert.equal(megabytes(400_000), "0,4 Mo");
+});
+
+test("l'espace occupé ne s'affiche jamais « 0 Mo »", () => {
+  assert.equal(space(1_200), "moins de 0,1 Mo");
+  assert.equal(space(190_000), "0,2 Mo");
+  assert.equal(space(115_200_000), "115 Mo");
 });

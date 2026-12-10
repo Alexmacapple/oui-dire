@@ -4,16 +4,16 @@
 import { SAMPLE_RATE } from "./audio.ts";
 import { catchUp, markInterrupted } from "./catchup.ts";
 import type { CatchUpProgress } from "./catchup.ts";
-import { clock, dateParts, duration, fullDate, hour, spokenDuration } from "./format.ts";
+import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } from "./format.ts";
 import { onHold } from "./hold.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
-import { BusyError, MicrophoneError, Recording } from "./recorder.ts";
+import { BusyError, MicrophoneError, Recording, recordingInProgress } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { backlogSeconds, sessionBlocks, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
+import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
-import { getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
+import { deleteAudio, deleteSession, getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
 import { loadModel } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -138,7 +138,7 @@ function sessionItem(session: Session): HTMLLIElement {
   const block = span("session-date", "");
   block.append(span("session-date__day figures", date.day), span("session-date__month", date.shortMonth));
   const meta = span("session-meta", "");
-  meta.append(span("", hour(session.createdAt)), span("figures", duration(sessionSeconds(session))));
+  meta.append(span("", hour(session.createdAt)), span("figures", duration(sessionSeconds(session))), span("session-space", space(sessionBytes(session))));
   const state = sessionState(session);
   if (state !== "done") {
     const label = span("state state--interrupted", "");
@@ -165,11 +165,28 @@ async function renderHome(focus: boolean): Promise<void> {
   element("sessions-title").textContent = sessions.length === 0 ? "Aucune séance" : sessions.length === 1 ? "1 séance" : `${sessions.length} séances`;
   element("sessions").replaceChildren(...sessions.map(sessionItem));
   element("sessions-empty").hidden = sessions.length > 0;
+  const occupied = element("sessions-space");
+  occupied.hidden = sessions.length === 0;
+  occupied.textContent = `Espace occupé : ${space(sessions.reduce((total, session) => total + sessionBytes(session), 0))}`;
+  element("storage-notice").hidden = await storagePersisted();
   const warning = element("sessions-unreadable");
   warning.hidden = unreadable === 0;
   warning.textContent = unreadable === 0 ? "" : unreadable === 1
     ? "1 séance a été enregistrée par une version plus récente de l'app et n'est pas affichée. Elle est conservée."
     : `${unreadable} séances ont été enregistrées par une version plus récente de l'app et ne sont pas affichées. Elles sont conservées.`;
+}
+
+/** Le navigateur a-t-il garanti de ne pas effacer les données de l'app de lui-même ? Demandé une fois par ouverture. */
+let persistence: Promise<boolean> | null = null;
+function storagePersisted(): Promise<boolean> {
+  persistence ??= (async () => {
+    try {
+      return (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    } catch {
+      return false; // pas de gestion du stockage dans ce navigateur : rien n'est garanti
+    }
+  })();
+  return persistence;
 }
 
 // --- Séance ---
@@ -237,14 +254,13 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   // juste après l'arrêt : la copie proposée pour une dictée courte, le rappel du partage pour une réunion
   let proposal = null;
   if (justStopped === session.id) {
-    const persisted = (await navigator.storage?.persisted?.().catch(() => false)) ?? false;
-    proposal = afterStop(seconds, hasText, persisted);
+    proposal = afterStop(seconds, hasText, await storagePersisted());
   }
   element("after-stop").hidden = !proposal;
   element("after-stop-text").textContent = proposal?.message ?? "";
 
-  const audible = session.pieces.filter((piece) => !piece.audioDeleted && piece.slices > 0);
-  element("session-audio").hidden = audible.length === 0;
+  element("session-audio").hidden = !hasAudio(session);
+  await renderManage(session);
   releaseAudio();
   audio.dataset.session = session.id;
   position.max = String(Math.floor(seconds));
@@ -278,6 +294,87 @@ async function shareSession(): Promise<void> {
     showFailure(`Le partage a échoué : ${(error as Error).message}`);
   }
 }
+
+// --- Espace et suppression ---
+
+type Deletion = "audio" | "session";
+let pendingDeletion: Deletion | null = null;
+
+function closeDeletion(): void {
+  pendingDeletion = null;
+  element("delete-confirm").hidden = true;
+  element("delete-audio").setAttribute("aria-expanded", "false");
+  element("delete-session").setAttribute("aria-expanded", "false");
+}
+
+/** Aucune suppression pendant un enregistrement, où qu'il tourne : dans cet onglet ou dans un autre. */
+async function renderManage(session: Session): Promise<void> {
+  closeDeletion();
+  const audio = audioBytes(session);
+  element("session-space").textContent = audio > 0
+    ? `Cette séance occupe ${space(sessionBytes(session))}, dont ${space(audio)} d'audio.`
+    : `Cette séance occupe ${space(sessionBytes(session))}. Son audio ${session.pieces.some((piece) => piece.audioDeleted) ? "a été supprimé" : "n'a pas été conservé"} : il ne peut pas être réécouté.`;
+  const locked = await recordingInProgress();
+  element("manage-locked").hidden = !locked;
+  element<HTMLButtonElement>("delete-audio").hidden = audio === 0;
+  element<HTMLButtonElement>("delete-audio").disabled = locked;
+  element<HTMLButtonElement>("delete-session").disabled = locked;
+}
+
+async function askDeletion(kind: Deletion): Promise<void> {
+  const session = shownSession && (await getSession(shownSession.id));
+  if (!session) return;
+  if (await recordingInProgress()) {
+    await renderManage(session); // un enregistrement a démarré depuis l'affichage : les actions se ferment
+    return;
+  }
+  pendingDeletion = kind;
+  const title = element("delete-confirm-title");
+  title.textContent = kind === "audio"
+    ? "Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible."
+    : "Supprimer cette séance, son texte et son audio ? Rien ne permettra de les retrouver.";
+  const late = Math.round(backlogSeconds(session));
+  const warning = element("delete-warning");
+  warning.hidden = !(kind === "audio" && late > 0);
+  warning.textContent = `Attention : ${spokenDuration(late)} d'audio ne sont pas encore transcrites. Sans cet audio, leur texte ne pourra plus être obtenu.`;
+  element("delete-confirm").hidden = false;
+  element(kind === "audio" ? "delete-audio" : "delete-session").setAttribute("aria-expanded", "true");
+  title.focus();
+}
+
+async function confirmDeletion(): Promise<void> {
+  const kind = pendingDeletion;
+  const session = shownSession;
+  if (!kind || !session) return;
+  try {
+    if (await recordingInProgress()) {
+      await renderManage(session);
+      return;
+    }
+    if (kind === "audio") {
+      await deleteAudio(session.id);
+      announce("Audio supprimé. Le texte est gardé.");
+      await renderSession(session.id, false);
+      element("manage-title").scrollIntoView({ block: "nearest" });
+    } else {
+      await deleteSession(session.id);
+      shownSession = null;
+      announce("Séance supprimée.");
+      navigate("#");
+    }
+  } catch (error) {
+    showFailure(`La suppression a échoué : ${(error as Error).message}`);
+  }
+}
+
+element("delete-audio").addEventListener("click", () => void askDeletion("audio"));
+element("delete-session").addEventListener("click", () => void askDeletion("session"));
+element("delete-yes").addEventListener("click", () => void confirmDeletion());
+element("delete-no").addEventListener("click", () => {
+  const origin = element(pendingDeletion === "audio" ? "delete-audio" : "delete-session");
+  closeDeletion();
+  origin.focus();
+});
 
 element("copy").addEventListener("click", () => void copySession());
 element("share").addEventListener("click", () => void shareSession());

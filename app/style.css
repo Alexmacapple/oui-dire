@@ -820,3 +820,33 @@ select {
 #session-catch-up progress {
   width: 100%;
 }
+
+/* Espace et suppression, au bas d'une séance : loin des actions courantes, et toujours en deux gestes. */
+
+.manage {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+
+.delete-confirm {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.delete-confirm p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.delete-confirm p:focus {
+  outline: none;
+}
+
+.delete-confirm .delete-confirm__warning {
+  font-weight: 400;
+}

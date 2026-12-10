@@ -1,7 +1,7 @@
 // Ticket #9 : copier et partager le texte d'une séance ; ce que l'app propose à l'arrêt.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, fakeMicDone, ISOLATED, openReady, outbox, putStoredSession, startRecording, stopRecording, useFakeMic, watchOutbox } from "../support/app.ts";
+import { dictate, expectReady, fakeMicDone, ISOLATED, openReady, outbox, putStoredSession, setStoragePersistence, startRecording, stopRecording, useFakeMic, watchOutbox } from "../support/app.ts";
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 9, hours, minutes).getTime();
 
@@ -91,9 +91,7 @@ test("à l'arrêt d'une dictée courte, la copie est proposée immédiatement", 
 
 test("à l'arrêt d'une réunion, le partage est rappelé fermement quand le stockage n'est pas garanti, sans bloquer l'usage", async ({ page }) => {
   // Arrange : un navigateur qui n'a pas accordé le stockage persistant, et une séance de plus d'une minute
-  await page.addInitScript(() => {
-    Object.defineProperty(StorageManager.prototype, "persisted", { configurable: true, value: async () => false });
-  });
+  await setStoragePersistence(page, false);
   await watchOutbox(page, { share: true });
   await openReady(page, ISOLATED);
   await useFakeMic(page, "fr-deux-voix.wav");

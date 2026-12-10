@@ -2,9 +2,9 @@
 // sans avoir eu le temps de le transcrire (l'arriéré).
 import { SAMPLE_RATE } from "./audio.ts";
 import { recordingInProgress } from "./recorder.ts";
-import { backlogSeconds, pieceBacklogSeconds } from "./sessions.ts";
+import { backlogSeconds, NEGLIGIBLE_BACKLOG_SECONDS, pieceBacklogSeconds } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
-import { putSession, readPieceAudio, toFloat32 } from "./store.ts";
+import { amendSession, putSession, readPieceAudio, toFloat32 } from "./store.ts";
 import { transcribeFile } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -46,6 +46,7 @@ export async function catchUp(speech: Speech, session: Session, onProgress: (pro
       const from = piece.transcribedSeconds;
       const stored = await readPieceAudio(session.id, piece.id);
       const audio = toFloat32(stored.subarray(Math.round(from * SAMPLE_RATE)));
+      if (audio.length < NEGLIGIBLE_BACKLOG_SECONDS * SAMPLE_RATE) continue; // l'audio a été supprimé entre-temps
       const segments = await transcribeFile(speech, audio, {
         language: session.language,
         onProgress: (seconds) => onProgress({ doneSeconds: doneBefore + Math.min(late, seconds), totalSeconds }),
@@ -54,7 +55,17 @@ export async function catchUp(speech: Speech, session: Session, onProgress: (pro
         if (segment.text.trim()) piece.segments.push({ start: from + segment.start, end: from + segment.end, text: segment.text });
       }
       piece.transcribedSeconds = piece.savedSeconds;
-      await putSession(session);
+      // le texte est reporté dans la fiche du stockage, pas réécrit par-dessus : si l'audio ou la séance ont été
+      // supprimés pendant la transcription, la suppression tient
+      const written = await amendSession(session.id, (stored) => {
+        const target = stored.pieces.find((candidate) => candidate.id === piece.id);
+        if (!target) return;
+        target.segments = piece.segments;
+        target.transcribedSeconds = piece.transcribedSeconds;
+      });
+      if (!written) return; // la séance a été supprimée
+      const kept = written.pieces.find((candidate) => candidate.id === piece.id);
+      if (kept) Object.assign(piece, { audioDeleted: kept.audioDeleted, slices: kept.slices });
       doneBefore += late;
       onProgress({ doneSeconds: doneBefore, totalSeconds });
     }

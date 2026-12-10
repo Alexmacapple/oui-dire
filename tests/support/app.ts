@@ -243,3 +243,44 @@ export async function watchOutbox(page: Page, options: { share: boolean }): Prom
 export async function outbox(page: Page): Promise<{ copied: string[]; shared: { title?: string; text?: string }[] }> {
   return page.evaluate(() => (window as unknown as { outbox: { copied: string[]; shared: { title?: string; text?: string }[] } }).outbox);
 }
+
+/** Écrit une tranche d'audio (du silence) dans le stockage, sans passer par l'app. */
+export async function putStoredSlice(page: Page, sessionId: string, pieceId: string, index: number, seconds: number): Promise<void> {
+  await page.evaluate(([session, piece, rank, bytes]) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("oui-dire");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const transaction = open.result.transaction("slices", "readwrite");
+      transaction.objectStore("slices").put(new ArrayBuffer(bytes as number), [session, piece, rank]);
+      transaction.oncomplete = () => {
+        open.result.close();
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }), [sessionId, pieceId, index, seconds * 32_000] as const);
+}
+
+/** Le nombre de tranches d'audio présentes dans le stockage, toutes séances confondues. */
+export async function storedSliceCount(page: Page): Promise<number> {
+  return page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const open = indexedDB.open("oui-dire");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const count = open.result.transaction("slices").objectStore("slices").count();
+      count.onsuccess = () => {
+        open.result.close();
+        resolve(count.result);
+      };
+      count.onerror = () => reject(count.error);
+    };
+  }));
+}
+
+/** Fixe la réponse du navigateur à la demande de stockage persistant. */
+export async function setStoragePersistence(page: Page, granted: boolean): Promise<void> {
+  await page.addInitScript((value) => {
+    Object.defineProperty(StorageManager.prototype, "persisted", { configurable: true, value: async () => value });
+    Object.defineProperty(StorageManager.prototype, "persist", { configurable: true, value: async () => value });
+  }, granted);
+}

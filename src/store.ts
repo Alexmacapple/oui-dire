@@ -2,7 +2,7 @@
 // indépendantes de quelques secondes. Une tranche est validée par sa propre transaction, avec la fiche de la
 // séance : une coupure ne perd que la tranche en cours d'accumulation, rien de ce qui est déjà écrit.
 // L'audio est du PCM 16 bits mono à 16 kHz (32 ko par seconde).
-import { migrate, NewerSchemaError } from "./sessions.ts";
+import { dropAudio, migrate, NewerSchemaError } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 
 const DB_NAME = "oui-dire";
@@ -10,8 +10,7 @@ const DB_VERSION = 1;
 const SESSIONS = "sessions";
 const SLICES = "slices";
 
-/** Octets d'audio par seconde enregistrée. */
-export const AUDIO_BYTES_PER_SECOND = 32_000;
+export { AUDIO_BYTES_PER_SECOND } from "./sessions.ts";
 
 function settled<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -78,6 +77,25 @@ export async function putSession(session: Session): Promise<void> {
   await committed(transaction);
 }
 
+/**
+ * Modifie la fiche stockée d'une séance dans une seule transaction : lue, changée, réécrite. C'est la fiche du
+ * stockage qui est changée, pas une copie gardée en mémoire : une suppression faite entre-temps (audio, séance)
+ * n'est pas défaite. Rend la fiche réécrite, ou null si la séance n'existe plus.
+ */
+export async function amendSession(id: string, change: (stored: Session) => void): Promise<Session | null> {
+  const db = await database();
+  const transaction = db.transaction(SESSIONS, "readwrite");
+  const done = committed(transaction);
+  const store = transaction.objectStore(SESSIONS);
+  const stored: Session | undefined = await settled(store.get(id));
+  if (stored) {
+    change(stored);
+    store.put(stored);
+  }
+  await done;
+  return stored ?? null;
+}
+
 /** Écrit une tranche d'audio et la fiche de la séance qui la compte, dans la même transaction. */
 export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
   const db = await database();
@@ -104,13 +122,20 @@ export async function readPieceAudio(sessionId: string, pieceId: string): Promis
   return audio;
 }
 
-/** Supprime l'audio d'une séance (toutes ses tranches) et enregistre la fiche mise à jour. */
-export async function deleteAudio(session: Session): Promise<void> {
+/** Supprime l'audio d'une séance (toutes ses tranches) en gardant sa fiche, donc son texte. Rend la fiche réécrite. */
+export async function deleteAudio(sessionId: string): Promise<Session | null> {
   const db = await database();
   const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
-  transaction.objectStore(SLICES).delete(sessionRange(session.id));
-  transaction.objectStore(SESSIONS).put(session);
-  await committed(transaction);
+  const done = committed(transaction);
+  const sessions = transaction.objectStore(SESSIONS);
+  const stored: Session | undefined = await settled(sessions.get(sessionId));
+  if (stored) {
+    dropAudio(stored);
+    sessions.put(stored);
+    transaction.objectStore(SLICES).delete(sessionRange(sessionId));
+  }
+  await done;
+  return stored ?? null;
 }
 
 /** Supprime une séance, fiche et audio. */

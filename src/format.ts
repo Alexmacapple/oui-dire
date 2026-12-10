@@ -50,6 +50,11 @@ export function fullDate(time: number): string {
   return part(time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
+/** L'espace occupé, tel qu'on l'affiche : jamais « 0 Mo » pour quelque chose qui existe. */
+export function space(bytes: number): string {
+  return bytes < 50_000 ? "moins de 0,1 Mo" : megabytes(bytes);
+}
+
 /** Une taille en mégaoctets, à la française : « 71 Mo », « 0,4 Mo ». */
 export function megabytes(bytes: number): string {
   const value = bytes / 1e6;

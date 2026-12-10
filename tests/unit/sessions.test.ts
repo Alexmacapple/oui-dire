@@ -1,7 +1,7 @@
 // Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backlogSeconds, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionExcerpt, sessionSeconds, sessionState, sessionText } from "../../src/sessions.ts";
+import { audioBytes, backlogSeconds, dropAudio, hasAudio, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionState, sessionText } from "../../src/sessions.ts";
 import type { Piece, PieceState, Session } from "../../src/sessions.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 13, 2);
@@ -101,4 +101,27 @@ test("une séance au format 0 est migrée sans perdre son texte ni sa durée", (
 
 test("une séance d'un format plus récent que l'app est refusée, pas abîmée", () => {
   assert.throws(() => migrate({ schema: SCHEMA_VERSION + 1 }), NewerSchemaError);
+});
+
+test("l'espace d'une séance est celui de son audio, à 32 ko par seconde, plus sa fiche", () => {
+  const recorded = session(piece("done", { savedSeconds: 60, slices: 12, segments: [{ start: 0, end: 2, text: "Bonjour." }] }));
+  assert.equal(audioBytes(recorded), 1_920_000);
+  const record = sessionBytes(recorded) - audioBytes(recorded);
+  assert.ok(record > 100 && record < 2000, `la fiche pèse ${record} octets`);
+  assert.equal(hasAudio(recorded), true);
+});
+
+test("retirer l'audio garde le texte et la durée, et ne compte plus d'audio", () => {
+  const recorded = session(piece("interrupted", { savedSeconds: 60, slices: 12, segments: [{ start: 0, end: 2, text: "Bonjour." }] }), piece("done", { savedSeconds: 30, slices: 6 }));
+  dropAudio(recorded);
+  assert.equal(audioBytes(recorded), 0);
+  assert.equal(hasAudio(recorded), false);
+  assert.equal(sessionSeconds(recorded), 90);
+  assert.equal(recorded.pieces[0].segments[0].text, "Bonjour.");
+  assert.deepEqual(recorded.pieces.map((each) => [each.audioDeleted, each.slices]), [[true, 0], [true, 0]]);
+  assert.equal(backlogSeconds(recorded), 0, "sans audio, plus rien à rattraper");
+});
+
+test("un morceau sans tranche sauvegardée n'a pas d'audio", () => {
+  assert.equal(hasAudio(session(piece("done", { savedSeconds: 0, slices: 0 }))), false);
 });

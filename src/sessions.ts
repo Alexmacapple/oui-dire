@@ -45,6 +45,34 @@ export function sessionState(session: Session): SessionState {
   return "done";
 }
 
+/** Octets d'audio par seconde enregistrée : PCM 16 bits mono à 16 kHz (voir docs/adr/0001-format-audio.md). */
+export const AUDIO_BYTES_PER_SECOND = 32_000;
+
+const pieceHasAudio = (piece: Piece) => !piece.audioDeleted && piece.slices > 0;
+
+/** La séance a-t-elle encore de l'audio à réécouter ? */
+export function hasAudio(session: Session): boolean {
+  return session.pieces.some(pieceHasAudio);
+}
+
+/** L'espace occupé par l'audio d'une séance, en octets. */
+export function audioBytes(session: Session): number {
+  return session.pieces.reduce((total, piece) => total + (pieceHasAudio(piece) ? Math.round(piece.savedSeconds * AUDIO_BYTES_PER_SECOND) : 0), 0);
+}
+
+/** L'espace occupé par une séance, en octets : son audio et sa fiche (le texte). */
+export function sessionBytes(session: Session): number {
+  return audioBytes(session) + new TextEncoder().encode(JSON.stringify(session)).length;
+}
+
+/** Retire l'audio d'une séance, sur place : le texte et les durées restent, la réécoute n'est plus possible. */
+export function dropAudio(session: Session): void {
+  for (const piece of session.pieces) {
+    piece.audioDeleted = true;
+    piece.slices = 0;
+  }
+}
+
 /** La durée enregistrée d'une séance, en secondes, tous morceaux confondus. */
 export function sessionSeconds(session: Session): number {
   return session.pieces.reduce((total, piece) => total + piece.savedSeconds, 0);

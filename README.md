@@ -57,6 +57,16 @@ Perte mesurée à la coupure (test « un rechargement brutal… », 10 décembre
 
 Un reste d'audio non transcrit de moins d'une demi-seconde n'est pas rattrapé : donné au modèle, un reste de 63 ms de silence lui faisait écrire une phrase inventée.
 
+## Espace et suppression
+
+L'accueil affiche l'espace occupé par les séances, au total et par séance ; l'écran d'une séance le détaille. L'espace est calculé depuis la fiche (durée d'audio sauvegardée à 32 ko par seconde, plus la fiche elle-même), sans lire l'audio.
+
+Au bas d'une séance, « Supprimer l'audio » garde le texte et rend la réécoute impossible ; « Supprimer la séance » retire tout. Les deux demandent une confirmation. Si une partie de l'audio n'est pas encore transcrite, la confirmation avertit que son texte sera perdu. Pendant un enregistrement, dans cet onglet ou dans un autre, aucune suppression n'est possible.
+
+L'app demande au navigateur un stockage persistant à chaque ouverture. S'il ne l'accorde pas, l'accueil le signale : le navigateur peut alors effacer les séances de lui-même.
+
+Le format de l'audio (PCM 16 bits, 16 kHz, mono, 115 Mo par heure) est justifié par une mesure dans `docs/adr/0001-format-audio.md`, reproductible par `node scripts/measure-audio-formats.mjs`.
+
 ## Copier et partager
 
 Le texte ne quitte le téléphone que par un geste de l'utilisateur, sur l'écran d'une séance (`src/share.ts`) : « Copier » le met dans le presse-papiers, « Partager le texte » ouvre la feuille de partage du système (Mail, Notes, Messages…). Sans feuille de partage, le texte est copié à la place et l'app le dit. Le texte partagé est le texte brut de la séance, avec un repère `[Coupure de … à …]` entre deux morceaux.
