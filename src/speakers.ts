@@ -3,7 +3,8 @@
 // engine/speakers.ts ; ici, le lien avec les séances stockées.
 import { SAMPLE_RATE } from "./audio.ts";
 import { amendSession, getSession, readPieceAudio, toFloat32 } from "./store.ts";
-import type { Session } from "./sessions.ts";
+import { applySpeakers, speakerPieces, speakerWork } from "./sessions.ts";
+import type { FoundSpeakers, Session } from "./sessions.ts";
 import { loadVoiceModel, Speakers } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -19,37 +20,28 @@ export async function identifySpeakers(sessionId: string, speech: Speech, onStep
   const session = await getSession(sessionId);
   if (!session) return null;
   const speakers = new Speakers(); // un seul état pour toute la séance : les numéros tiennent d'un morceau à l'autre
-  const total = session.pieces.reduce((count, piece) => count + piece.segments.length, 0);
+  const total = speakerWork(session); // seuls les morceaux qui gardent leur audio sont écoutés
   let done = 0;
   onStep({ kind: "voices", done, total });
-  const found = new Map<string, { start: number; speaker: number }[]>();
-  for (const piece of session.pieces) {
-    if (piece.audioDeleted || piece.slices === 0 || piece.segments.length === 0) continue;
-    const audio = toFloat32(await readPieceAudio(session.id, piece.id));
-    const seconds = audio.length / SAMPLE_RATE;
+  const found: FoundSpeakers = new Map();
+  for (const piece of speakerPieces(session)) {
+    // l'audio du morceau reste en PCM 16 bits (115 Mo pour une heure) : seul l'extrait d'une phrase passe en Float32
+    const pcm = await readPieceAudio(session.id, piece.id);
+    const seconds = pcm.length / SAMPLE_RATE;
     const labels: { start: number; speaker: number }[] = [];
     for (const segment of piece.segments) {
       // un énoncé à la fois, borné à l'audio réellement gardé : un énoncé sans audio prend la voix du précédent
       const end = Math.min(segment.end, seconds);
       const start = Math.min(segment.start, end);
       const [label] = await speakers.label([{ start, end }], (from, to) =>
-        voice.embed(audio.slice(Math.floor(from * SAMPLE_RATE), Math.min(audio.length, Math.ceil(to * SAMPLE_RATE)))),
+        voice.embed(toFloat32(pcm.subarray(Math.floor(from * SAMPLE_RATE), Math.min(pcm.length, Math.ceil(to * SAMPLE_RATE))))),
       );
       labels.push({ start: segment.start, speaker: label.speaker });
       onStep({ kind: "voices", done: ++done, total });
     }
     found.set(piece.id, labels);
   }
-  return amendSession(sessionId, (stored) => {
-    stored.speakers = true;
-    for (const piece of stored.pieces) {
-      const labels = found.get(piece.id);
-      // la fiche a pu changer pendant le calcul : un numéro ne va qu'à l'énoncé pour lequel il a été trouvé
-      piece.segments.forEach((segment, index) => {
-        if (labels?.[index]?.start === segment.start) segment.speaker = labels[index].speaker;
-      });
-    }
-  });
+  return amendSession(sessionId, (stored) => applySpeakers(stored, found));
 }
 
 /** Ne plus afficher les locuteurs d'une séance. Les numéros trouvés restent dans la fiche, sans effet. */

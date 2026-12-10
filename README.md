@@ -115,7 +115,7 @@ Sur `localhost` et `127.0.0.1`, l'app lit le modèle dans le miroir local ; aill
 
 ## Locuteurs, derrière un drapeau
 
-L'identification de qui parle est livrée masquée : sans le drapeau, rien dans l'interface n'en parle. `?locuteurs=1` l'allume sur l'appareil (et `?locuteurs=0` l'éteint) ; la décision de l'activer pour tous revient au protocole `docs/protocoles/locuteurs-iphone.md`.
+L'identification de qui parle est livrée masquée : sans le drapeau, rien dans l'interface n'en parle. `?locuteurs=1` l'allume sur l'appareil, durablement, même pour les ouvertures suivantes sans paramètre (et `?locuteurs=0` l'éteint) ; la décision de l'activer pour tous revient au protocole `docs/protocoles/locuteurs-iphone.md`.
 
 Drapeau allumé, l'écran d'une séance propose « Identifier les locuteurs », désactivé par défaut. L'app télécharge alors le modèle de voix WeSpeaker (27 Mo, épinglé par taille et sha256 dans `app/assets/voice-model.json`), calcule une empreinte de la voix de chaque énoncé à partir de l'audio gardé (`src/speakers.ts`), regroupe les empreintes proches (`src/engine/speakers.ts`, repris d'Earshot) et inscrit un numéro de locuteur sur chaque énoncé. Le texte est alors découpé en « Locuteur 1 », « Locuteur 2 », que l'on renomme ; le nom vaut pour l'écran, la copie et le partage.
 

@@ -127,6 +127,84 @@ export function sessionSpeakers(session: Session): number[] {
   return [...found].sort((a, b) => a - b);
 }
 
+/** Les morceaux dont les voix peuvent être écoutées : leur audio est gardé et ils ont du texte. */
+export function speakerPieces(session: Session): Piece[] {
+  return session.pieces.filter((piece) => pieceHasAudio(piece) && piece.segments.length > 0);
+}
+
+/** Le nombre d'énoncés que l'identification écoutera : ceux des morceaux traités, pas ceux sans audio. */
+export function speakerWork(session: Session): number {
+  return speakerPieces(session).reduce((count, piece) => count + piece.segments.length, 0);
+}
+
+/** Les voix ont été distinguées, mais un énoncé écoutable n'a pas de locuteur (texte ajouté par une reprise). */
+export function speakersMissing(session: Session): boolean {
+  return session.speakers && speakerPieces(session).some((piece) => piece.segments.some((segment) => segment.text.trim() !== "" && segment.speaker === undefined));
+}
+
+/** Le locuteur trouvé pour chaque énoncé d'un morceau, dans l'ordre, avec le début de l'énoncé écouté. */
+export type FoundSpeakers = Map<string, { start: number; speaker: number }[]>;
+
+/**
+ * Inscrit dans une fiche les locuteurs trouvés, sur place. Les morceaux traités perdent d'abord tous leurs anciens
+ * numéros : aucun ne survit à une nouvelle identification. La fiche a pu changer pendant le calcul : un numéro ne
+ * va qu'à l'énoncé pour lequel il a été trouvé.
+ */
+export function applySpeakers(stored: Session, found: FoundSpeakers): void {
+  stored.speakers = true;
+  for (const piece of stored.pieces) {
+    const labels = found.get(piece.id);
+    if (!labels) continue;
+    piece.segments.forEach((segment, index) => {
+      delete segment.speaker;
+      if (labels[index]?.start === segment.start) segment.speaker = labels[index].speaker;
+    });
+  }
+}
+
+/** Ce que la section des locuteurs montre pour une séance. */
+export type SpeakersControls = {
+  hint: string;
+  /** le bouton « Identifier les locuteurs » */
+  identify: "hidden" | "disabled" | "enabled";
+  /** les champs de renommage et « Ne plus afficher les locuteurs » */
+  names: boolean;
+  /** la barre de progression du calcul */
+  working: boolean;
+};
+
+/**
+ * ready : le moteur est chargé. identifying : l'id de la séance dont les voix sont en cours d'identification dans
+ * cet onglet, ou null. Une identification qui tourne pour une autre séance ne change rien à celle-ci.
+ */
+export function speakersControls(session: Session, ready: boolean, identifying: string | null): SpeakersControls {
+  const here = identifying === session.id;
+  const recording = sessionState(session) === "recording";
+  const late = backlogSeconds(session) > 0;
+  const missing = speakersMissing(session);
+  const shown = session.speakers;
+  const possible = hasAudio(session) && !late && ready && !recording && !here;
+  const hint = here
+    ? "Écoute des voix en cours. La reprise de l'enregistrement attend la fin."
+    : recording
+      ? "Cette séance est en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app : les locuteurs se règlent après l'arrêt."
+      : shown && !missing
+        ? "Chaque paragraphe du texte porte le nom de la voix qui le dit. Un nom donné ici le remplace partout, y compris dans le texte copié ou partagé."
+        : !hasAudio(session)
+          ? "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées."
+          : late
+            ? "Disponible quand tout l'audio de la séance sera transcrit."
+            : missing
+              ? "Une partie du texte, ajoutée depuis la dernière identification, n'a pas de locuteur. « Identifier les locuteurs » écoute de nouveau toute la séance : vérifiez ensuite les noms donnés."
+              : "L'app peut distinguer les voix de cette séance et découper le texte en « Locuteur 1 », « Locuteur 2 »…, à renommer ensuite. Cela demande l'audio de la séance.";
+  return {
+    hint,
+    identify: shown && !missing && !here ? "hidden" : possible ? "enabled" : "disabled",
+    names: shown && !recording,
+    working: here,
+  };
+}
+
 /** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */
 export const PARAGRAPH_PAUSE_SECONDS = 2;
 

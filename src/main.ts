@@ -13,10 +13,11 @@ import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording, recordingInProgress } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName } from "./sessions.ts";
+import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { hideSpeakers, identifySpeakers, renameSpeaker } from "./speakers.ts";
+import type { SpeakersStep } from "./speakers.ts";
 import { deleteAudio, deleteSession, getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
 import { loadModel, modelStatus } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
@@ -289,28 +290,55 @@ function renderSessionText(session: Session): boolean {
 
 // --- Locuteurs (derrière le drapeau : sans lui, la section reste masquée et rien d'autre n'en parle) ---
 
-let identifying = false;
+/** l'id de la séance dont les voix sont en cours d'identification dans cet onglet, et sa dernière étape */
+let identifying: string | null = null;
+let identifyingStep: SpeakersStep | null = null;
+
+// la mention de WeSpeaker, page À propos, ne décrit la fonction que drapeau allumé
+if (speakersEnabled) {
+  element("credit-wespeaker").append(" Un modèle qui distingue les voix, pour l'identification des locuteurs, encore à l'essai ; il n'est téléchargé qu'à sa première utilisation.");
+}
+
+function renderSpeakersStep(): void {
+  const step = identifyingStep;
+  const bar = element<HTMLProgressElement>("speakers-progress");
+  const label = element("speakers-progress-label");
+  if (!step) {
+    label.textContent = "Préparation";
+    bar.max = 1;
+    bar.value = 0;
+  } else if (step.kind === "model") {
+    label.textContent = `Modèle de voix : ${megabytes(step.got)} Mo sur ${megabytes(step.total)} Mo`;
+    bar.max = Math.max(1, step.total);
+    bar.value = step.got;
+  } else {
+    label.textContent = `Écoute des voix : ${step.done} énoncés sur ${step.total}`;
+    bar.max = Math.max(1, step.total);
+    bar.value = step.done;
+  }
+}
+
+/** Le bouton qui avait le focus a disparu : le focus va au bouton qui l'a remplacé, sinon au message d'état. */
+function refocusSpeakers(): void {
+  const next = [element<HTMLButtonElement>("speakers-on"), element<HTMLButtonElement>("speakers-off")].find((button) => !button.hidden && !button.disabled);
+  (next ?? element("speakers-status")).focus();
+}
 
 function renderSpeakers(session: Session): void {
+  // pas de reprise pendant que les voix de cette séance sont écoutées : l'enregistreur réécrirait la fiche sans elles
+  element<HTMLButtonElement>("resume").disabled = identifying === session.id;
   const section = element("speakers");
   section.hidden = !speakersEnabled;
   if (!speakersEnabled) return;
-  const shown = session.speakers;
-  const late = backlogSeconds(session) > 0;
-  const possible = hasAudio(session) && !late && speech !== null && sessionState(session) !== "recording";
-  element("speakers-hint").textContent = shown
-    ? "Chaque paragraphe du texte porte le nom de la voix qui le dit. Un nom donné ici le remplace partout, y compris dans le texte copié ou partagé."
-    : !hasAudio(session)
-      ? "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées."
-      : late
-        ? "Disponible quand tout l'audio de la séance sera transcrit."
-        : "L'app peut distinguer les voix de cette séance et découper le texte en « Locuteur 1 », « Locuteur 2 »…, à renommer ensuite. Cela demande l'audio de la séance.";
+  const controls = speakersControls(session, speech !== null, identifying);
+  element("speakers-hint").textContent = controls.hint;
   const on = element<HTMLButtonElement>("speakers-on");
-  on.hidden = shown;
-  on.disabled = !possible || identifying;
-  element("speakers-off").hidden = !shown;
-  element("speakers-work").hidden = !identifying;
-  const names = shown
+  on.hidden = controls.identify === "hidden";
+  on.disabled = controls.identify !== "enabled";
+  element("speakers-off").hidden = !controls.names;
+  element("speakers-work").hidden = !controls.working;
+  if (controls.working) renderSpeakersStep();
+  const names = controls.names
     ? sessionSpeakers(session).map((speaker) => {
         const label = document.createElement("label");
         label.htmlFor = `speaker-name-${speaker}`;
@@ -337,47 +365,59 @@ function renderSpeakers(session: Session): void {
 
 element("speakers-on").addEventListener("click", async () => {
   const session = shownSession;
-  if (!session || !speech || identifying) return;
-  identifying = true;
-  renderSpeakers(session);
-  const bar = element<HTMLProgressElement>("speakers-progress");
+  if (!session || !speech) return;
   const status = element("speakers-status");
+  if (identifying) {
+    // une seule identification à la fois : deux modèles de voix en mémoire ne tiendraient pas sur un téléphone
+    if (identifying !== session.id) status.textContent = "Les voix d'une autre séance sont en cours d'identification. Réessayez quand elle sera finie.";
+    return;
+  }
+  const on = element<HTMLButtonElement>("speakers-on");
+  const hadFocus = document.activeElement === on;
+  identifying = session.id;
+  identifyingStep = null;
+  renderSpeakers(session);
   status.textContent = "";
+  const displayed = () => shownSession?.id === session.id;
   try {
     const labelled = await identifySpeakers(session.id, speech, (step) => {
-      if (step.kind === "model") {
-        element("speakers-progress-label").textContent = `Modèle de voix : ${megabytes(step.got)} Mo sur ${megabytes(step.total)} Mo`;
-        bar.max = step.total;
-        bar.value = step.got;
-      } else {
-        element("speakers-progress-label").textContent = `Écoute des voix : ${step.done} énoncés sur ${step.total}`;
-        bar.max = Math.max(1, step.total);
-        bar.value = step.done;
-      }
+      identifyingStep = step;
+      if (displayed()) renderSpeakersStep();
     });
-    identifying = false;
-    if (!labelled || shownSession?.id !== labelled.id) return;
-    shownSession = labelled;
-    renderSessionText(labelled);
-    renderSpeakers(labelled);
-    const count = sessionSpeakers(labelled).length;
-    status.textContent = count > 1 ? `${count} voix distinguées.` : "Une seule voix distinguée.";
-    await renderManage(labelled);
+    identifying = null;
+    if (labelled && displayed()) {
+      shownSession = labelled;
+      renderSessionText(labelled);
+      renderSpeakers(labelled);
+      const count = sessionSpeakers(labelled).length;
+      status.textContent = count > 1 ? `${count} voix distinguées.` : "Une seule voix distinguée.";
+      // le bouton touché a disparu ou s'est désactivé pendant le calcul : le focus ne doit pas se perdre
+      if (hadFocus && (document.activeElement === on || document.activeElement === document.body)) refocusSpeakers();
+      await renderManage(labelled);
+    } else if (shownSession) {
+      renderSpeakers(shownSession); // une autre séance est affichée : elle se redessine sans la barre de celle-ci
+    }
   } catch (error) {
-    identifying = false;
+    identifying = null;
     if (shownSession) renderSpeakers(shownSession);
+    if (hadFocus && displayed() && document.activeElement === document.body) refocusSpeakers();
     showFailure(`Les voix n'ont pas pu être distinguées : ${(error as Error).message ?? error}`);
+  } finally {
+    identifyingStep = null;
   }
 });
 
 element("speakers-off").addEventListener("click", async () => {
   if (!shownSession) return;
+  const off = element("speakers-off");
+  const hadFocus = document.activeElement === off;
   const plain = await hideSpeakers(shownSession.id);
   if (!plain) return;
   shownSession = plain;
   renderSessionText(plain);
   renderSpeakers(plain);
   element("speakers-status").textContent = "Les locuteurs ne sont plus affichés.";
+  if (hadFocus) refocusSpeakers();
 });
 
 async function renderSession(id: string, focus: boolean): Promise<void> {
@@ -691,6 +731,7 @@ function microphoneAdvice(error: MicrophoneError): string {
 
 async function startRecording(resumed?: Session): Promise<void> {
   if (!speech || recording || starting) return;
+  if (resumed && resumed.id === identifying) return; // ses voix sont en cours d'identification : la reprise attend
   starting = true;
   failure.hidden = true;
   clockShown = -1;
@@ -734,7 +775,7 @@ async function stopRecording(): Promise<void> {
 
 record.addEventListener("click", () => void startRecording());
 element("resume").addEventListener("click", () => {
-  if (shownSession && sessionState(shownSession) === "interrupted") void startRecording(shownSession);
+  if (shownSession && sessionState(shownSession) === "interrupted" && shownSession.id !== identifying) void startRecording(shownSession);
 });
 onHold(stop, () => void stopRecording());
 stopAsk.addEventListener("click", () => {

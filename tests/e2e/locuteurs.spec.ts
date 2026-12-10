@@ -1,7 +1,7 @@
 // Ticket #13 : identification des locuteurs, livrée masquée derrière un drapeau (?locuteurs=1 l'allume).
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { engine, expectReady, fakeMicDone, ISOLATED, openReady, outbox, putStoredSession, startRecording, stopRecording, storedSessions, useFakeMic, watchOutbox } from "../support/app.ts";
+import { engine, expectReady, fakeMicDone, ISOLATED, openReady, outbox, putStoredSession, putStoredSlice, startRecording, stopRecording, storedSessions, useFakeMic, watchOutbox } from "../support/app.ts";
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 9, hours, minutes).getTime();
 const spaces = (text: string) => text.replaceAll(" ", " ");
@@ -55,7 +55,105 @@ test("drapeau inactif : aucune trace de la fonction dans l'interface, même pour
   await page.getByRole("link", { name: "Réglages" }).click();
   await expect(page.locator("#view-settings")).toBeVisible();
   expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
+  // la page À propos garde l'attribution de WeSpeaker, sans décrire la fonction
+  await page.getByRole("link", { name: "À propos et mentions" }).click();
+  await expect(page.locator("#view-about")).toBeVisible();
+  await expect(page.locator("#credits")).toContainText("Projet WeSpeaker, licence CC BY 4.0");
+  expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
   expect(voiceRequests).toEqual([]);
+});
+
+test("drapeau actif : la page À propos décrit la fonction en plus de l'attribution", async ({ page }) => {
+  await page.goto(`${ISOLATED}?locuteurs=1#a-propos`);
+  await expectReady(page);
+  await expect(page.locator("#credits")).toContainText(/WeSpeaker\s*Projet WeSpeaker, licence CC BY 4\.0\. Un modèle qui distingue les voix, pour l'identification des locuteurs/);
+});
+
+/** Une séance qui garde 10 s d'audio (du silence), entièrement transcrite : on peut en distinguer les voix. */
+const withAudio = (id: string, state: "interrupted" | "done") => ({
+  schema: 1, id, createdAt: at(id === "coupee" ? 10 : 11, 0), language: "fr", speakers: false, speakerNames: {},
+  pieces: [{ id: "a", startedAt: at(10, 0), endedAt: at(10, 1), state, savedSeconds: 10, slices: 1, audioDeleted: false, transcribedSeconds: 10,
+    segments: [{ start: 0, end: 3, text: "Bonjour à tous." }, { start: 3.2, end: 6, text: "Bonjour." }] }],
+});
+
+test("pendant l'identification : pas de reprise de cette séance, et une autre séance n'en porte aucune trace", async ({ page }) => {
+  test.setTimeout(180_000);
+  // Arrange : le calcul reste bloqué au chargement du modèle de voix tant que le test ne le libère pas
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/assets/voice-model.json", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await openReady(page, ISOLATED);
+  for (const id of ["coupee", "autre"]) {
+    await putStoredSession(page, withAudio(id, id === "coupee" ? "interrupted" : "done"));
+    await putStoredSlice(page, id, "a", 0, 10);
+  }
+  await page.goto(`${ISOLATED}?locuteurs=1#seance/coupee`);
+  await page.reload();
+  await expectReady(page);
+  const resume = page.getByRole("button", { name: "Reprendre l'enregistrement" });
+  const identify = page.getByRole("button", { name: "Identifier les locuteurs" });
+  await expect(resume).toBeEnabled();
+
+  // Act : l'identification démarre au clavier
+  await identify.focus();
+  await identify.press("Enter");
+
+  // Assert : la reprise est bloquée tant que les voix de cette séance sont écoutées
+  await expect(page.locator("#speakers-work")).toBeVisible();
+  await expect(resume).toBeDisabled();
+  await expect(identify).toBeDisabled();
+
+  // une autre séance ouverte pendant le calcul : ni barre, ni bouton désactivé à cause de la première
+  await page.evaluate(() => { location.hash = "#seance/autre"; });
+  await expect(page.locator("#session-text")).toContainText("Bonjour à tous.");
+  await expect(page.locator("#speakers-work")).toBeHidden();
+  await expect(identify).toBeEnabled();
+  await identify.click();
+  await expect(page.locator("#speakers-status")).toHaveText("Les voix d'une autre séance sont en cours d'identification. Réessayez quand elle sera finie.");
+
+  // retour à la séance en calcul : la barre et le blocage de la reprise y sont toujours
+  await page.evaluate(() => { location.hash = "#seance/coupee"; });
+  await expect(resume).toBeVisible();
+  await expect(page.locator("#speakers-work")).toBeVisible();
+  await expect(resume).toBeDisabled();
+
+  // fin du calcul : la reprise revient
+  release();
+  await expect(page.getByRole("button", { name: "Ne plus afficher les locuteurs" })).toBeVisible({ timeout: 150_000 });
+  await expect(page.locator("#speakers-work")).toBeHidden();
+  await expect(resume).toBeEnabled();
+  const other = (await storedSessions(page)).find((session) => session.id === "autre")!;
+  expect(other.speakers, "l'autre séance n'a pas été étiquetée").toBe(false);
+});
+
+test("fin de l'identification lancée au clavier : le focus passe au bouton qui remplace « Identifier »", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openReady(page, ISOLATED);
+  await putStoredSession(page, withAudio("autre", "done"));
+  await putStoredSlice(page, "autre", "a", 0, 10);
+  await page.goto(`${ISOLATED}?locuteurs=1#seance/autre`);
+  await page.reload();
+  await expectReady(page);
+  const identify = page.getByRole("button", { name: "Identifier les locuteurs" });
+  await identify.focus();
+  await identify.press("Enter");
+  await expect(page.getByRole("button", { name: "Ne plus afficher les locuteurs" })).toBeVisible({ timeout: 150_000 });
+  await expect(identify).toBeHidden();
+  await expect(page.locator("#speakers-off")).toBeFocused();
+});
+
+test("« Ne plus afficher les locuteurs » au clavier : le focus ne se perd pas quand le bouton disparaît", async ({ page }) => {
+  await openLabelled(page, "?locuteurs=1");
+  const off = page.getByRole("button", { name: "Ne plus afficher les locuteurs" });
+  await off.focus();
+  await off.press("Enter");
+  await expect(off).toBeHidden();
+  // l'audio de cette séance est supprimé : « Identifier » est désactivé, le focus va au message d'état
+  await expect(page.locator("#speakers-status")).toBeFocused();
+  await expect(page.locator("#speakers-status")).toHaveText("Les locuteurs ne sont plus affichés.");
 });
 
 test("drapeau actif : désactivée par défaut, puis deux locuteurs distincts sont étiquetés sur l'audio à deux voix", async ({ page }, testInfo) => {
