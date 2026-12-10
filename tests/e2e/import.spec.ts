@@ -1,10 +1,11 @@
 // Ticket #11 : importer un fichier audio ou vidéo, le transcrire sur l'appareil, en faire une séance.
 import { expect, test } from "@playwright/test";
-import { chooseImportFile, expectReady, ISOLATED, MAX_WER, openReady, outbox, references, repeatedWav, slowEngine, storedAudioSeconds, storedSessions, watchOutbox } from "../support/app.ts";
+import { chooseImportFile, expectNoOffsiteRequests, expectReady, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, outbox, references, repeatedWav, slowEngine, storedAudioSeconds, storedSessions, watchOutbox } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
-test("un fichier audio français connu produit une séance avec le texte attendu", async ({ page }, testInfo) => {
-  // Arrange
+test("un fichier audio français connu produit une séance avec le texte attendu", async ({ page, context, browserName }, testInfo) => {
+  // Arrange : aucune requête hors du serveur local, garde posé avant le chargement de la page
+  const offsite = await forbidOffsiteRequests(context);
   await watchOutbox(page, { share: true });
   await openReady(page, ISOLATED);
 
@@ -35,6 +36,9 @@ test("un fichier audio français connu produit une séance avec le texte attendu
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#sessions li")).toHaveCount(1);
   await expect(page.locator("#sessions li")).toContainText(text.slice(0, 30));
+  // Dans WebKit, l'interception est aveugle sous service worker (voir hors-connexion.spec.ts) : vérifié sous Chromium seulement.
+  if (browserName === "chromium") await expectNoOffsiteRequests(page, offsite);
+  else testInfo.annotations.push({ type: "non vérifié", description: "requêtes hors site invisibles pour Playwright dans WebKit sous service worker" });
 });
 
 test("un fichier vidéo est accepté et transcrit", async ({ page }, testInfo) => {

@@ -1,7 +1,7 @@
 // Ticket #7 : une séance enregistrée, sauvegardée au fil de l'eau, listée, relue et réécoutée.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, fakeMicDone, holdStop, ISOLATED, MAX_WER, openReady, references, slowEngine, startRecording, stopRecording, storedAudioSeconds, storedSessions, useFakeMic } from "../support/app.ts";
+import { dictate, expectNoOffsiteRequests, expectReady, fakeMicDone, forbidOffsiteRequests, holdStop, ISOLATED, MAX_WER, openReady, references, slowEngine, startRecording, stopRecording, storedAudioSeconds, storedSessions, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const ONE_VOICE = "fr-une-voix.wav";
@@ -10,8 +10,9 @@ const TWO_VOICES = "fr-deux-voix.wav";
 /** « 00:21 » ou « 1:04:37 » en secondes. */
 const seconds = (shown: string) => shown.split(":").map(Number).reduce((total, part) => total * 60 + part, 0);
 
-test("une séance dictée est listée après l'arrêt, avec son texte, sa durée et son audio", async ({ page }, testInfo) => {
-  // Arrange
+test("une séance dictée est listée après l'arrêt, avec son texte, sa durée et son audio", async ({ page, context, browserName }, testInfo) => {
+  // Arrange : aucune requête hors du serveur local, garde posé avant le chargement de la page
+  const offsite = await forbidOffsiteRequests(context);
   await openReady(page, ISOLATED);
   await expect(page.getByRole("heading", { name: "Aucune séance" })).toBeVisible();
   await useFakeMic(page, ONE_VOICE);
@@ -48,6 +49,9 @@ test("une séance dictée est listée après l'arrêt, avec son texte, sa durée
   expect(stored.pieces.map((piece) => piece.state)).toEqual(["done"]);
   expect(Math.abs(audioSeconds - stored.pieces[0].savedSeconds), "l'audio stocké correspond à la durée de la fiche").toBeLessThan(0.01);
   expect(Math.abs(playable - audioSeconds), "l'audio réécouté dure ce qui est stocké").toBeLessThan(0.5);
+  // Dans WebKit, l'interception est aveugle sous service worker (voir hors-connexion.spec.ts) : vérifié sous Chromium seulement.
+  if (browserName === "chromium") await expectNoOffsiteRequests(page, offsite);
+  else testInfo.annotations.push({ type: "non vérifié", description: "requêtes hors site invisibles pour Playwright dans WebKit sous service worker" });
 });
 
 test("pendant l'enregistrement, la séance est dans le stockage avec son texte, mise à jour au moins toutes les 5 secondes", async ({ page }) => {
