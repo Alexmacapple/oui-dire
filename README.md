@@ -57,6 +57,14 @@ Perte mesurée à la coupure (test « un rechargement brutal… », 10 décembre
 
 Un reste d'audio non transcrit de moins d'une demi-seconde n'est pas rattrapé : donné au modèle, un reste de 63 ms de silence lui faisait écrire une phrase inventée.
 
+## Import d'un fichier
+
+« Importer un fichier », sur l'accueil, prend un fichier audio ou vidéo du téléphone (`src/import.ts`). Le navigateur en extrait le son, qui est ramené à 16 kHz mono et enregistré comme l'audio d'une séance neuve ; la séance s'ouvre aussitôt et sa transcription suit le même chemin que l'audio sauvegardé d'une séance interrompue (`src/catchup.ts`). La séance obtenue est une séance comme les autres.
+
+Le moteur transcrit un fichier par blocs d'environ 30 secondes : la barre d'avancement et le texte progressent bloc par bloc, et le texte de chaque bloc est validé dans le stockage. Si l'app est fermée en route, la transcription reprend à la réouverture là où elle en était.
+
+Un fichier que le navigateur ne sait pas décoder donne un message qui nomme le fichier et les formats habituels. Non vérifié : la mémoire nécessaire pour décoder un fichier d'une heure sur l'iPhone (le son décodé tient entièrement en mémoire avant d'être enregistré).
+
 ## Espace et suppression
 
 L'accueil affiche l'espace occupé par les séances, au total et par séance ; l'écran d'une séance le détaille. L'espace est calculé depuis la fiche (durée d'audio sauvegardée à 32 ko par seconde, plus la fiche elle-même), sans lire l'audio.

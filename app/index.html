@@ -57,6 +57,15 @@
       <ul class="session-list" id="sessions" aria-labelledby="sessions-title"></ul>
       <p class="leaf__note" id="sessions-empty" hidden>Aucune séance pour l'instant. Le bouton ci-dessous en démarre une : une dictée de quelques secondes ou une réunion d'une heure.</p>
       <p class="leaf__note" id="sessions-unreadable" hidden></p>
+      <div class="import">
+        <button type="button" id="import" aria-describedby="import-hint" disabled>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
+          Importer un fichier
+        </button>
+        <input type="file" id="import-file" accept="audio/*,video/*" tabindex="-1" aria-hidden="true" hidden>
+        <p class="clock-caption" id="import-hint">Un fichier audio ou vidéo du téléphone, transcrit ici sans rien envoyer.</p>
+        <p class="clock-caption" id="import-status" role="status"></p>
+      </div>
       <div class="notice" id="storage-notice" hidden>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
         <div><p>Ce navigateur n'a pas garanti la conservation des données : il peut effacer les séances si la place manque ou si l'app reste longtemps inutilisée. Partagez les textes importants.</p></div>
@@ -93,6 +102,7 @@
           <dt>Début</dt><dd id="session-start"></dd>
           <dt>Durée</dt><dd class="figures" id="session-duration"></dd>
           <dt>Langue</dt><dd id="session-language"></dd>
+          <dt id="session-source-label" hidden>Fichier</dt><dd id="session-source" hidden></dd>
         </dl>
       </div>
       <div class="notice" id="session-notice" hidden>

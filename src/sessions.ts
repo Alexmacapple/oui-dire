@@ -35,6 +35,8 @@ export type Session = {
   /** identification des locuteurs demandée pour cette séance, et les noms qu'on leur a donnés */
   speakers: boolean;
   speakerNames: Record<string, string>;
+  /** le nom du fichier dont vient l'audio, pour une séance importée (absent pour un enregistrement) */
+  importedFrom?: string;
   pieces: Piece[];
 };
 
@@ -141,6 +143,11 @@ export function sessionText(session: Session, describeBreak: (from: number, to: 
 /** Une séance neuve, avec son premier morceau en cours d'enregistrement. */
 export function newSession(id: string, pieceId: string, language: string, now: number): Session {
   return { schema: SCHEMA_VERSION, id, createdAt: now, language, speakers: false, speakerNames: {}, pieces: [newPiece(pieceId, now)] };
+}
+
+/** Une séance pour un fichier importé : un seul morceau, clos, dont l'audio reste à écrire puis à transcrire. */
+export function importedSession(id: string, pieceId: string, language: string, now: number, fileName: string): Session {
+  return { ...newSession(id, pieceId, language, now), importedFrom: fileName, pieces: [{ ...newPiece(pieceId, now), state: "done" }] };
 }
 
 export function newPiece(id: string, now: number): Piece {

@@ -34,11 +34,11 @@ export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {
 export async function transcribeFile(
   speech: Speech,
   audio: Float32Array,
-  options: { language?: string; onProgress?: (doneSeconds: number, text: string) => void } = {},
+  options: { language?: string; onProgress?: (doneSeconds: number, text: string, segments: TimedSegment[]) => void } = {},
 ): Promise<TimedSegment[]> {
   return speech.transcribe(audio, {
     language: options.language ?? DEFAULT_LANGUAGE,
-    onSegment: (segment, segments) => options.onProgress?.(segment.end, segments.map((s) => s.text).join(" ")),
+    onSegment: (segment, segments) => options.onProgress?.(segment.end, segments.map((s) => s.text).join(" "), segments),
   });
 }
 

@@ -1,5 +1,6 @@
 // Outils communs aux tests de bout en bout : les deux origines du serveur local, le faux micro, les références.
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 
@@ -191,15 +192,30 @@ export async function storedAudioSeconds(page: Page, sessionId: string): Promise
   }), sessionId);
 }
 
-/** Ralentit le moteur : chaque passage de transcription attend d'abord ce délai. Sert à fabriquer un arriéré. */
+/**
+ * Ralentit le moteur : chaque passage de transcription du micro attend d'abord ce délai, et la transcription d'un
+ * fichier attend ce délai après chaque énoncé (le moteur attend la fin de onSegment avant de continuer). Sert à
+ * fabriquer un arriéré, ou à tenir lieu de fichier long.
+ */
 export async function slowEngine(page: Page, milliseconds: number): Promise<void> {
   await page.evaluate((delay) => {
-    const { speech } = (globalThis as unknown as { ouiDire: { speech: { transcribeChunk: (...args: unknown[]) => Promise<unknown> } } }).ouiDire;
-    const original = speech.transcribeChunk.bind(speech);
+    type Options = { onSegment?: (...args: unknown[]) => unknown };
+    type Engine = { transcribeChunk: (...args: unknown[]) => Promise<unknown>; transcribe: (audio: unknown, options?: Options) => Promise<unknown> };
+    const { speech } = (globalThis as unknown as { ouiDire: { speech: Engine } }).ouiDire;
+    const wait = () => new Promise((resolve) => setTimeout(resolve, delay));
+    const chunk = speech.transcribeChunk.bind(speech);
     speech.transcribeChunk = async (...args) => {
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      return original(...args);
+      await wait();
+      return chunk(...args);
     };
+    const whole = speech.transcribe.bind(speech);
+    speech.transcribe = (audio, options = {}) => whole(audio, {
+      ...options,
+      onSegment: async (...args) => {
+        await options.onSegment?.(...args);
+        await wait();
+      },
+    });
   }, milliseconds);
 }
 
@@ -283,4 +299,32 @@ export async function setStoragePersistence(page: Page, granted: boolean): Promi
     Object.defineProperty(StorageManager.prototype, "persisted", { configurable: true, value: async () => value });
     Object.defineProperty(StorageManager.prototype, "persist", { configurable: true, value: async () => value });
   }, granted);
+}
+
+/** Choisit un fichier dans « Importer un fichier », comme le ferait le sélecteur du téléphone. */
+export async function chooseImportFile(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  await expect(page.getByRole("button", { name: "Importer un fichier" })).toBeEnabled();
+  await page.locator("#import-file").setInputFiles(typeof file === "string" ? fileURLToPath(new URL(`../fixtures/${file}`, import.meta.url)) : file);
+}
+
+/** Un fichier WAV fait d'un fichier de référence mis bout à bout plusieurs fois : un fichier « long » pour l'import. */
+export function repeatedWav(file: string, times: number): { name: string; mimeType: string; buffer: Buffer } {
+  const wav = readFileSync(new URL(`../fixtures/audio/${file}`, import.meta.url));
+  // les données ne commencent pas forcément à l'octet 44 : d'autres blocs (LIST) peuvent les précéder
+  const at = wav.indexOf("data", 12, "latin1");
+  const samples = wav.subarray(at + 8, at + 8 + wav.readUInt32LE(at + 4));
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0, "latin1");
+  header.writeUInt32LE(36 + samples.length * times, 4);
+  header.write("WAVEfmt ", 8, "latin1");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(16000, 24);
+  header.writeUInt32LE(32000, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36, "latin1");
+  header.writeUInt32LE(samples.length * times, 40);
+  return { name: `long-${file}`, mimeType: "audio/wav", buffer: Buffer.concat([header, ...Array.from({ length: times }, () => samples)]) };
 }

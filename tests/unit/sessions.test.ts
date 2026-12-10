@@ -1,7 +1,7 @@
 // Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audioBytes, backlogSeconds, dropAudio, hasAudio, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionState, sessionText } from "../../src/sessions.ts";
+import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionState, sessionText } from "../../src/sessions.ts";
 import type { Piece, PieceState, Session } from "../../src/sessions.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 13, 2);
@@ -124,4 +124,14 @@ test("retirer l'audio garde le texte et la durée, et ne compte plus d'audio", (
 
 test("un morceau sans tranche sauvegardée n'a pas d'audio", () => {
   assert.equal(hasAudio(session(piece("done", { savedSeconds: 0, slices: 0 }))), false);
+});
+
+test("une séance importée est close, garde le nom du fichier, et tout son audio reste à transcrire", () => {
+  const imported = importedSession("s", "s-1", "fr", 1000, "reunion.m4a");
+  imported.pieces[0].savedSeconds = 90;
+  imported.pieces[0].slices = 3;
+  assert.equal(sessionState(imported), "done");
+  assert.equal(imported.importedFrom, "reunion.m4a");
+  assert.equal(backlogSeconds(imported), 90);
+  assert.equal(imported.schema, SCHEMA_VERSION);
 });

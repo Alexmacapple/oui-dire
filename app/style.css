@@ -816,6 +816,10 @@ select {
   border-radius: var(--radius);
 }
 
+#session-catch-up {
+  margin-bottom: var(--space-5);
+}
+
 #catch-up progress,
 #session-catch-up progress {
   width: 100%;
@@ -849,4 +853,12 @@ select {
 
 .delete-confirm .delete-confirm__warning {
   font-weight: 400;
+}
+
+/* L'import d'un fichier : l'action secondaire de l'accueil, sous la liste. */
+
+.import {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
 }

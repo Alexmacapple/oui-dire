@@ -1,11 +1,13 @@
 // L'app : l'accueil et sa liste de séances, l'écran d'enregistrement, l'écran d'une séance, les réglages.
 // Une seule page ; l'écran affiché suit l'ancre de l'adresse (#seance/<id>, #reglages), sauf pendant un
 // enregistrement, où l'écran d'enregistrement s'impose.
-import { SAMPLE_RATE } from "./audio.ts";
+import { SAMPLE_RATE, UnsupportedAudioError } from "./audio.ts";
 import { catchUp, markInterrupted } from "./catchup.ts";
 import type { CatchUpProgress } from "./catchup.ts";
 import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } from "./format.ts";
 import { onHold } from "./hold.ts";
+import { importFile } from "./import.ts";
+import type { ImportStep } from "./import.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording, recordingInProgress } from "./recorder.ts";
@@ -62,6 +64,8 @@ let shownSession: Session | null = null;
 let justStopped: string | null = null;
 /** les séances dont l'arriéré est en cours de transcription dans cet onglet, avec leur dernière progression */
 const catchingUp = new Map<string, CatchUpProgress>();
+/** les séances dont un autre onglet transcrit déjà l'arriéré : on ne s'en mêle pas */
+const caughtUpElsewhere = new Set<string>();
 
 function megabytes(bytes: number): string {
   return (bytes / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
@@ -146,7 +150,7 @@ function sessionItem(session: Session): HTMLLIElement {
     meta.append(label);
   }
   const body = document.createElement("span");
-  const excerpt = span("session-excerpt", sessionExcerpt(session) || "Aucune parole transcrite.");
+  const excerpt = span("session-excerpt", sessionExcerpt(session) || (backlogSeconds(session) > 0 ? "Transcription à faire ou en cours." : "Aucune parole transcrite."));
   excerpt.lang = session.language;
   body.append(meta, excerpt);
   link.append(block, body);
@@ -189,6 +193,48 @@ function storagePersisted(): Promise<boolean> {
   return persistence;
 }
 
+// --- Import d'un fichier ---
+
+const importButton = element<HTMLButtonElement>("import");
+const importInput = element<HTMLInputElement>("import-file");
+const IMPORT_STEPS: Record<ImportStep, string> = {
+  reading: "Lecture du fichier…",
+  decoding: "Extraction du son…",
+  saving: "Enregistrement du son sur ce téléphone…",
+};
+let importing = false;
+
+async function importChosenFile(file: File): Promise<void> {
+  if (importing || recording || !speech) return;
+  importing = true;
+  importButton.disabled = true;
+  failure.hidden = true;
+  const state = element("import-status");
+  try {
+    const session = await importFile(file, chosenLanguage(), (step) => {
+      state.textContent = `${file.name} : ${IMPORT_STEPS[step].toLowerCase()}`;
+    });
+    state.textContent = "";
+    announce("Fichier importé. Transcription en cours.");
+    navigate(`#seance/${encodeURIComponent(session.id)}`);
+  } catch (error) {
+    state.textContent = "";
+    showFailure(error instanceof UnsupportedAudioError
+      ? `« ${file.name} » n'a pas pu être lu : ce navigateur ne sait pas en extraire le son (${error.message}). Les formats habituels du téléphone fonctionnent : m4a, mp3, wav, mp4, mov.`
+      : `L'import de « ${file.name} » a échoué : ${(error as Error).message}`);
+  } finally {
+    importing = false;
+    importButton.disabled = false;
+  }
+}
+
+importButton.addEventListener("click", () => importInput.click());
+importInput.addEventListener("change", () => {
+  const [file] = importInput.files ?? [];
+  importInput.value = ""; // le même fichier peut être choisi deux fois de suite
+  if (file) void importChosenFile(file);
+});
+
 // --- Séance ---
 
 function releaseAudio(): void {
@@ -199,6 +245,27 @@ function releaseAudio(): void {
     audio.removeAttribute("src");
     audio.load();
   }
+}
+
+/** Écrit le texte de la séance à l'écran. Rend vrai s'il y a du texte. */
+function renderSessionText(session: Session): boolean {
+  const paragraphs = sessionBlocks(session).map((block) => {
+    const paragraph = document.createElement("p");
+    if (block.kind === "break") {
+      paragraph.className = "break";
+      paragraph.textContent = `Coupure de ${hour(block.from)} à ${hour(block.to)}`;
+    } else {
+      paragraph.textContent = block.text;
+      paragraph.lang = session.language;
+    }
+    return paragraph;
+  });
+  element("session-text").replaceChildren(...paragraphs);
+  const hasText = paragraphs.some((paragraph) => paragraph.className !== "break");
+  element("session-text-empty").hidden = hasText || backlogSeconds(session) > 0;
+  element<HTMLButtonElement>("share").hidden = !hasText;
+  element<HTMLButtonElement>("copy").hidden = !hasText;
+  return hasText;
 }
 
 async function renderSession(id: string, focus: boolean): Promise<void> {
@@ -218,6 +285,8 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   const seconds = sessionSeconds(session);
   element("session-duration").textContent = duration(seconds);
   element("session-language").textContent = languageName(session.language);
+  element("session-source-label").hidden = element("session-source").hidden = !session.importedFrom;
+  element("session-source").textContent = session.importedFrom ?? "";
 
   const state = sessionState(session);
   const last = session.pieces.at(-1);
@@ -227,29 +296,14 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   } else if (state === "recording") {
     element("session-notice-text").textContent = "Cette séance est en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app.";
   }
-  // Une séance interrompue : d'abord transcrire l'audio sauvegardé qui ne l'était pas encore, ensuite seulement
-  // proposer de reprendre. Une séance terminée ne se prolonge pas.
-  const late = state === "interrupted" && backlogSeconds(session) > 0;
+  // De l'audio sauvegardé pas encore transcrit (séance interrompue, fichier importé) : le transcrire d'abord.
+  // Une séance interrompue ne propose de reprendre qu'ensuite ; une séance terminée ne se prolonge pas.
+  const late = state !== "recording" && backlogSeconds(session) > 0;
   if (late && speech) void runCatchUp(session);
-  renderSessionCatchUp(session.id);
+  renderSessionCatchUp(session);
   element("resume").hidden = !(state === "interrupted" && !late && speech !== null);
 
-  const paragraphs = sessionBlocks(session).map((block) => {
-    const paragraph = document.createElement("p");
-    if (block.kind === "break") {
-      paragraph.className = "break";
-      paragraph.textContent = `Coupure de ${hour(block.from)} à ${hour(block.to)}`;
-    } else {
-      paragraph.textContent = block.text;
-      paragraph.lang = session.language;
-    }
-    return paragraph;
-  });
-  element("session-text").replaceChildren(...paragraphs);
-  const hasText = paragraphs.some((paragraph) => paragraph.className !== "break");
-  element("session-text-empty").hidden = hasText;
-  element<HTMLButtonElement>("share").hidden = !hasText;
-  element<HTMLButtonElement>("copy").hidden = !hasText;
+  const hasText = renderSessionText(session);
   element("session-feedback").textContent = "";
   // juste après l'arrêt : la copie proposée pour une dictée courte, le rappel du partage pour une réunion
   let proposal = null;
@@ -379,27 +433,37 @@ element("delete-no").addEventListener("click", () => {
 element("copy").addEventListener("click", () => void copySession());
 element("share").addEventListener("click", () => void shareSession());
 
-function renderSessionCatchUp(sessionId: string): void {
-  const progress = catchingUp.get(sessionId);
-  element("session-catch-up").hidden = !progress;
-  if (!progress) return;
+function renderSessionCatchUp(session: Session): void {
+  const progress = catchingUp.get(session.id);
+  const elsewhere = caughtUpElsewhere.has(session.id);
+  element("session-catch-up").hidden = !progress && !elsewhere;
+  element("session-catch-up-title").textContent = session.importedFrom ? "Transcription du fichier" : "Transcription de l'audio sauvegardé";
   const bar = element<HTMLProgressElement>("session-catch-up-progress");
+  bar.hidden = !progress;
+  if (!progress) {
+    element("session-catch-up-text").textContent = "L'audio de cette séance est en cours de transcription dans un autre onglet ou une autre fenêtre de l'app.";
+    return;
+  }
   bar.max = Math.max(progress.totalSeconds, 0.001);
   bar.value = Math.min(progress.doneSeconds, progress.totalSeconds);
   const left = Math.ceil(progress.totalSeconds - progress.doneSeconds);
-  element("session-catch-up-text").textContent = `Il reste ${left} s d'audio à transcrire. La reprise sera proposée ensuite.`;
+  const after = sessionState(session) === "interrupted" ? " La reprise sera proposée ensuite." : " Le texte s'affiche au fur et à mesure ; l'app peut rester ouverte sur un autre écran.";
+  element("session-catch-up-text").textContent = `Il reste ${spokenDuration(left)} d'audio à transcrire.${after}`;
 }
 
 /** Transcrit l'arriéré d'une séance interrompue, en montrant la progression si son écran est affiché. */
 async function runCatchUp(session: Session): Promise<void> {
-  if (!speech || recording || catchingUp.has(session.id)) return;
+  if (!speech || recording || catchingUp.has(session.id) || caughtUpElsewhere.has(session.id)) return;
   const displayed = () => shown === "session" && shownSession?.id === session.id;
   catchingUp.set(session.id, { doneSeconds: 0, totalSeconds: backlogSeconds(session) });
   try {
-    await catchUp(speech, session, (progress) => {
+    const mine = await catchUp(speech, session, (progress) => {
       catchingUp.set(session.id, progress);
-      if (displayed()) renderSessionCatchUp(session.id);
+      if (!displayed()) return;
+      renderSessionCatchUp(session);
+      renderSessionText(session); // le texte acquis se lit sans attendre la fin
     });
+    if (!mine) caughtUpElsewhere.add(session.id);
   } catch (error) {
     showFailure(`L'audio sauvegardé n'a pas pu être transcrit : ${(error as Error).message}. Il est conservé.`);
   } finally {
@@ -413,7 +477,7 @@ async function catchUpInterrupted(): Promise<void> {
   const { sessions } = await listSessions();
   await markInterrupted(sessions);
   for (const session of sessions) {
-    if (sessionState(session) === "interrupted" && backlogSeconds(session) > 0) await runCatchUp(session);
+    if (sessionState(session) !== "recording" && backlogSeconds(session) > 0) await runCatchUp(session);
   }
 }
 
@@ -610,6 +674,7 @@ async function boot(): Promise<void> {
   Object.assign(globalThis, { ouiDire: { speech } });
   status.textContent = navigator.serviceWorker?.controller ? "Prête, hors connexion." : "Prête.";
   record.disabled = false;
+  importButton.disabled = false;
   if (!recording) dockHint.textContent = HINT_READY;
   if (shown === "session") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
   void catchUpInterrupted();

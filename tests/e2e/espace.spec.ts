@@ -70,13 +70,17 @@ test("l'accueil affiche l'espace occupé, au total et par séance", async ({ pag
 });
 
 test("supprimer l'audio d'un morceau dont une partie n'est pas transcrite affiche un avertissement", async ({ page }) => {
-  // Arrange : 60 s sauvegardées, 20 s transcrites
+  // Arrange : 60 s sauvegardées, 20 s transcrites, et une transcription du reste qui ne peut pas démarrer ici
+  // (son verrou est tenu, comme par un autre onglet) : l'arriéré dure le temps du test
+  await page.addInitScript(() => void navigator.locks.request("oui-dire:rattrapage:reunion", () => new Promise(() => {})));
   await openStoredMeeting(page, { transcribedSeconds: 20 });
+  await expect(page.locator("#session-catch-up-text")).toContainText("en cours de transcription dans un autre onglet");
 
   // Act
   await page.getByRole("button", { name: "Supprimer l'audio" }).click();
 
   // Assert : l'avertissement dit ce qui sera perdu ; annuler ne supprime rien
+  await expect(page.locator("#delete-warning")).toBeVisible();
   await expect(page.locator("#delete-warning")).toHaveText("Attention : 40 secondes d'audio ne sont pas encore transcrites. Sans cet audio, leur texte ne pourra plus être obtenu.");
   await page.getByRole("button", { name: "Annuler" }).click();
   await expect(page.locator("#delete-confirm")).toBeHidden();
@@ -101,6 +105,7 @@ test("pendant un enregistrement, les actions de suppression sont indisponibles",
 
   // Assert : la demande faite sur l'écran déjà affiché est refusée, et les actions se ferment
   await removeSession.click();
+  await expect(page.locator("#manage-locked")).toBeVisible();
   await expect(page.locator("#manage-locked")).toHaveText("Un enregistrement est en cours : aucune suppression n'est possible avant son arrêt.");
   await expect(page.locator("#delete-confirm")).toBeHidden();
   await expect(removeAudio).toBeDisabled();
@@ -156,6 +161,7 @@ test("le refus du stockage persistant est signalé à l'écran ; son accord ne l
   await openReady(page, ISOLATED);
 
   // Assert
+  await expect(page.locator("#storage-notice")).toBeVisible();
   await expect(page.locator("#storage-notice")).toContainText("Ce navigateur n'a pas garanti la conservation des données");
 
   // un navigateur qui accorde : pas d'avis

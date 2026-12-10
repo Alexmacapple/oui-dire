@@ -25,7 +25,11 @@ async function measure() {
   const results = [];
 
   // PCM 16 bits mono 16 kHz : le fichier de référence lui-même, sans son en-tête
-  const pcm = new Int16Array(bytes.slice(44));
+  // les données suivent le bloc « data », qui n'est pas forcément à l'octet 36 (un bloc LIST peut le précéder)
+  const head = new Uint8Array(bytes);
+  let at = 12;
+  while (String.fromCharCode(...head.subarray(at, at + 4)) !== "data") at += 8 + new DataView(bytes).getUint32(at + 4, true);
+  const pcm = new Int16Array(bytes.slice(at + 8, at + 8 + new DataView(bytes).getUint32(at + 4, true)));
   results.push({ format: "PCM 16 bits, 16 kHz, mono", megabytesPerHour: perHour(pcm.byteLength), independentSlices: "oui", lossless: "oui" });
 
   // le même PCM, chaque tranche compressée sans perte (deflate)

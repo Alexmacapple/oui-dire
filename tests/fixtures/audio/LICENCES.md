@@ -22,6 +22,10 @@ Chaque fichier est en WAV PCM 16 bits, 16 kHz, mono. Modifications apportées au
 
 FLEURS indique le genre de la voix, pas l'identité du locuteur : rien ne garantit que les deux extraits d'homme, ou les deux extraits de femme, de `fr-deux-voix.wav` viennent de la même personne. Le fichier contient donc au moins deux voix distinctes, peut-être quatre.
 
+## Fichier vidéo
+
+`tests/fixtures/video/fr-courte.mp4` est `fr-courte.wav` (extrait FLEURS `id` 1652, CC BY 4.0) encodé en AAC à 64 kbit/s, accompagné d'une image noire de 64 × 64 pixels en H.264, par FFmpeg. Il sert au test d'import d'un fichier vidéo.
+
 ## Repli
 
 La spec prévoit, à défaut d'extraits libres, la voix de synthèse française de macOS (`say`). Il n'a pas été nécessaire.
