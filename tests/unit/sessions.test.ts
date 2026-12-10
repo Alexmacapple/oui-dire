@@ -40,6 +40,12 @@ test("l'arriéré est l'audio sauvegardé pas encore transcrit, sauf si l'audio 
   assert.equal(backlogSeconds(session({ ...late, audioDeleted: true })), 0);
 });
 
+test("un reste de quelques centièmes de seconde n'est pas un arriéré", () => {
+  // le modèle inventerait une phrase sur un reste aussi court : il ne doit pas lui être donné
+  assert.equal(backlogSeconds(session(piece("interrupted", { savedSeconds: 25.17, transcribedSeconds: 25.11 }))), 0);
+  assert.equal(backlogSeconds(session(piece("interrupted", { savedSeconds: 25.17, transcribedSeconds: 24.5 }))), 25.17 - 24.5);
+});
+
 test("le texte d'une séance enchaîne ses morceaux avec un repère à chaque coupure", () => {
   const first = piece("interrupted", { id: "a", startedAt: T0, endedAt: T0 + 60_000, segments: [{ start: 0, end: 3, text: "Bonjour. " }, { start: 4, end: 6, text: "On commence." }] });
   const second = piece("done", { id: "b", startedAt: T0 + 360_000, endedAt: T0 + 400_000, segments: [{ start: 0, end: 2, text: "Je reprends." }] });

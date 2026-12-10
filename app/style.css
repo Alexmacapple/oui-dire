@@ -816,6 +816,7 @@ select {
   border-radius: var(--radius);
 }
 
-#catch-up progress {
+#catch-up progress,
+#session-catch-up progress {
   width: 100%;
 }

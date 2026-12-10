@@ -2,13 +2,15 @@
 // Une seule page ; l'écran affiché suit l'ancre de l'adresse (#seance/<id>, #reglages), sauf pendant un
 // enregistrement, où l'écran d'enregistrement s'impose.
 import { SAMPLE_RATE } from "./audio.ts";
+import { catchUp, markInterrupted } from "./catchup.ts";
+import type { CatchUpProgress } from "./catchup.ts";
 import { clock, dateParts, duration, fullDate, hour, spokenDuration } from "./format.ts";
 import { onHold } from "./hold.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { sessionBlocks, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
+import { backlogSeconds, sessionBlocks, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
 import { loadModel } from "./transcription.ts";
@@ -53,6 +55,10 @@ let starting = false;
 let stopping = false;
 let shown: ViewName = "home";
 let audioUrl: string | null = null;
+/** la séance affichée par l'écran de séance : la reprise part d'elle, sans attendre le stockage, dans le geste */
+let shownSession: Session | null = null;
+/** les séances dont l'arriéré est en cours de transcription dans cet onglet, avec leur dernière progression */
+const catchingUp = new Map<string, CatchUpProgress>();
 
 function megabytes(bytes: number): string {
   return (bytes / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
@@ -152,6 +158,7 @@ async function renderHome(focus: boolean): Promise<void> {
   element("today-month").textContent = today.month;
   show("home", "Séances", focus);
   const { sessions, unreadable } = await listSessions();
+  await markInterrupted(sessions);
   element("sessions-title").textContent = sessions.length === 0 ? "Aucune séance" : sessions.length === 1 ? "1 séance" : `${sessions.length} séances`;
   element("sessions").replaceChildren(...sessions.map(sessionItem));
   element("sessions-empty").hidden = sessions.length > 0;
@@ -181,6 +188,8 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
     navigate("#");
     return;
   }
+  await markInterrupted([session]);
+  shownSession = session;
   const date = dateParts(session.createdAt);
   element("session-weekday").textContent = date.weekday;
   element("session-day").textContent = date.day;
@@ -192,10 +201,18 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
 
   const state = sessionState(session);
   const last = session.pieces.at(-1);
-  element("session-notice").hidden = state !== "interrupted" || !last;
+  element("session-notice").hidden = state === "done" || !last;
   if (state === "interrupted" && last) {
     element("session-notice-text").textContent = `Séance interrompue à ${hour(last.endedAt)}. Tout ce qui a été enregistré jusque-là est conservé.`;
+  } else if (state === "recording") {
+    element("session-notice-text").textContent = "Cette séance est en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app.";
   }
+  // Une séance interrompue : d'abord transcrire l'audio sauvegardé qui ne l'était pas encore, ensuite seulement
+  // proposer de reprendre. Une séance terminée ne se prolonge pas.
+  const late = state === "interrupted" && backlogSeconds(session) > 0;
+  if (late && speech) void runCatchUp(session);
+  renderSessionCatchUp(session.id);
+  element("resume").hidden = !(state === "interrupted" && !late && speech !== null);
 
   const paragraphs = sessionBlocks(session).map((block) => {
     const paragraph = document.createElement("p");
@@ -220,6 +237,44 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("player-total").textContent = duration(seconds);
   renderPlayer();
   show("session", `Séance du ${fullDate(session.createdAt)}`, focus);
+}
+
+function renderSessionCatchUp(sessionId: string): void {
+  const progress = catchingUp.get(sessionId);
+  element("session-catch-up").hidden = !progress;
+  if (!progress) return;
+  const bar = element<HTMLProgressElement>("session-catch-up-progress");
+  bar.max = Math.max(progress.totalSeconds, 0.001);
+  bar.value = Math.min(progress.doneSeconds, progress.totalSeconds);
+  const left = Math.ceil(progress.totalSeconds - progress.doneSeconds);
+  element("session-catch-up-text").textContent = `Il reste ${left} s d'audio à transcrire. La reprise sera proposée ensuite.`;
+}
+
+/** Transcrit l'arriéré d'une séance interrompue, en montrant la progression si son écran est affiché. */
+async function runCatchUp(session: Session): Promise<void> {
+  if (!speech || recording || catchingUp.has(session.id)) return;
+  const displayed = () => shown === "session" && shownSession?.id === session.id;
+  catchingUp.set(session.id, { doneSeconds: 0, totalSeconds: backlogSeconds(session) });
+  try {
+    await catchUp(speech, session, (progress) => {
+      catchingUp.set(session.id, progress);
+      if (displayed()) renderSessionCatchUp(session.id);
+    });
+  } catch (error) {
+    showFailure(`L'audio sauvegardé n'a pas pu être transcrit : ${(error as Error).message}. Il est conservé.`);
+  } finally {
+    catchingUp.delete(session.id);
+  }
+  if (displayed() || shown === "home") void renderRoute(false); // le texte complété, puis la reprise proposée
+}
+
+/** À l'ouverture de l'app : les séances interrompues retrouvent le texte de leur audio pas encore transcrit. */
+async function catchUpInterrupted(): Promise<void> {
+  const { sessions } = await listSessions();
+  await markInterrupted(sessions);
+  for (const session of sessions) {
+    if (sessionState(session) === "interrupted" && backlogSeconds(session) > 0) await runCatchUp(session);
+  }
 }
 
 function renderPlayer(): void {
@@ -348,6 +403,9 @@ async function stopRecording(): Promise<void> {
 }
 
 record.addEventListener("click", () => void startRecording());
+element("resume").addEventListener("click", () => {
+  if (shownSession && sessionState(shownSession) === "interrupted") void startRecording(shownSession);
+});
 onHold(stop, () => void stopRecording());
 stopAsk.addEventListener("click", () => {
   stopConfirm.hidden = false;
@@ -410,6 +468,8 @@ async function boot(): Promise<void> {
   status.textContent = navigator.serviceWorker?.controller ? "Prête, hors connexion." : "Prête.";
   record.disabled = false;
   if (!recording) dockHint.textContent = HINT_READY;
+  if (shown === "session") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
+  void catchUpInterrupted();
 }
 
 void boot();

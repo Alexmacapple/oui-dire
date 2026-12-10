@@ -50,9 +50,22 @@ export function sessionSeconds(session: Session): number {
   return session.pieces.reduce((total, piece) => total + piece.savedSeconds, 0);
 }
 
+/**
+ * En dessous, un reste d'audio non transcrit n'est pas un arriéré : c'est l'arrondi d'une trame, et le modèle,
+ * à qui l'on donnerait ces quelques centièmes de seconde, y inventerait une phrase (constaté : 63 ms de silence
+ * rendus « On ne peut pas dire non plus. »). Un énoncé dure au moins un quart de seconde.
+ */
+export const NEGLIGIBLE_BACKLOG_SECONDS = 0.5;
+
+/** Un morceau a-t-il de l'audio sauvegardé qui reste à transcrire ? */
+export function pieceBacklogSeconds(piece: Piece): number {
+  const late = piece.audioDeleted ? 0 : piece.savedSeconds - piece.transcribedSeconds;
+  return late > NEGLIGIBLE_BACKLOG_SECONDS ? late : 0;
+}
+
 /** Les secondes d'audio sauvegardées qui ne sont pas encore transcrites. */
 export function backlogSeconds(session: Session): number {
-  return session.pieces.reduce((total, piece) => total + (piece.audioDeleted ? 0 : Math.max(0, piece.savedSeconds - piece.transcribedSeconds)), 0);
+  return session.pieces.reduce((total, piece) => total + pieceBacklogSeconds(piece), 0);
 }
 
 const pieceText = (piece: Piece) => piece.segments.map((segment) => segment.text.trim()).filter(Boolean).join(" ");

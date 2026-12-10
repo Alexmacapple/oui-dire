@@ -162,7 +162,8 @@ export class Recording {
     const now = Date.now();
     const pieceId = crypto.randomUUID();
     if (options.session) {
-      this.session = options.session;
+      // une copie : si le démarrage échoue (micro refusé, autre onglet), la séance de l'appelant reste intacte
+      this.session = structuredClone(options.session);
       this.piece = newPiece(pieceId, now);
       this.session.pieces.push(this.piece);
     } else {
@@ -267,8 +268,9 @@ export class Recording {
     this.piece.segments = this.live.finals.map(({ start, end, text }) => ({ start, end, text }));
     // tout ce qui précède le premier énoncé en attente est transcrit (ou était du silence) ; le premier en attente
     // est celui dont la transcription est en cours, sinon la tête de la file, sinon l'énoncé encore ouvert
-    const firstPending = this.live.committing?.start ?? this.live.queue[0]?.start ?? this.live.seg?.start ?? this.live.total;
-    this.piece.transcribedSeconds = Math.min(this.piece.savedSeconds, firstPending / SAMPLE_RATE);
+    const firstPending = this.live.committing?.start ?? this.live.queue[0]?.start ?? this.live.seg?.start;
+    // rien en attente : tout l'audio sauvegardé est acquis
+    this.piece.transcribedSeconds = firstPending === undefined ? this.piece.savedSeconds : Math.min(this.piece.savedSeconds, firstPending / SAMPLE_RATE);
   }
 
   /** Valide dans le stockage l'audio accumulé depuis la dernière tranche, avec la fiche de la séance. */
