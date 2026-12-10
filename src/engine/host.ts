@@ -1,0 +1,55 @@
+// Adapté d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/host.ts au commit
+// 1fae56383b5d5eb9ac553cd78278004aaefd6445. Modifications pour Ouï-dire : retrait de la détection WebGPU,
+// du modèle de voix, du décodeur de comparaison et des mesures d'usage ; ajout du nombre de fils et de
+// l'état d'isolation dans ce que le chargement rapporte.
+//
+// Le modèle lui-même, exécuté là où ce module est chargé (le worker du modèle, ou la page à défaut de worker).
+// engine.ts est le côté page ; chaque méthode prend et rend des données simples ou des fonctions de rappel,
+// pour pouvoir être appelée par postMessage.
+import { Transcriber } from "./asr.ts";
+import type { ChunkOptions, LoadOptions, TimedSegment, TranscriberResult } from "./asr.ts";
+import type { Segment, TranscribeOptions } from "./types.ts";
+
+/** Ce qui a été chargé, et comment. */
+export interface SpeechInfo {
+  /** le moteur : toujours WebAssembly (CPU) */
+  device: "wasm";
+  /** fils d'exécution d'ONNX Runtime */
+  threads: number;
+  /** si le contexte qui exécute le modèle est isolé (condition des fils multiples) */
+  isolated: boolean;
+  /** d'où viennent les fichiers du modèle : "network", "opfs", "cache", ou une combinaison */
+  source: string;
+  loadMs: number;
+  initMs: number;
+}
+
+/** Les options de transcribe() telles qu'elles traversent : les segments arrivent un par un. */
+export interface WireTranscribeOptions extends TranscribeOptions {
+  onSegment?: (seg: TimedSegment, at: number) => void | Promise<unknown>;
+  onToken?: (partial: Segment) => void;
+}
+
+export class ModelHost {
+  speech?: Transcriber;
+
+  /** Répond dès que ce module est chargé : la page sait alors que le worker a démarré. */
+  ping(): boolean { return true; }
+
+  async loadSpeech(o: LoadOptions): Promise<SpeechInfo> {
+    const isolated = globalThis.crossOriginIsolated === true;
+    const t = await Transcriber.load({ ...o, threads: isolated ? Math.max(1, o.threads) : 1 });
+    this.speech = t;
+    return { device: t.device, threads: t.threads, isolated, source: t.source, loadMs: t.loadMs, initMs: t.initMs };
+  }
+
+  transcribe(audio: Float32Array, { onSegment, onToken, ...o }: WireTranscribeOptions): Promise<TimedSegment[]> {
+    return this.speech!.transcribe(audio, {
+      ...o,
+      onSegment: onSegment && ((seg, segs) => onSegment(seg, segs.indexOf(seg))),
+      onToken: onToken && ((_segs, partial) => onToken(partial)),
+    });
+  }
+
+  transcribeChunk(audio: Float32Array, o?: ChunkOptions): Promise<TranscriberResult> { return this.speech!.transcribeChunk(audio, o); }
+}

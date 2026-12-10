@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ouï-dire</title>
+  <meta name="description" content="Transcription de la parole en texte, sur l'appareil et hors connexion.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Ouï-dire</h1>
+    <p id="status" role="status">Démarrage…</p>
+    <p id="failure" role="alert" hidden></p>
+    <button id="record" type="button" aria-pressed="false" disabled>Démarrer la dictée</button>
+    <section aria-labelledby="transcript-title">
+      <h2 id="transcript-title">Texte</h2>
+      <p id="transcript" lang="fr"><span id="final-text"></span> <span id="tentative-text"></span></p>
+    </section>
+    <dl id="engine" hidden>
+      <dt>Moteur</dt><dd id="engine-device"></dd>
+      <dt>Fils</dt><dd id="engine-threads"></dd>
+      <dt>Isolation cross-origin</dt><dd id="engine-isolated"></dd>
+      <dt>Origine du modèle</dt><dd id="engine-source"></dd>
+    </dl>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

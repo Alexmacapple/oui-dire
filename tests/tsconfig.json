@@ -1,0 +1,5 @@
+{
+  // Pour l'éditeur : les fichiers de tests se vérifient avec les types de Node (voir tsconfig.test.json).
+  "extends": "../tsconfig.test.json",
+  "include": [".", "../src", "../playwright.config.ts"]
+}

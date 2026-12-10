@@ -1,0 +1,75 @@
+// Outils communs aux tests de bout en bout : les deux origines du serveur local, le faux micro, les références.
+import { readFileSync } from "node:fs";
+import { expect } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+
+/** L'app servie avec les en-têtes COOP et COEP : page isolée, plusieurs fils. */
+export const ISOLATED = "http://127.0.0.1:8791/oui-dire/";
+/** L'app servie sans ces en-têtes, comme sur GitHub Pages. */
+export const PLAIN = "http://127.0.0.1:8792/oui-dire/";
+
+/** Le seuil de la spec : taux d'erreur sur les mots de 15 % au plus. */
+export const MAX_WER = 0.15;
+
+type Reference = { voices: number; seconds: number; text: string };
+export const references: Record<string, Reference> = JSON.parse(
+  readFileSync(new URL("../fixtures/audio/references.json", import.meta.url), "utf8"),
+);
+
+declare global {
+  interface Window {
+    /** se résout quand le faux micro a fini de jouer son fichier */
+    fakeMicDone?: Promise<unknown>;
+  }
+}
+
+/**
+ * Remplace le micro par un fichier audio de référence : getUserMedia rend un flux qui joue ce fichier, suivi
+ * de silence. Technique du faux micro d'Earshot (Robert Wittams, Apache-2.0, src/fakemic.ts au commit
+ * 1fae56383b5d5eb9ac553cd78278004aaefd6445), avec deux changements :
+ * - le remplacement est posé sur MediaDevices.prototype et non sur navigator.mediaDevices : WebKit recycle
+ *   l'enveloppe JavaScript de cet objet au ramasse-miettes et perd alors la propriété ajoutée (constaté :
+ *   le vrai getUserMedia était rappelé, de façon intermittente, après le chargement du modèle) ;
+ * - le contexte audio et sa source sont gardés dans window.fakeMicNodes, pour la même raison.
+ */
+export async function useFakeMic(page: Page, file: string): Promise<void> {
+  await page.evaluate((url) => {
+    MediaDevices.prototype.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const buffer = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const destination = ctx.createMediaStreamDestination();
+      source.connect(destination);
+      source.start(ctx.currentTime + 1); // laisse au worklet de capture le temps de se charger
+      window.fakeMicDone = new Promise((resolve) => (source.onended = resolve));
+      (window as unknown as { fakeMicNodes: unknown[] }).fakeMicNodes = [ctx, source, destination];
+      return destination.stream;
+    };
+  }, `/test-audio/${file}`);
+}
+
+/** Attend que le faux micro ait fini de jouer son fichier. */
+export async function fakeMicDone(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.fakeMicDone !== undefined);
+  await page.evaluate(() => window.fakeMicDone);
+}
+
+/** Refuse et consigne toute requête réseau qui sort du serveur local. Rend la liste des URL tentées.
+ * Seuls http(s) et ws(s) sont visés : dans WebKit, les URL blob: (le module du worklet audio) passent aussi
+ * par l'interception, avec un nom d'hôte vide, et ne sont pas des requêtes réseau. */
+export async function forbidOffsiteRequests(context: BrowserContext): Promise<string[]> {
+  const attempted: string[] = [];
+  const offsite = (url: URL) => /^(https?|wss?):$/.test(url.protocol) && url.hostname !== "127.0.0.1";
+  await context.route(offsite, async (route) => {
+    attempted.push(route.request().url());
+    await route.abort();
+  });
+  return attempted;
+}
+
+/** Ouvre l'app et attend que le modèle soit chargé. */
+export async function openReady(page: Page, origin: string): Promise<void> {
+  await page.goto(origin);
+  await expect(page.getByRole("status")).toHaveText("Prêt", { timeout: 120_000 });
+}

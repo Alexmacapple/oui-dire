@@ -1,0 +1,23 @@
+{
+  "name": "oui-dire",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "check": "tsc -p tsconfig.test.json",
+    "build": "tsc -p tsconfig.json && node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "fetch-model": "node scripts/fetch-model.mjs",
+    "test:unit": "node --test tests/unit/",
+    "test:e2e": "playwright test",
+    "test": "npm run check && npm run test:unit && npm run build && npm run fetch-model && playwright test --grep-invert @en-ligne",
+    "test:en-ligne": "playwright test --grep @en-ligne"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "onnxruntime-common": "1.31.1",
+    "onnxruntime-web": "1.31.1",
+    "typescript": "7.0.2"
+  }
+}

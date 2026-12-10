@@ -1,0 +1,23 @@
+{
+  // src/**/*.ts -> site/js/**/*.js, fichier pour fichier, sans bundler (comme Earshot).
+  // ONNX Runtime Web (variante WebAssembly seule) est copié de node_modules vers site/vendor/ort/
+  // par scripts/build.mjs ; ses types viennent de vendor/ort/ort.wasm.min.d.mts.
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable", "webworker.importscripts"],
+    "types": [],
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "rootDir": "src",
+    "outDir": "site/js",
+    "sourceMap": false
+  },
+  "include": ["src"]
+}

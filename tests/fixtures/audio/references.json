@@ -1,0 +1,17 @@
+{
+  "fr-courte.wav": {
+    "voices": 1,
+    "seconds": 10.52,
+    "text": "La principale religion en Moldavie est le christianisme orthodoxe."
+  },
+  "fr-une-voix.wav": {
+    "voices": 1,
+    "seconds": 17.36,
+    "text": "Maintenant, largement disponible dans tout l’archipel, la cuisine javanaise propose un éventail de plats simplement assaisonnés, les saveurs prédominantes que les Javanais privilégient étant les cacahuètes, les piments, le sucre (en particulier le sucre de coco javanais) et diverses épices aromatiques."
+  },
+  "fr-deux-voix.wav": {
+    "voices": 2,
+    "seconds": 35.9,
+    "text": "Les Espagnols ont inauguré la période de la colonisation, laquelle a duré trois siècles. Noël est l'une des fêtes les plus importantes de la chrétienté, elle célèbre la naissance de Jésus. La principale religion en Moldavie est le christianisme orthodoxe. Sur les routes glacées et enneigées, le frottement est faible et vous ne pouvez pas conduire comme si vous étiez sur l'asphalte nu."
+  }
+}

@@ -1,3 +1,14 @@
 .DS_Store
 .scratch/
 node_modules/
+
+# Sortie du build : aucun fichier compilé n'est versionné.
+site/
+
+# Miroir local du modèle (fichiers de plus de 100 Mo) : jamais versionné.
+models/
+
+# Playwright
+test-results/
+playwright-report/
+.commit-drafts/

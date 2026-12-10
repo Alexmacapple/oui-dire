@@ -1,0 +1,34 @@
+// Le moteur de transcription de Ouï-dire : l'enveloppe du code repris d'Earshot (src/engine/).
+// Le reste de l'app ne connaît que ce module : charger le modèle, transcrire un flux.
+import { APP_BASE, modelDir, requestedThreads } from "./config.ts";
+import type { ModelDescription } from "./config.ts";
+import { openModels, Speech } from "./engine/engine.ts";
+import { LiveSession } from "./engine/live.ts";
+import type { LiveOptions } from "./engine/live.ts";
+import type { ProgressFn } from "./engine/modelstore.ts";
+
+export type { SpeechInfo } from "./engine/engine.ts";
+export type { LiveUpdate } from "./engine/live.ts";
+export { IntegrityError } from "./engine/modelstore.ts";
+export { LiveSession, Speech };
+
+/** La langue de transcription par défaut. */
+export const DEFAULT_LANGUAGE = "fr";
+
+/** Charge le modèle : depuis le stockage de l'appareil s'il y est, sinon par téléchargement vérifié. */
+export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {
+  const model: ModelDescription = await (await fetch(`${APP_BASE}assets/model.json`)).json();
+  const models = await openModels();
+  return Speech.load(models, {
+    base: APP_BASE,
+    dir: modelDir(model),
+    manifest: { files: model.files },
+    threads: requestedThreads(),
+    onProgress,
+  });
+}
+
+/** Prépare la transcription d'un flux (le micro). Appeler start() sur le résultat depuis un geste de l'utilisateur. */
+export function transcribeStream(speech: Speech, options: Omit<LiveOptions, "language"> & { language?: string }): LiveSession {
+  return new LiveSession(speech, { ...options, language: options.language ?? DEFAULT_LANGUAGE });
+}

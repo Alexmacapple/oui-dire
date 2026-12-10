@@ -1,0 +1,39 @@
+Ouï-dire
+Transcription de la parole en texte, sur l'appareil et hors connexion.
+
+Ce logiciel est distribué sous licence Apache, version 2.0 (voir LICENSE).
+
+Il reprend et adapte du code et des ressources de tiers :
+
+Earshot
+  Auteur : Robert Wittams
+  Source : https://github.com/rjwittams/earshot, commit 1fae56383b5d5eb9ac553cd78278004aaefd6445
+  Licence : Apache-2.0
+  Repris dans src/engine/ (chargement du modèle, traits acoustiques, décodage, alignement des mots,
+  transcription en direct, appels entre la page et le worker) et dans app/assets/
+  (mel_filters.bin, tokenizer.json, ctc_tokenizer.json). Chaque fichier repris porte un en-tête qui
+  indique son origine et, le cas échéant, les modifications apportées. La technique du faux micro
+  des tests (tests/support/app.ts) vient aussi d'Earshot.
+
+Cohere Transcribe 2 Nano
+  Auteur : Cohere (Cohere Labs)
+  Source : https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+  Licence : Apache-2.0
+  Le modèle n'est pas distribué avec ce logiciel : l'app télécharge sa conversion ONNX quantifiée en
+  4 bits, publiée par Robert Wittams sous licence Apache-2.0,
+  https://huggingface.co/rjwittams/cohere-transcribe-2-nano-onnx-q4,
+  révision 9cc0018099d977756fb517f2f03c118a7661b661.
+
+ONNX Runtime Web
+  Auteur : Microsoft Corporation
+  Source : https://github.com/microsoft/onnxruntime, paquet npm onnxruntime-web 1.31.1
+  Licence : MIT
+  La variante WebAssembly seule est copiée dans le site au moment du build.
+
+Mode de transcription en direct
+  Le découpage en énoncés suit celui de cohere-transcribe-ui de Simon Willison,
+  https://github.com/simonw/cohere-transcribe-ui, tel que repris par Earshot.
+
+Fichiers audio des tests
+  Extraits du jeu de données FLEURS de Google, licence CC BY 4.0.
+  Voir tests/fixtures/audio/LICENCES.md. Ils ne sont pas distribués avec le site.
