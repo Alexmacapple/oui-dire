@@ -767,6 +767,11 @@ button:disabled {
   display: block;
 }
 
+/* dans les étapes d'installation, le gras est au milieu de la phrase */
+.install-steps strong {
+  display: inline;
+}
+
 progress {
   display: block;
   width: 100%;
