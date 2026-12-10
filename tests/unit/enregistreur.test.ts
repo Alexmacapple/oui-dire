@@ -617,6 +617,75 @@ test("risk-101 : une écriture bloquée à l'arrêt ne garde pas l'arrêt ni le 
   assert.match(recording.view().failure ?? "", /^La sauvegarde ne répond plus/);
 });
 
+const STORAGE_UNRESPONSIVE = "La sauvegarde a échoué : le stockage du téléphone ne répond plus. Arrêtez l'enregistrement, puis fermez et rouvrez l'app.";
+
+test("L-03 : une écriture bloquée pendant l'enregistrement est signalée au-delà de 30 s non sauvegardées, et l'alerte s'efface quand elle aboutit", async () => {
+  // Arrange : la transaction de la première tranche reste ouverte
+  const views: (string | null)[] = [];
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
+  let unblock: () => void = () => {};
+  storage.sliceHold = new Promise((resolve) => (unblock = resolve));
+
+  // Act 1 : 30 s écoutées, rien de sauvegardé : pas encore d'alerte
+  for (let s = 0; s < 30; s += 5) { feed(lastLive(), silence(5)); await settle(); }
+  assert.equal(recording.view().failure, null, "30 s de retard ne suffisent pas");
+
+  // Act 2 : 35 s écoutées, toujours rien de sauvegardé
+  feed(lastLive(), silence(5));
+  await settle();
+  assert.equal(recording.view().failure, STORAGE_UNRESPONSIVE);
+  assert.equal(views.at(-1), STORAGE_UNRESPONSIVE, "l'écran reçoit l'alerte");
+
+  // Act 3 : la transaction finit par aboutir
+  storage.sliceHold = null;
+  unblock();
+  await settle();
+
+  // Assert : tout est écrit, l'alerte n'est plus vraie, l'arrêt aboutit
+  assert.equal(storedSeconds(), 35);
+  assert.equal(recording.view().failure, null);
+  assert.equal(views.at(-1), null);
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+});
+
+test("L-03 : un refus d'écriture de plus de 30 s garde son propre message (quota), sans l'alerte du stockage bloqué", async () => {
+  // Arrange : toutes les écritures de tranche refusées faute de place
+  storage.sliceFailures = Array.from({ length: 50 }, () => Object.assign(new Error("quota"), { name: "QuotaExceededError" }));
+  const views: (string | null)[] = [];
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
+
+  // Act : 40 s écoutées, rien d'écrit
+  for (let s = 0; s < 40; s += 5) { feed(lastLive(), silence(5)); await settle(); }
+
+  // Assert : à aucun moment l'écran n'a remplacé la cause par l'alerte du stockage bloqué
+  assert.equal(views.includes(STORAGE_UNRESPONSIVE), false);
+  assert.match(recording.view().failure ?? "", /^Plus de place sur ce téléphone/);
+  await assert.rejects(recording.stop(), /Plus de place sur ce téléphone/);
+});
+
+test("L-03 : à l'arrêt, une écriture bloquée depuis 10 min fait dire la durée non sauvegardée, pas « les dernières secondes »", async (context) => {
+  // Arrange : la première tranche ne s'écrit jamais, 10 min d'enregistrement
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  storage.sliceHold = new Promise(() => {});
+  for (let minute = 0; minute < 10; minute++) { feed(lastLive(), silence(60)); await settle(); }
+
+  // Act
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const outcome = recording.stop().then(() => "resolved", (error: Error) => `rejected: ${error.message}`);
+  await drainMicrotasks();
+  context.mock.timers.tick(WRITES_TIMEOUT_MS + 1);
+  await drainMicrotasks();
+  context.mock.timers.reset();
+
+  // Assert : l'arrêt aboutit (rejet), avec la durée réelle
+  assert.notEqual(await within(outcome, 1000), "pending");
+  const message = await outcome;
+  assert.match(message, /^rejected: La sauvegarde ne répond plus : environ 10 minutes ne sont pas sauvegardées\./);
+  assert.doesNotMatch(message, /dernières secondes/);
+  assert.equal(recording.view().failure, message.replace(/^rejected: /, ""));
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
 test("r1-z04-003 : un micro déjà coupé au démarrage ne laisse pas tourner le chien de garde, et la vue interrompue arrive après le démarrage", async (context) => {
   Object.assign(track, { readyState: "ended" });
   try {

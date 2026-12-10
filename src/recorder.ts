@@ -53,8 +53,22 @@ const ENGINE_SILENT = "La transcription ne répond plus : l'audio est sauvegard�
 /** Ajouté à MICROPHONE_CUT quand le direct s'était arrêté avant la coupure : la promesse du rattrapage reste dite. */
 const TEXT_PENDING = "Le texte manquant sera rattrapé à l'ouverture de la séance.";
 
-/** Une écriture du stockage n'a pas répondu pendant WRITES_TIMEOUT_MS à l'arrêt. */
-const STORAGE_STUCK = "La sauvegarde ne répond plus : les dernières secondes ne sont peut-être pas sauvegardées. Fermez et rouvrez l'app, puis rouvrez la séance pour reprendre l'enregistrement.";
+/** Une écriture du stockage n'a pas répondu pendant WRITES_TIMEOUT_MS à l'arrêt ; unsaved : ce qui n'est pas sauvegardé. */
+const storageStuck = (unsaved: string): string =>
+  `La sauvegarde ne répond plus : ${unsaved}. Fermez et rouvrez l'app, puis rouvrez la séance pour reprendre l'enregistrement.`;
+
+/** Ce que dit l'arrêt quand une écriture reste bloquée, selon l'audio écouté mais non sauvegardé. */
+function unsavedText(seconds: number): string {
+  if (seconds <= SLICE_SECONDS) return "les dernières secondes ne sont peut-être pas sauvegardées";
+  if (seconds < 90) return `environ ${Math.round(seconds)} secondes ne sont pas sauvegardées`;
+  return `environ ${Math.round(seconds / 60)} minutes ne sont pas sauvegardées`;
+}
+
+/** Plus que cet audio écouté sans être sauvegardé, faute de réponse du stockage : l'écran le signale. */
+const UNSAVED_ALERT_SECONDS = 30;
+
+/** Le stockage ne répond plus (connexion perdue, ou écriture sans fin pendant l'enregistrement). */
+const STORAGE_UNRESPONSIVE = "La sauvegarde a échoué : le stockage du téléphone ne répond plus. Arrêtez l'enregistrement, puis fermez et rouvrez l'app.";
 
 /** Un autre onglet ou une autre fenêtre de l'app enregistre déjà. */
 export class BusyError extends Error {
@@ -412,9 +426,10 @@ export class Recording {
     const stuck = new Promise<"stuck">((resolve) => (timer = setTimeout(() => resolve("stuck"), WRITES_TIMEOUT_MS)));
     try {
       if ((await Promise.race([this.writes, stuck])) === "stuck") {
-        this.saveFailure = this.failure = STORAGE_STUCK;
+        const message = storageStuck(unsavedText(this.live.total / SAMPLE_RATE - this.piece.savedSeconds));
+        this.saveFailure = this.failure = message;
         this.emit();
-        throw new Error(STORAGE_STUCK);
+        throw new Error(message);
       }
     } finally {
       clearTimeout(timer);
@@ -534,6 +549,12 @@ export class Recording {
     this.pending.push(pcm);
     this.pendingSamples += pcm.length;
     if (this.pendingSamples >= SLICE_SECONDS * SAMPLE_RATE) this.flush();
+    // sans refus en cours, un tel retard vient d'une écriture qui ne se termine pas (L-03) : le dire, comme un refus ;
+    // l'écriture qui finit par aboutir l'efface (recoverSave)
+    if (this.saveFailure === null && !this.ending && this.live.total / SAMPLE_RATE - this.piece.savedSeconds > UNSAVED_ALERT_SECONDS) {
+      this.saveFailure = this.failure = STORAGE_UNRESPONSIVE;
+      this.emit();
+    }
     if (performance.now() - this.lastViewAt >= VIEW_EVERY_MS) this.emit();
   }
 
@@ -628,7 +649,7 @@ export class Recording {
         const message = name === "QuotaExceededError"
           ? "Plus de place sur ce téléphone : ce qui se dit maintenant n'est plus sauvegardé. Arrêtez l'enregistrement, puis supprimez l'audio d'anciennes séances ou libérez de l'espace."
           : name === "UnknownError" || name === "InvalidStateError" // connexion au stockage perdue, même après une reconnexion
-            ? "La sauvegarde a échoué : le stockage du téléphone ne répond plus. Arrêtez l'enregistrement, puis fermez et rouvrez l'app."
+            ? STORAGE_UNRESPONSIVE
             : `La sauvegarde a échoué : ${messageOf(error)}`;
         this.saveFailure = message;
         // la même cause, déjà dite (éventuellement suivie de la coupure du micro), n'est pas réécrite
