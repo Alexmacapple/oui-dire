@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
+import { wavSamples } from "./wav.ts";
 
 /** L'app servie avec les en-têtes COOP et COEP : page isolée, plusieurs fils. */
 export const ISOLATED = "http://127.0.0.1:8791/oui-dire/";
@@ -72,7 +73,7 @@ export async function forbidOffsiteRequests(context: BrowserContext): Promise<st
   return attempted;
 }
 
-const CANARY = "https://temoin.invalid/garde-reseau";
+const CANARY = "https://temoin.hf.co/garde-reseau";
 
 /**
  * Vérifie qu'aucune requête n'est sortie du poste, et que le garde n'était pas aveugle : la page émet une
@@ -310,9 +311,8 @@ export async function chooseImportFile(page: Page, file: string | { name: string
 /** Un fichier WAV fait d'un fichier de référence mis bout à bout plusieurs fois : un fichier « long » pour l'import. */
 export function repeatedWav(file: string, times: number): { name: string; mimeType: string; buffer: Buffer } {
   const wav = readFileSync(new URL(`../fixtures/audio/${file}`, import.meta.url));
-  // les données ne commencent pas forcément à l'octet 44 : d'autres blocs (LIST) peuvent les précéder
-  const at = wav.indexOf("data", 12, "latin1");
-  const samples = wav.subarray(at + 8, at + 8 + wav.readUInt32LE(at + 4));
+  // l'en-tête écrit ci-dessous est celui d'un WAV 16 kHz mono 16 bits : wavSamples refuse tout autre format
+  const samples = wavSamples(wav);
   const header = Buffer.alloc(44);
   header.write("RIFF", 0, "latin1");
   header.writeUInt32LE(36 + samples.length * times, 4);

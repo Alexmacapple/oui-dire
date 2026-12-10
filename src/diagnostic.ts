@@ -62,7 +62,9 @@ async function run(speech: Speech): Promise<void> {
   failure.hidden = true;
   status.textContent = "Mesure en cours…";
   try {
-    const audio = await decodeAudioFile(await (await fetch(REFERENCE_CLIP)).arrayBuffer());
+    const clip = await fetch(REFERENCE_CLIP);
+    if (!clip.ok) throw new Error(`extrait de référence introuvable (HTTP ${clip.status})`);
+    const audio = await decodeAudioFile(await clip.arrayBuffer());
     const speechSeconds = audio.length / SAMPLE_RATE;
     const started = performance.now();
     const segments = await transcribeFile(speech, audio);

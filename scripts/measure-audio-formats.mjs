@@ -27,8 +27,14 @@ async function measure() {
   // PCM 16 bits mono 16 kHz : le fichier de référence lui-même, sans son en-tête
   // les données suivent le bloc « data », qui n'est pas forcément à l'octet 36 (un bloc LIST peut le précéder)
   const head = new Uint8Array(bytes);
+  // un bloc de taille impaire est suivi d'un octet de bourrage (RIFF) ; sans bloc « data », s'arrêter en fin de fichier
+  const view = new DataView(bytes);
   let at = 12;
-  while (String.fromCharCode(...head.subarray(at, at + 4)) !== "data") at += 8 + new DataView(bytes).getUint32(at + 4, true);
+  while (at + 8 <= bytes.byteLength && String.fromCharCode(...head.subarray(at, at + 4)) !== "data") {
+    const size = view.getUint32(at + 4, true);
+    at += 8 + size + (size & 1);
+  }
+  if (at + 8 > bytes.byteLength) throw new Error("bloc « data » absent du fichier de référence");
   const pcm = new Int16Array(bytes.slice(at + 8, at + 8 + new DataView(bytes).getUint32(at + 4, true)));
   results.push({ format: "PCM 16 bits, 16 kHz, mono", megabytesPerHour: perHour(pcm.byteLength), independentSlices: "oui", lossless: "oui" });
 

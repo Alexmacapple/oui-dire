@@ -29,38 +29,44 @@ async function openLabelled(page: Page, flag: "" | "?locuteurs=1"): Promise<void
   await expect(page.locator("#session-text")).toContainText("Je propose mardi.");
 }
 
-test("drapeau inactif : aucune trace de la fonction dans l'interface, même pour une séance déjà étiquetée", async ({ page }) => {
-  // Arrange : le modèle de voix ne doit pas être demandé
-  const voiceRequests: string[] = [];
-  page.on("request", (request) => {
-    if (/wespeaker|voice-model/i.test(request.url())) voiceRequests.push(request.url());
+// page.on("request") ne voit pas, sous WebKit, une requête servie par le service worker (voice-model.json est dans
+// son cache) : sans service worker, toute demande du modèle de voix passe sous les yeux du test.
+test.describe("drapeau inactif", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("drapeau inactif : aucune trace de la fonction dans l'interface, même pour une séance déjà étiquetée", async ({ page }) => {
+    // Arrange : le modèle de voix ne doit pas être demandé
+    const voiceRequests: string[] = [];
+    page.on("request", (request) => {
+      if (/wespeaker|voice-model/i.test(request.url())) voiceRequests.push(request.url());
+    });
+    await watchOutbox(page, { share: true });
+
+    // Act
+    await openLabelled(page, "");
+
+    // Assert : l'écran de la séance, l'accueil et les réglages ne disent rien des locuteurs
+    await expect(page.locator("#speakers")).toBeHidden();
+    expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
+    await expect(page.locator("#session-text p")).toHaveText(["Bonjour à tous. Bonjour. Premier point : le calendrier. Je propose mardi."]);
+    await page.getByRole("button", { name: "Copier" }).click();
+    await page.getByRole("button", { name: "Partager le texte" }).click();
+    const sent = await outbox(page);
+    expect(sent.copied).toEqual(["Bonjour à tous. Bonjour. Premier point : le calendrier. Je propose mardi."]);
+    expect(sent.shared.map((share) => share.text)).toEqual(sent.copied);
+    await page.getByRole("link", { name: "Séances" }).click();
+    await expect(page.locator("#view-home")).toBeVisible();
+    expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
+    await page.getByRole("link", { name: "Réglages" }).click();
+    await expect(page.locator("#view-settings")).toBeVisible();
+    expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
+    // la page À propos garde l'attribution de WeSpeaker, sans décrire la fonction
+    await page.getByRole("link", { name: "À propos et mentions" }).click();
+    await expect(page.locator("#view-about")).toBeVisible();
+    await expect(page.locator("#credits")).toContainText("Projet WeSpeaker, licence CC BY 4.0");
+    expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
+    expect(voiceRequests).toEqual([]);
   });
-  await watchOutbox(page, { share: true });
-
-  // Act
-  await openLabelled(page, "");
-
-  // Assert : l'écran de la séance, l'accueil et les réglages ne disent rien des locuteurs
-  await expect(page.locator("#speakers")).toBeHidden();
-  expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
-  await expect(page.locator("#session-text p")).toHaveText(["Bonjour à tous. Bonjour. Premier point : le calendrier. Je propose mardi."]);
-  await page.getByRole("button", { name: "Copier" }).click();
-  await page.getByRole("button", { name: "Partager le texte" }).click();
-  const sent = await outbox(page);
-  expect(sent.copied).toEqual(["Bonjour à tous. Bonjour. Premier point : le calendrier. Je propose mardi."]);
-  expect(sent.shared.map((share) => share.text)).toEqual(sent.copied);
-  await page.getByRole("link", { name: "Séances" }).click();
-  await expect(page.locator("#view-home")).toBeVisible();
-  expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
-  await page.getByRole("link", { name: "Réglages" }).click();
-  await expect(page.locator("#view-settings")).toBeVisible();
-  expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
-  // la page À propos garde l'attribution de WeSpeaker, sans décrire la fonction
-  await page.getByRole("link", { name: "À propos et mentions" }).click();
-  await expect(page.locator("#view-about")).toBeVisible();
-  await expect(page.locator("#credits")).toContainText("Projet WeSpeaker, licence CC BY 4.0");
-  expect(await page.locator("body").innerText()).not.toMatch(/locuteur|voix/i);
-  expect(voiceRequests).toEqual([]);
 });
 
 test("drapeau actif : la page À propos décrit la fonction en plus de l'attribution", async ({ page }) => {
@@ -196,6 +202,7 @@ test("drapeau actif : désactivée par défaut, puis deux locuteurs distincts so
   expect(distinct.size).toBeLessThanOrEqual(4);
   const speakerOf = (word: string) => segments.find((segment) => segment.text.includes(word))?.speaker;
   expect(speakerOf("Espagnols"), "l'homme du premier extrait").toBe(1);
+  expect(speakerOf("Noël"), "« Noël » est bien transcrit et porte un locuteur").toBeDefined();
   expect(speakerOf("Noël"), "la femme du deuxième extrait").not.toBe(speakerOf("Espagnols"));
   // à l'écran : le texte est découpé et chaque paragraphe nomme sa voix
   const paragraphs = (await page.locator("#session-text p").allInnerTexts()).map(spaces);

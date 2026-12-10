@@ -56,24 +56,55 @@ test("avec réseau, une transcription ne fait aucune requête", async ({ page, c
   else testInfo.annotations.push({ type: "non vérifié", description: "requêtes hors site invisibles pour Playwright dans WebKit sous service worker" });
 });
 
-test("une mise à jour de l'app remplace son cache sans retélécharger le modèle", async ({ page, request }) => {
+/** L'état du service worker en attente (une nouvelle version installée qui n'a pas encore la main), ou null. */
+const waitingState = (page: import("@playwright/test").Page) => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state ?? null);
+
+test("une mise à jour publiée pendant que l'app est ouverte attend : la page reste servie par sa version", async ({ page, request }) => {
+  // Arrange : l'app ouverte, contrôlée par son service worker ; tout changement de contrôleur est compté
+  await openReady(page, PLAIN);
+  const [installed] = await appCaches(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { controllerChanges: number };
+    w.controllerChanges = 0;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { w.controllerChanges++; });
+  });
+
+  // Act : une nouvelle version est publiée et le navigateur la découvre, la page restant ouverte
+  await publishAppVersion(request, "version-suivante");
+  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+  await expect.poll(() => waitingState(page), { timeout: 60_000 }).toBe("installed");
+  await page.waitForTimeout(2000); // laisser à une prise de main prématurée le temps de se produire
+
+  // Assert : la nouvelle version attend, l'ancienne garde la page et son cache
+  // (mutation qui doit faire échouer ce test : rappeler self.skipWaiting() sans condition dans app/sw.js)
+  expect(await waitingState(page), "la nouvelle version attend la fermeture de l'app").toBe("installed");
+  expect(await page.evaluate(() => (window as unknown as { controllerChanges: number }).controllerChanges), "la page a changé de service worker").toBe(0);
+  expect((await appCaches(page)).sort(), "le cache de la version ouverte est gardé").toEqual([installed, "oui-dire-app-version-suivante"].sort());
+});
+
+test("une mise à jour de l'app prend la main au lancement suivant, sans retélécharger le modèle", async ({ page, request }) => {
   // Arrange : l'app installée, le modèle stocké
   await openReady(page, PLAIN);
   const [installed] = await appCaches(page);
   expect(installed).toMatch(APP_CACHE);
   const before = (await serverJournal(request)).length;
 
-  // Act : une nouvelle version est publiée, l'app est rouverte
+  // Act : une nouvelle version est publiée, l'app est rouverte (le navigateur lit sw.js), puis fermée et relancée
   await publishAppVersion(request, "version-suivante");
   await page.reload();
-  await expect.poll(() => appCaches(page).catch(() => []), { timeout: 60_000 }).toEqual(["oui-dire-app-version-suivante"]);
-  await page.reload();
-  await expectReady(page);
+  await expect.poll(() => waitingState(page), { timeout: 60_000 }).toBe("installed");
+  const context = page.context();
+  await page.close();
+  // hors de la portée du service worker, pour ne pas retenir l'ancienne version pendant son remplacement
+  const next = await context.newPage();
+  await next.goto("http://127.0.0.1:8792/__test/journal");
+  await expect.poll(() => appCaches(next).catch(() => []), { timeout: 60_000 }).toEqual(["oui-dire-app-version-suivante"]);
+  await openReady(next, PLAIN);
 
   // Assert : le cache de l'app est celui de la nouvelle version, et aucun fichier du modèle n'a été redemandé
-  expect(await appCaches(page)).toEqual(["oui-dire-app-version-suivante"]);
+  expect(await appCaches(next)).toEqual(["oui-dire-app-version-suivante"]);
   const served = (await serverJournal(request)).slice(before).map((entry) => entry.path);
   expect(served.filter((path) => path.includes("/models/")), "fichiers du modèle redemandés au serveur").toEqual([]);
   expect(served.some((path) => path.endsWith("/sw.js")), "le nouveau service worker a bien été lu").toBe(true);
-  expect((await engine(page)).source, "le modèle vient du stockage de l'appareil").not.toBe("network");
+  expect((await engine(next)).source, "le modèle vient du stockage de l'appareil").not.toBe("network");
 });

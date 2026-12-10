@@ -74,6 +74,9 @@ test("au premier lancement, l'écran d'explication puis la progression s'affiche
   await page.reload();
   await expectReady(page);
   expect((await sightings(page)).some((sighting) => sighting.firstVisible)).toBe(false);
+  // les relevés ne suivent que les changements du libellé de téléchargement : l'écran lui-même est vérifié
+  await expect(page.locator("#view-first")).toBeHidden();
+  await expect(page.locator("#view-home")).toBeVisible();
 });
 
 test("si le navigateur a effacé le modèle après un premier usage, l'app revient au premier lancement et le dit", async ({ page }) => {

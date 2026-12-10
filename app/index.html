@@ -2,6 +2,9 @@
 <html lang="fr" dir="ltr">
 <head>
   <meta charset="utf-8">
+  <!-- CSP : rien ne sort hors du site et de Hugging Face (huggingface.co, qui redirige vers son CDN *.hf.co, mesuré le 2026-12-10 : us.aws.cdn.hf.co).
+       blob: dans script-src : le processeur audio du micro (src/engine/live.ts) est chargé depuis un blob. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Séances - Ouï-dire</title>
   <meta name="description" content="Transcription de réunions sur le téléphone, sur l'appareil et hors connexion.">
@@ -117,6 +120,7 @@
     <section id="view-recording" hidden>
       <h1 class="visually-hidden" id="recording-title" tabindex="-1">Séance en cours</h1>
       <p id="wake-warning" hidden></p>
+      <p id="mic-muted-warning" hidden></p>
       <p class="clock figures" id="clock" role="timer">00:00:00</p>
       <p class="clock-caption" id="clock-caption"></p>
       <p class="lag" id="lag" hidden>
@@ -153,9 +157,10 @@
         <div><p id="session-notice-text"></p></div>
       </div>
       <div id="session-catch-up" hidden>
-        <h2 id="session-catch-up-title">Transcription de l'audio sauvegardé</h2>
+        <h2 id="session-catch-up-title" tabindex="-1">Transcription de l'audio sauvegardé</h2>
         <progress id="session-catch-up-progress" aria-labelledby="session-catch-up-title" aria-describedby="session-catch-up-text" max="1" value="0"></progress>
         <p class="clock-caption" id="session-catch-up-text"></p>
+        <button type="button" id="catch-up-retry" hidden>Réessayer le rattrapage</button>
       </div>
       <div class="notice" id="after-stop" hidden>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>

@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- CSP : rien ne sort hors du site et de Hugging Face (huggingface.co, qui redirige vers son CDN *.hf.co, mesuré le 2026-12-10 : us.aws.cdn.hf.co).
+       blob: dans script-src : le processeur audio du micro (src/engine/live.ts) est chargé depuis un blob. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Diagnostic - Ouï-dire</title>
   <meta name="robots" content="noindex">

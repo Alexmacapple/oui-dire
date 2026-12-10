@@ -2,8 +2,9 @@
 //
 // 1. Hors connexion : à l'installation, il met en cache la page, ses scripts, ses ressources et le runtime
 //    ONNX, puis les sert depuis ce cache. La liste et la version sont écrites par scripts/build.mjs ; une
-//    nouvelle version de l'app installe un nouveau cache et supprime l'ancien. Le modèle de transcription
-//    n'est pas ici : il est gardé par l'app elle-même (OPFS, puis Cache API), et une mise à jour n'y touche pas.
+//    nouvelle version de l'app installe un nouveau cache, puis, quand plus aucune page ne tourne sur l'ancienne,
+//    prend la main et supprime l'ancien. Le modèle de transcription n'est pas ici : il est gardé par l'app
+//    elle-même (OPFS, puis Cache API), et une mise à jour n'y touche pas.
 //
 // 2. Isolation cross-origin : GitHub Pages n'envoie pas les en-têtes COOP et COEP. Il les ajoute aux réponses
 //    du site, à la manière de coi-serviceworker (Guido Zuidhof, licence MIT), avec « COEP: require-corp », que
@@ -28,7 +29,10 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(ASSETS.map((path) => new Request(new URL(path, SCOPE), { cache: "reload" })));
-    await self.skipWaiting(); // prendre la main tout de suite : la page se recharge une fois dès qu'elle est contrôlée
+    // Première installation : prendre la main tout de suite, la page se recharge une fois dès qu'elle est
+    // contrôlée (isolation). Mise à jour : attendre. Une page ouverte reste servie par l'ancienne version et
+    // son cache jusqu'à sa fermeture ; la nouvelle prend la main au lancement suivant, sans mélange de fichiers.
+    if (!self.registration.active) await self.skipWaiting();
   })());
 });
 

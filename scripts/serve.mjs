@@ -6,7 +6,7 @@
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const APP_PATH = "/oui-dire/";
@@ -22,12 +22,23 @@ const TYPES = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
   ".png": "image/png",
   ".wav": "audio/wav",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".m4a": "audio/mp4",
 };
+
+/** Le type MIME d'un fichier servi, comme GitHub Pages pour les fichiers du site. */
+export const contentType = (file) => TYPES[extname(file)] ?? "application/octet-stream";
+
+/** Envoie le contenu d'un fichier. Un fichier disparu entre le contrôle et la lecture (site/ reconstruit
+ * pendant la suite, par exemple) coupe cette seule réponse au lieu d'arrêter tout le serveur. */
+export function streamFile(file, res) {
+  createReadStream(file).on("error", () => res.destroy()).pipe(res);
+}
 
 /** Les dossiers servis : préfixe d'URL -> dossier du dépôt. Le plus long préfixe d'abord. */
 const MOUNTS = [
@@ -82,7 +93,7 @@ function handler(isolated) {
       return;
     }
     const headers = {
-      "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
+      "Content-Type": contentType(file),
       "Content-Length": statSync(file).size,
       "Cache-Control": "no-cache",
     };
@@ -97,13 +108,16 @@ function handler(isolated) {
     }
     res.writeHead(200, headers);
     if (req.method === "HEAD") res.end();
-    else createReadStream(file).pipe(res);
+    else streamFile(file, res);
   };
 }
 
-if (!existsSync(join(root, "site", "index.html"))) {
-  console.error("site/ est absent : lancer npm run build");
-  process.exit(1);
+// Lancé directement (npm run serve, Playwright) : écouter. Importé (tests unitaires) : ne rien démarrer.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!existsSync(join(root, "site", "index.html"))) {
+    console.error("site/ est absent : lancer npm run build");
+    process.exit(1);
+  }
+  createServer(handler(true)).listen(ISOLATED_PORT, "127.0.0.1", () => console.log(`avec isolation : http://127.0.0.1:${ISOLATED_PORT}${APP_PATH}`));
+  createServer(handler(false)).listen(PLAIN_PORT, "127.0.0.1", () => console.log(`sans isolation : http://127.0.0.1:${PLAIN_PORT}${APP_PATH}`));
 }
-createServer(handler(true)).listen(ISOLATED_PORT, "127.0.0.1", () => console.log(`avec isolation : http://127.0.0.1:${ISOLATED_PORT}${APP_PATH}`));
-createServer(handler(false)).listen(PLAIN_PORT, "127.0.0.1", () => console.log(`sans isolation : http://127.0.0.1:${PLAIN_PORT}${APP_PATH}`));

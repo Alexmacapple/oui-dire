@@ -1,12 +1,13 @@
 // Adapté d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/modelstore.ts au commit
 // 1fae56383b5d5eb9ac553cd78278004aaefd6445. Modifications pour Ouï-dire :
 // - ajout du contrôle d'intégrité (taille et sha256 de chaque fichier téléchargé, contre le manifeste) ;
+// - téléchargement dans un tampon unique, délai d'inactivité, reprise par en-tête Range après une coupure ;
+// - purge des copies d'une révision précédente, abandon propre d'une écriture refusée ;
 // - retrait du choix des fichiers selon WebGPU, de l'inventaire multi-modèles et du modèle de voix.
 //
 // Les fichiers du modèle sur cet appareil : où ils sont stockés, et comment ils sont récupérés.
 // Pas d'ONNX Runtime ici, pour que la page puisse demander ce qui est stocké sans le charger.
 
-export const LANGUAGES = ["ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"];
 export const CACHE_NAME = "cohere-transcribe-web-v1";
 
 /** Octets téléchargés jusqu'ici, et au total (0 si inconnu). */
@@ -43,17 +44,34 @@ export async function verify(buf: Uint8Array<ArrayBuffer>, meta: FileMeta, name:
 export const storePath = (url: string) => new URL(url, location.href).pathname.replace(/[^\w.-]+/g, "_");
 export const storeName = (url: string, hash: string) => `${CACHE_NAME}_${hash.slice(0, 16)}_` + storePath(url);
 
-/** Supprime les fichiers stockés du modèle sous `dirUrl` que son manifeste actuel ne référence plus. */
+/** Le dossier d'un modèle, toutes révisions confondues : sur Hugging Face, la révision épinglée est dans l'URL
+ * (« …/resolve/<révision>/ »), et un modèle republié sous une autre révision doit remplacer l'ancienne copie. */
+export const modelFamily = (dirUrl: string) => dirUrl.replace(/\/resolve\/[^/]+\/$/, "/resolve/");
+
+/** Supprime les copies stockées du modèle de `dirUrl` (toutes révisions confondues), dans l'OPFS comme dans la
+ * Cache API, que son manifeste actuel ne référence plus : `keep` liste les storeName à garder. */
 export async function pruneStore(keep: Set<string>, dirUrl: string) {
+  const prefix = storePath(modelFamily(dirUrl));
   const dir = await opfsDir();
-  if (!dir) return;
-  const prefix = storePath(dirUrl);
+  if (dir) {
+    try {
+      for await (const name of dir.keys()) {
+        if (under(name, prefix) && !keep.has(name.replace(/\.ok$/, "")))
+          await dir.removeEntry(name).catch(() => {});
+      }
+    } catch { /* keys() absent : on laisse */ }
+  }
   try {
-    for await (const name of dir.keys()) {
-      if (under(name, prefix) && !keep.has(name.replace(/\.ok$/, "")))
-        await dir.removeEntry(name).catch(() => {});
+    const cache = await caches.open(CACHE_NAME);
+    for (const request of await cache.keys()) {
+      const url = new URL(request.url);
+      const hash = url.searchParams.get("v");
+      if (!hash) continue; // ancienne forme de clé : asr.ts la retire
+      url.search = "";
+      const name = storeName(url.href, hash);
+      if (under(name, prefix) && !keep.has(name)) await cache.delete(request).catch(() => false);
     }
-  } catch { /* keys() absent : on laisse */ }
+  } catch { /* pas de Cache API */ }
 }
 
 /** Si un fichier stocké (ou son marqueur .ok) est sous `prefix` (un storePath). */
@@ -86,14 +104,6 @@ export async function modelDownload(dir: string, manifest: Manifest): Promise<nu
   return bytes;
 }
 
-/** Supprime tous les fichiers stockés sous `dirUrl` : ils seront retéléchargés au prochain usage. */
-export async function deleteStoredModel(dirUrl: string): Promise<void> {
-  const dir = await opfsDir();
-  if (!dir) return;
-  const prefix = storePath(dirUrl);
-  for await (const name of dir.keys()) if (under(name, prefix)) await dir.removeEntry(name).catch(() => {});
-}
-
 const cacheKey = (url: string, hash: string) => `${url}?v=${hash.slice(0, 16)}`;
 
 async function opfsDir() {
@@ -113,17 +123,106 @@ async function opfsWrite(dir: FileSystemDirectoryHandle, name: string, buf: Uint
   try {
     const put = async (n: string, data: Uint8Array<ArrayBuffer> | string) => {
       const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
-      await w.write(data);
-      await w.close();
+      try {
+        await w.write(data);
+        await w.close();
+      } catch (error) {
+        await w.abort().catch(() => {}); // rendre le fichier d'échange et le verrou tout de suite
+        throw error;
+      }
     };
     await put(name, buf);
     await put(name + ".ok", String(buf.length));
     return true;
-  } catch { return false; }
+  } catch {
+    // quota plein, par exemple : ne pas laisser un fichier partiel ou vide occuper la place sous un nom gardé
+    await dir.removeEntry(name).catch(() => {});
+    await dir.removeEntry(name + ".ok").catch(() => {});
+    return false;
+  }
+}
+
+/** Sans aucun octet reçu pendant ce délai (en-têtes compris), un téléchargement est tenu pour bloqué. */
+export const STALL_MS = 60_000;
+/** Reprises au plus par fichier, chacune après une tentative qui a reçu des octets. */
+const MAX_RESUMES = 5;
+
+/** Où en est le téléchargement d'un fichier : octets en place dans le tampon, et reçus à la tentative en cours. */
+interface Download { got: number; fresh: number }
+/** Le serveur, ou le navigateur, a refusé la reprise par en-tête Range : il faut repartir du début. */
+class RangeRefused extends Error {
+  constructor() { super("la reprise du téléchargement a été refusée"); }
+}
+
+/**
+ * Une tentative : demande le fichier à partir de `state.got` (en-tête Range si des octets sont déjà là et que la
+ * reprise est permise), et écrit la suite dans `buf`. Lève si le flux est coupé, ou s'il ne livre plus rien
+ * pendant `stallMs` ; ce qui a été reçu reste dans `buf`, compté par `state.got`.
+ */
+async function readInto(url: string, buf: Uint8Array<ArrayBuffer>, state: Download,
+  { useRange, stallMs, host, file, onProgress }: { useRange: boolean; stallMs: number; host: string; file: string; onProgress?: ProgressFn }): Promise<void> {
+  state.fresh = 0;
+  const from = state.got;
+  const ranged = useRange && from > 0;
+  const controller = new AbortController();
+  let stalled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { stalled = true; controller.abort(); }, stallMs);
+  };
+  const stallError = () => new Error(`aucune donnée reçue de ${host} depuis ${Math.round(stallMs / 1000)} s ; la connexion semble bloquée`);
+  arm();
+  try {
+    let res: Response;
+    // une requête échouée dit seulement « Failed to fetch » (Chrome) ou « Load failed » (Safari) : préciser où elle allait
+    try {
+      res = await fetch(url, { signal: controller.signal, ...(ranged ? { headers: { Range: `bytes=${from}-` } } : {}) });
+    } catch {
+      if (stalled) throw stallError();
+      if (ranged) throw new RangeRefused(); // un navigateur peut refuser l'en-tête Range vers un autre site
+      throw new Error(`${host} est injoignable ; l'appareil est peut-être hors connexion`);
+    }
+    if (ranged && res.status === 206) {
+      // Content-Range n'est lisible que si le serveur l'expose ; sinon le sha256 final garde l'intégrité
+      const range = res.headers.get("Content-Range")?.match(/^bytes (\d+)-\d+\/(\d+|\*)$/);
+      if (range && (Number(range[1]) !== from || (range[2] !== "*" && Number(range[2]) !== buf.length))) {
+        await res.body?.cancel().catch(() => {});
+        throw new RangeRefused();
+      }
+    } else if (res.ok) {
+      state.got = 0; // réponse complète (200), même à une demande de reprise : on réécrit depuis le début
+    } else {
+      throw new Error(`${host} a répondu ${res.status} ${res.statusText}`.trim());
+    }
+    const reader = res.body!.getReader();
+    for (;;) {
+      let chunk: ReadableStreamReadResult<Uint8Array<ArrayBuffer>>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        throw stalled ? stallError() : new Error(`la connexion à ${host} a été coupée pendant le téléchargement`);
+      }
+      if (chunk.done) break;
+      arm();
+      const { value } = chunk;
+      if (state.got + value.length > buf.length) {
+        await reader.cancel().catch(() => {});
+        throw new IntegrityError(`${file} : plus de ${buf.length} octets reçus`);
+      }
+      buf.set(value, state.got);
+      state.got += value.length;
+      state.fresh += value.length;
+      onProgress?.(state.got, buf.length);
+    }
+    if (state.got !== buf.length) throw new IntegrityError(`${file} : taille ${state.got} au lieu de ${buf.length}`);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Un fichier du modèle, depuis le stockage de l'appareil ou, à défaut, depuis le réseau (alors vérifié puis stocké). */
-export async function fetchCached(url: string, meta: FileMeta, onProgress?: ProgressFn): Promise<{ buf: Uint8Array<ArrayBuffer>; source: StoreSource }> {
+export async function fetchCached(url: string, meta: FileMeta, onProgress?: ProgressFn, stallMs = STALL_MS): Promise<{ buf: Uint8Array<ArrayBuffer>; source: StoreSource }> {
   const name = storeName(url, meta.sha256);
   const key = cacheKey(url, meta.sha256);
   const dir = await opfsDir();
@@ -149,23 +248,22 @@ export async function fetchCached(url: string, meta: FileMeta, onProgress?: Prog
   }
   const host = new URL(url, location.href).host;
   const file = url.slice(url.lastIndexOf("/") + 1);
-  let res: Response;
-  // une requête échouée dit seulement « Failed to fetch » (Chrome) ou « Load failed » (Safari) : préciser où elle allait
-  try { res = await fetch(url); } catch { throw new Error(`${host} est injoignable ; l'appareil est peut-être hors connexion`); }
-  if (!res.ok) throw new Error(`${host} a répondu ${res.status} ${res.statusText}`.trim());
-  const reader = res.body!.getReader();
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    onProgress?.(got, meta.size);
+  // La taille est connue : un seul tampon, rempli au fil du flux (pas de morceaux recopiés à la fin, donc pas de
+  // double mémoire), et une réponse plus grosse que le manifeste est refusée dès le premier octet en trop.
+  const buf = new Uint8Array(meta.size);
+  const state: Download = { got: 0, fresh: 0 };
+  let useRange = true;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await readInto(url, buf, state, { useRange, stallMs, host, file, onProgress });
+      break;
+    } catch (error) {
+      if (attempt >= MAX_RESUMES || error instanceof IntegrityError) throw error;
+      if (error instanceof RangeRefused) { useRange = false; state.got = 0; continue; } // reprendre au début
+      if (state.fresh === 0) throw error; // aucun octet reçu à cette tentative : inutile d'insister
+      // coupure ou blocage après des octets reçus : la tentative suivante reprend là où le flux s'est arrêté
+    }
   }
-  const buf = new Uint8Array(got);
-  let o = 0;
-  for (const p of parts) { buf.set(p, o); o += p.length; }
   await verify(buf, meta, file); // un fichier altéré est refusé avant d'être stocké ou utilisé
   if (!(dir && (await opfsWrite(dir, name, buf)))) {
     try { await cache?.put(key, new Response(buf)); } catch { /* quota : le fichier sert quand même, sans être gardé */ }

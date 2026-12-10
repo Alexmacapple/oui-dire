@@ -707,7 +707,8 @@ button:disabled {
 
 /* Alerte d'écran qui peut s'éteindre : alerte forte à l'encre, jamais de vermillon (réservé à « ça enregistre »). */
 
-#wake-warning {
+#wake-warning,
+#mic-muted-warning {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
@@ -720,7 +721,8 @@ button:disabled {
   font-weight: 700;
 }
 
-#wake-warning::before {
+#wake-warning::before,
+#mic-muted-warning::before {
   content: "";
   flex: none;
   width: 1.5rem;

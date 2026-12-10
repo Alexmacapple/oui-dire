@@ -250,7 +250,8 @@ test("fin d'enregistrement : rappel de partager", async ({ page }) => {
   await startRecording(page);
   await fakeMicDone(page);
   // le rappel ferme ne vaut qu'au-delà d'une minute d'enregistrement
-  await expect(page.locator("#clock")).toHaveText("00:01:02", { timeout: 60_000 });
+  // toute seconde après la première minute : l'horloge peut sauter une valeur sous charge
+  await expect(page.locator("#clock")).toHaveText(/^00:01:(0[1-9]|[1-5]\d)$/, { timeout: 60_000 });
   await holdStopButton(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
   await expect(page.locator("#after-stop")).toContainText("Partagez le texte maintenant");
