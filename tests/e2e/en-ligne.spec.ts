@@ -15,7 +15,8 @@ test("le site publié se charge, télécharge le modèle depuis Hugging Face et 
   const response = await page.goto(SITE);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: "Ouï-dire" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 30_000 }).toBe(true);
+  // (la page se recharge une fois quand le service worker prend la main : une lecture pendant ce rechargement échoue, on réessaie)
+  await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 30_000 }).toBe(true);
 
   // la page de diagnostic charge le modèle depuis Hugging Face
   await page.goto(`${SITE}diagnostic.html`);
@@ -31,5 +32,7 @@ test("le site publié se charge, télécharge le modèle depuis Hugging Face et 
   const text = await page.locator("#diag-text").innerText();
   const rate = wer(references["fr-courte.wav"].text, text);
   console.log(`[${testInfo.project.name}] en ligne (${SITE}) : WER ${(rate * 100).toFixed(1)} %, ${await page.locator("#diag-threads").innerText()} fil(s), ${await page.locator("#diag-time").innerText()}\n  texte : ${text}`);
+  console.log(`  modèle : ${modelRequests.length} requêtes vers ${[...new Set(modelRequests.map((url) => new URL(url).hostname))].join(", ")}`);
+  await page.screenshot({ path: testInfo.outputPath("diagnostic-en-ligne.png"), fullPage: true });
   expect(rate, `texte transcrit : ${text}`).toBeLessThanOrEqual(MAX_WER);
 });
