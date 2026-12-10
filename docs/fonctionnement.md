@@ -24,9 +24,13 @@ Le modèle est gardé dans l'OPFS, à défaut dans la Cache API. Une copie relue
 
 ### Politique de sécurité du contenu
 
-`app/index.html` et `app/diagnostic.html` portent une CSP en balise `meta`. Les scripts viennent du site seul (plus `wasm-unsafe-eval` et `blob:` pour le moteur). Les connexions sont limitées au site, à `https://huggingface.co` et à `https://*.hf.co` (le CDN de Hugging Face). Un test vérifie qu'un hôte non autorisé est refusé.
+`app/index.html` et `app/diagnostic.html` portent une CSP en balise `meta`. Les scripts viennent du site seul (plus `wasm-unsafe-eval` et `blob:` pour le moteur). Les connexions sont limitées au site, aux deux dépôts de modèles sur `https://huggingface.co` et à `https://*.hf.co` (le CDN de Hugging Face). Un test vérifie qu'un hôte non autorisé est refusé. Affichée dans le cadre d'un autre site, l'app ne démarre pas et propose de s'ouvrir directement.
 
 La balise couvre les pages, pas le worker du moteur : celui-ci n'a pas de CSP propre (non vérifié par test).
+
+### Guide d'installation
+
+Dans un onglet de téléphone neuf, l'app montre d'abord comment l'ajouter à l'écran d'accueil, sans rien télécharger ; « Utiliser dans le navigateur quand même » mène à l'app. Sur Android, un bouton ouvre la fenêtre d'installation de Chrome quand celui-ci la propose. Un onglet qui contient déjà des séances ou le modèle s'ouvre directement, avec un bandeau. Sur ordinateur, une ligne donne l'adresse à ouvrir sur le téléphone. La logique est dans `src/install.ts`.
 
 ## Lancer les tests
 
@@ -158,6 +162,7 @@ Paramètres d'adresse (`src/config.ts`) :
 
 - **Poste de développement seulement** (`localhost` et `127.0.0.1`) : l'app lit le modèle dans le miroir local ; `?models=hub` force Hugging Face. Ailleurs, le modèle vient toujours de Hugging Face et `?models=local` est ignoré.
 - **Poste de développement seulement** : l'app pose le moteur chargé dans `globalThis.ouiDire.speech` ; les tests s'en servent pour le ralentir et fabriquer un arriéré de transcription. Sur le site publié, cet objet n'existe pas.
+- **Poste de développement seulement** : le guide d'installation (issue #17, `src/install.ts`) est coupé par défaut, pour que les tests ouvrent l'app comme avant ; `?installation=1` l'allume (`tests/e2e/installation.spec.ts`). Sur le site publié, il est toujours actif et aucun paramètre ne le coupe.
 - `?threads=N` force le nombre de fils demandés, borné entre 1 et le nombre de cœurs annoncés (4 si le navigateur ne le dit pas). Par défaut : la moitié des cœurs, quatre au plus. Sans isolation cross-origin, le moteur n'utilise qu'un fil.
 - `?locuteurs=1` et `?locuteurs=0` : voir la section suivante. Ce paramètre reste accepté sur le site publié.
 

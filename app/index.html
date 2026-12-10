@@ -51,6 +51,71 @@
     <div id="failure" role="alert" hidden></div>
     <!-- une nouvelle version de l'app attend la fermeture (app/sw.js) : src/main.ts écrit ici la phrase, annoncée poliment -->
     <p id="update-notice" class="update-notice" role="status"></p>
+    <!-- issue #17 : sur ordinateur, l'app reste utilisable ; src/main.ts écrit l'adresse de l'app -->
+    <p class="desktop-note" id="desktop-note" hidden>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
+      <span>Ouï-dire est pensée pour le téléphone : y ouvrir <a id="desktop-address" href="./">cette adresse</a>, puis l'ajouter à l'écran d'accueil.</span>
+    </p>
+    <!-- issue #17 : onglet de téléphone déjà utilisé, à l'accueil et au premier lancement ; src/main.ts y déplace le guide d'installation (#install-guide) -->
+    <div class="notice" id="install-banner" hidden>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+      <div>
+        <p><strong>Ouï-dire s'utilise mieux depuis l'écran d'accueil.</strong></p>
+        <p>Sur iPhone, l'app installée a son propre stockage : elle ne verra pas les séances de cet onglet. Partager d'abord le texte de celles à garder.</p>
+        <details class="install-details">
+          <summary>Ajouter à l'écran d'accueil</summary>
+          <div id="install-guide-banner"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- issue #17 : onglet de téléphone neuf ; rien n'est téléchargé tant que ce choix n'est pas fait -->
+    <section id="view-install" hidden>
+      <h1 tabindex="-1">Ajouter Ouï-dire à l'écran d'accueil</h1>
+      <p>Ouverte depuis son icône, l'app garde ses propres séances et télécharge son modèle de transcription (<span class="figures">308</span>&nbsp;Mo) une seule fois. Dans cet onglet, rien n'est encore téléchargé.</p>
+      <div id="install-guide-home">
+        <div class="install-guide" id="install-guide">
+          <ol class="steps install-steps" id="install-ios" hidden>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M8 11H6v10h12V11h-2"/></svg>
+              <span>Toucher <strong>Partager</strong>, en bas de Safari ou dans son menu ⋯.</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+              <span>Toucher <strong>Sur l'écran d'accueil</strong>, plus bas dans la liste.</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+              <span>Laisser activée l'option <strong>Ouvrir comme app web</strong> si elle apparaît, puis toucher <strong>Ajouter</strong>.</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
+              <span>Ouvrir Ouï-dire depuis son icône, en Wi-Fi.</span>
+            </li>
+          </ol>
+          <button type="button" class="button button--primary install-button" id="install-button" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
+            Installer Ouï-dire
+          </button>
+          <ol class="steps install-steps" id="install-android" tabindex="-1" hidden>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v.5M12 12v.5M12 19v.5"/></svg>
+              <span>Toucher le menu <strong>⋮</strong>, en haut à droite de Chrome.</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+              <span>Toucher <strong>Installer l'application</strong> ou <strong>Ajouter à l'écran d'accueil</strong>.</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
+              <span>Ouvrir Ouï-dire depuis son icône, en Wi-Fi.</span>
+            </li>
+          </ol>
+          <p class="install-done" id="install-done" role="status" tabindex="-1"></p>
+        </div>
+      </div>
+      <button type="button" class="button button--quiet install-browser" id="install-browser">Utiliser dans le navigateur quand même</button>
+    </section>
 
     <section id="view-first" hidden>
       <h1 tabindex="-1">Avant la première réunion, un téléchargement</h1>

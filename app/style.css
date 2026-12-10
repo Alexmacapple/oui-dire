@@ -1118,3 +1118,84 @@ body:has(#view-recording:not([hidden])) main {
   font-weight: 400;
   color: var(--ink-soft);
 }
+
+/* Issue #17 : guider l'ajout à l'écran d'accueil. Les étapes reprennent la liste du premier lancement (.steps), avec
+   des pictogrammes au trait ; le bouton d'installation d'Android a la taille du bouton d'enregistrement, lisible à bout
+   de bras ; le choix de rester dans le navigateur est un bouton discret, en dessous. */
+
+.install-steps:focus {
+  outline: none;
+}
+
+.install-button {
+  width: 100%;
+  min-height: 5.5rem;
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-lead);
+}
+
+.install-button .icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+.install-done:empty {
+  display: none;
+}
+
+.install-done {
+  font-weight: 700;
+}
+
+.install-browser {
+  display: flex;
+  min-height: 2.75rem;
+  margin: var(--space-4) auto 0;
+}
+
+/* Dans le bandeau de l'onglet déjà utilisé, le guide se déplie sous un résumé de 44 px au moins. */
+
+.install-details {
+  margin-top: var(--space-3);
+}
+
+.install-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--board);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.install-details .install-steps {
+  margin: var(--space-2) 0 0;
+}
+
+.install-details .install-button {
+  min-height: 3rem;
+  margin: var(--space-3) 0 0;
+  font-size: inherit;
+}
+
+/* Sur ordinateur : une ligne, sans bloquer */
+
+.desktop-note {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+.desktop-note a {
+  overflow-wrap: anywhere;
+}
+
+#install-banner {
+  margin-top: 0;
+}

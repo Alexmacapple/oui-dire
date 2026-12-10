@@ -8,7 +8,8 @@ import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } fro
 import { onHold } from "./hold.ts";
 import { importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
-import { devHost, speakersEnabled } from "./config.ts";
+import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
+import { detectPlatform, installGuide, installGuideEnabled, startScreen, tabUsed } from "./install.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError } from "./recorder.ts";
@@ -29,9 +30,10 @@ function element<T extends HTMLElement>(id: string): T {
 }
 
 type Route = { view: "home" } | { view: "session"; id: string } | { view: "settings" } | { view: "about" };
-type ViewName = Route["view"] | "recording" | "first";
+type ViewName = Route["view"] | "recording" | "first" | "install";
 
 const VIEWS: Record<ViewName, HTMLElement> = {
+  install: element("view-install"),
   first: element("view-first"),
   about: element("view-about"),
   home: element("view-home"),
@@ -75,6 +77,13 @@ let recording: Recording | null = null;
 let starting = false;
 /** le modèle n'est pas sur l'appareil : l'écran de premier lancement s'impose jusqu'à la fin du téléchargement */
 let firstLaunch = false;
+/** onglet de téléphone neuf : l'écran d'installation s'impose, sans téléchargement, jusqu'à « Utiliser dans le
+ * navigateur quand même » (issue #17) */
+let installFirst = false;
+/** sur ordinateur : la ligne « pensée pour le téléphone », à l'accueil et au premier lancement */
+let desktopNote = false;
+/** onglet de téléphone déjà utilisé : le bandeau d'installation et de partage, aux mêmes endroits */
+let installBanner = false;
 const retry = element<HTMLButtonElement>("retry");
 /** le modèle manque et n'a pas pu être téléchargé, mais des séances existent : elles restent lisibles, l'enregistrement
  * reste indisponible, et ce message d'échec reste affiché, avec « Réessayer », sur tous les écrans */
@@ -173,9 +182,11 @@ function show(view: ViewName, title: string, focus: boolean): void {
   const live = view === "recording" && !stopping;
   element("recording-band").hidden = !live;
   element("app-header").hidden = live;
-  element("nav-back").hidden = view === "home" || view === "recording" || view === "first";
+  element("nav-back").hidden = view === "home" || view === "recording" || view === "first" || view === "install";
   element("nav-settings").hidden = view !== "home";
-  element("header-state").hidden = view !== "first";
+  element("header-state").hidden = view !== "first" && view !== "install";
+  element("desktop-note").hidden = !(desktopNote && (view === "home" || view === "first"));
+  element("install-banner").hidden = !(installBanner && (view === "home" || view === "first"));
   element("dock").hidden = !(view === "home" || view === "first" || live);
   record.hidden = !(view === "home" || view === "first");
   stop.hidden = !live;
@@ -884,6 +895,57 @@ function standalone(): boolean {
   return matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
+// --- Installation sur l'écran d'accueil (issue #17) ---
+
+/** L'événement de Chrome qui permet d'ouvrir sa fenêtre d'installation ; absent des types du DOM. */
+type InstallPromptEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
+const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0);
+/** l'événement gardé pour le bouton « Installer Ouï-dire » ; il ne sert qu'une fois */
+let installPrompt: InstallPromptEvent | null = null;
+/** l'installation vient d'être acceptée dans cet onglet */
+let installedHere = false;
+/** se résout au choix « Utiliser dans le navigateur quand même » */
+let chooseBrowser: (() => void) | null = null;
+
+/** Montre le guide qui va avec l'appareil : étapes de Safari, bouton d'installation, ou étapes de Chrome. */
+function renderInstallGuide(): void {
+  const guide = platform === "desktop" || installedHere ? null : installGuide(platform, installPrompt !== null);
+  element("install-ios").hidden = guide !== "ios";
+  element("install-button").hidden = guide !== "android-button";
+  element("install-android").hidden = guide !== "android-steps";
+  if (installedHere) element("install-done").textContent = "Ouï-dire est installée : l'ouvrir depuis son icône, sur l'écran d'accueil.";
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault(); // le bouton de l'app remplace la proposition de Chrome
+  installPrompt = event as InstallPromptEvent;
+  renderInstallGuide();
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  installedHere = true;
+  renderInstallGuide();
+});
+
+element("install-button").addEventListener("click", async () => {
+  const event = installPrompt;
+  if (!event) return;
+  installPrompt = null;
+  try {
+    await event.prompt();
+    if ((await event.userChoice).outcome === "accepted") installedHere = true;
+  } catch {
+    // fenêtre refusée par Chrome : les étapes écrites prennent le relais
+  }
+  renderInstallGuide(); // refusée : les étapes écrites, puisque l'événement ne resservira pas
+  // le bouton vient de disparaître : le focus va à ce qui le remplace
+  element(installedHere ? "install-done" : "install-android").focus();
+});
+
+element("install-browser").addEventListener("click", () => chooseBrowser?.());
+
 const AGAIN = "Revenez ici et touchez de nouveau «\u00a0Démarrer l'enregistrement\u00a0».";
 
 /** Ce qu'il faut dire, et faire, quand le micro ne démarre pas : la cause, puis les étapes. */
@@ -1002,6 +1064,10 @@ element("retry").addEventListener("click", () => location.reload());
 
 async function renderRoute(focus: boolean): Promise<void> {
   if (recording) return; // l'écran d'enregistrement ne se quitte que par l'arrêt
+  if (installFirst) {
+    show("install", "Ajouter à l'écran d'accueil", focus); // rien n'est téléchargé tant que ce choix n'est pas fait
+    return;
+  }
   if (firstLaunch) {
     show("first", "Première ouverture", focus); // nulle part où aller tant que le modèle n'est pas là
     return;
@@ -1050,7 +1116,28 @@ async function boot(): Promise<void> {
     element("first-size").textContent = `${megabytes(missingBytes)} Mo`;
     element<HTMLProgressElement>("download").max = totalBytes;
   }
-  await renderRoute(false); // les séances se lisent sans attendre le modèle
+  // Issue #17 : dans un onglet de téléphone neuf, guider l'installation avant tout téléchargement.
+  const guideEnabled = installGuideEnabled(devHost, location.search);
+  let used = false;
+  if (guideEnabled) {
+    const listed = await listSessions().catch(() => null); // base illisible : ne rien bloquer
+    used = listed === null || tabUsed({ sessions: listed.sessions.length, missingBytes, totalBytes, modelWasReady: localStorage.getItem(MODEL_READY_KEY) !== null });
+  }
+  const start = startScreen({ platform, installed: standalone(), tabUsed: used, guideEnabled });
+  desktopNote = start.desktopNote;
+  installBanner = start.banner;
+  const address = element<HTMLAnchorElement>("desktop-address");
+  address.href = address.textContent = APP_BASE;
+  if (start.banner) element("install-guide-banner").append(element("install-guide"));
+  renderInstallGuide();
+  if (start.screen === "install") {
+    installFirst = true;
+    await renderRoute(false);
+    await new Promise<void>((resolve) => (chooseBrowser = resolve));
+    chooseBrowser = null;
+    installFirst = false;
+  }
+  await renderRoute(start.screen === "install"); // les séances se lisent sans attendre le modèle
   status.textContent = "Chargement du modèle…";
   // au premier lancement, des centaines de mégaoctets : un écran qui s'éteint suspend la page et le téléchargement
   const awake = firstLaunch ? new ScreenHold(() => renderFirstAwake(awake)) : null;
