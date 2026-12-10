@@ -6,17 +6,28 @@ import { APP_BASE } from "./config.ts";
 export type IsolationOutcome = "isolated" | "reloading" | "single-thread";
 
 const RELOAD_MARK = "oui-dire:isolation-reload";
-const CONTROL_TIMEOUT_MS = 5000;
+// À sa première installation, le service worker met toute l'app en cache (environ 16 Mo) avant de prendre la main.
+const CONTROL_TIMEOUT_MS = 60_000;
+const IDLE_TIMEOUT_MS = 3000;
 
-/** Attend que le service worker contrôle la page (il prend la main dès son activation), ou renonce. */
-function controlled(): Promise<boolean> {
+/** Attend que le service worker contrôle la page (il prend la main dès son activation), ou renonce : délai
+ * dépassé, ou installation échouée (réseau coupé pendant la mise en cache, par exemple). */
+function controlled(registration: ServiceWorkerRegistration): Promise<boolean> {
   if (navigator.serviceWorker.controller) return Promise.resolve(true);
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), CONTROL_TIMEOUT_MS);
+    const worker = registration.installing ?? registration.waiting;
+    // Aucun service worker en cours d'installation ni actif : rien ne viendra (navigateur qui les bloque).
+    const patience = worker || registration.active ? CONTROL_TIMEOUT_MS : IDLE_TIMEOUT_MS;
+    const timer = setTimeout(() => resolve(false), patience);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       clearTimeout(timer);
       resolve(true);
     }, { once: true });
+    worker?.addEventListener("statechange", () => {
+      if (worker.state !== "redundant") return;
+      clearTimeout(timer);
+      resolve(false);
+    });
   });
 }
 
@@ -26,8 +37,17 @@ function controlled(): Promise<boolean> {
  * ne pas commencer un téléchargement que le rechargement interromprait.
  */
 export async function ensureIsolation(): Promise<IsolationOutcome> {
+  try {
+    return await isolate();
+  } catch {
+    // L'isolation est une optimisation : quoi qu'il arrive ici, l'app démarre, à un seul fil s'il le faut.
+    return crossOriginIsolated ? "isolated" : "single-thread";
+  }
+}
+
+async function isolate(): Promise<IsolationOutcome> {
   if (!("serviceWorker" in navigator)) return crossOriginIsolated ? "isolated" : "single-thread";
-  let registration: Promise<unknown>;
+  let registration: Promise<ServiceWorkerRegistration>;
   try {
     registration = navigator.serviceWorker.register(`${APP_BASE}sw.js`, { scope: APP_BASE });
   } catch {
@@ -38,14 +58,16 @@ export async function ensureIsolation(): Promise<IsolationOutcome> {
     sessionStorage.removeItem(RELOAD_MARK);
     return "isolated";
   }
+  let registered: ServiceWorkerRegistration | undefined;
   try {
-    await registration;
+    registered = await registration;
   } catch {
     return "single-thread"; // service worker refusé ou bloqué : un seul fil
   }
   // Déjà rechargée une fois sans devenir isolée (un navigateur qui n'honore pas les en-têtes) : ne pas boucler.
   if (sessionStorage.getItem(RELOAD_MARK)) return "single-thread";
-  if (!(await controlled())) return "single-thread";
+  // un navigateur qui bloque les service workers peut rendre une inscription vide
+  if (!registered || !(await controlled(registered))) return "single-thread";
   sessionStorage.setItem(RELOAD_MARK, "1");
   location.reload();
   return "reloading";

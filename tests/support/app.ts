@@ -1,7 +1,7 @@
 // Outils communs aux tests de bout en bout : les deux origines du serveur local, le faux micro, les références.
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 
 /** L'app servie avec les en-têtes COOP et COEP : page isolée, plusieurs fils. */
 export const ISOLATED = "http://127.0.0.1:8791/oui-dire/";
@@ -33,10 +33,13 @@ declare global {
  * - le contexte audio et sa source sont gardés dans window.fakeMicNodes, pour la même raison.
  */
 export async function useFakeMic(page: Page, file: string): Promise<void> {
-  await page.evaluate((url) => {
+  // le fichier est passé depuis Node, sans requête : le faux micro marche aussi réseau coupé
+  const encoded = readFileSync(new URL(`../fixtures/audio/${file}`, import.meta.url)).toString("base64");
+  await page.evaluate((base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
     MediaDevices.prototype.getUserMedia = async () => {
       const ctx = new AudioContext();
-      const buffer = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+      const buffer = await ctx.decodeAudioData(bytes.slice(0));
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       const destination = ctx.createMediaStreamDestination();
@@ -46,7 +49,7 @@ export async function useFakeMic(page: Page, file: string): Promise<void> {
       (window as unknown as { fakeMicNodes: unknown[] }).fakeMicNodes = [ctx, source, destination];
       return destination.stream;
     };
-  }, `/test-audio/${file}`);
+  }, encoded);
 }
 
 /** Attend que le faux micro ait fini de jouer son fichier. */
@@ -85,4 +88,32 @@ export async function expectNoOffsiteRequests(page: Page, attempted: string[]): 
 export async function openReady(page: Page, origin: string): Promise<void> {
   await page.goto(origin);
   await expect(page.getByRole("status")).toHaveText("Prêt", { timeout: 120_000 });
+}
+
+/** Dicte le fichier posé par useFakeMic, du démarrage à la fin de la transcription, et rend le texte obtenu. */
+export async function dictate(page: Page): Promise<string> {
+  await page.getByRole("button", { name: "Démarrer la dictée" }).click();
+  await expect(page.locator("#status, #failure:not([hidden])").last(), "la dictée doit démarrer sans message d'erreur").toHaveText("Dictée en cours");
+  await fakeMicDone(page);
+  await page.waitForTimeout(1500); // le silence de fin du fichier clôt le dernier énoncé
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await expect(page.getByRole("status")).toHaveText("Dictée terminée", { timeout: 60_000 });
+  return page.locator("#final-text").innerText();
+}
+
+/** Une requête reçue par le serveur local : sur quel port, quelle méthode, quel chemin. */
+export type ServedRequest = { port: number; method: string; path: string };
+
+/**
+ * Le journal des requêtes reçues par le serveur local. Il sert de témoin du réseau quand un service worker
+ * contrôle la page, cas où l'interception de Playwright est aveugle dans WebKit : ce que le serveur n'a pas
+ * reçu n'a pas été demandé au réseau. Il ne voit pas les requêtes vers d'autres hôtes.
+ */
+export async function serverJournal(request: APIRequestContext): Promise<ServedRequest[]> {
+  return (await request.get("http://127.0.0.1:8791/__test/journal")).json();
+}
+
+/** Fait servir sw.js avec une autre version, comme après une mise à jour de l'app ("" : la version construite). */
+export async function publishAppVersion(request: APIRequestContext, version: string): Promise<void> {
+  expect((await request.get(`http://127.0.0.1:8791/__test/version-app?v=${encodeURIComponent(version)}`)).ok()).toBe(true);
 }

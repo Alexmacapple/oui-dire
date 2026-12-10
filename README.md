@@ -37,6 +37,14 @@ Le serveur de test (`scripts/serve.mjs`) sert l'app sur deux origines, pour exer
 
 Les tests qui surveillent le réseau bloquent le service worker : dans WebKit, l'interception de Playwright ne voit plus les requêtes d'une page qu'un service worker contrôle. Chacun de ces tests émet une requête témoin hors site et vérifie qu'elle est la seule consignée, pour prouver que le garde voyait bien le réseau.
 
+## Hors connexion et installation
+
+Le service worker (`app/sw.js`) met en cache, à son installation, tout ce que le site contient : la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y écrit la liste des fichiers et une version tirée de leur contenu ; une nouvelle version installe un nouveau cache et supprime l'ancien. Le modèle n'est pas dans ce cache : l'app le garde elle-même (OPFS, puis Cache API), et une mise à jour de l'app n'y touche pas.
+
+Le manifeste (`app/manifest.webmanifest`) et les icônes (`app/assets/icons/`) permettent l'ajout à l'écran d'accueil. Les icônes PNG sont versionnées ; `node scripts/make-icons.mjs` les refabrique à partir de `icone.svg` quand le dessin change.
+
+Pour les tests, le serveur local tient un journal des requêtes qu'il reçoit (`/__test/journal`) et peut servir `sw.js` sous une autre version (`/__test/version-app?v=...`), pour jouer une mise à jour. Le journal sert de témoin du réseau quand le service worker contrôle la page : ce que le serveur n'a pas reçu n'a pas été demandé.
+
 ## Site publié et test de fumée
 
 Chaque push sur `main` publie le site sur <https://alexmacapple.github.io/oui-dire/> par le workflow `.github/workflows/pages.yml` : vérification des types, tests unitaires, build, publication de `site/`. Les tests de bout en bout ne tournent pas dans le workflow.

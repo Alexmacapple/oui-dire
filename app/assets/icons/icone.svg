@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- L'icône de Ouï-dire : une feuille d'éphéméride sur son carton vert, marquée du rond d'enregistrement. -->
+  <rect width="512" height="512" fill="#0f4a38"/>
+  <rect x="136" y="116" width="240" height="280" rx="10" fill="#fbfcfb"/>
+  <rect x="136" y="116" width="240" height="44" rx="10" fill="#14201b"/>
+  <rect x="136" y="138" width="240" height="22" fill="#14201b"/>
+  <circle cx="256" cy="278" r="70" fill="none" stroke="#14201b" stroke-width="20"/>
+  <circle cx="256" cy="278" r="32" fill="#14201b"/>
+</svg>

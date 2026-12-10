@@ -2,7 +2,8 @@
 // et la variante WebAssembly seule d'ONNX Runtime Web, copiée de node_modules. Rien de site/ n'est versionné.
 // Les fichiers du modèle n'y sont pas : hors développement, l'app les télécharge depuis Hugging Face.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -23,4 +24,18 @@ for (const file of ORT_FILES) {
 }
 cpSync(at("LICENSE"), at("site/LICENSE"));
 cpSync(at("NOTICE"), at("site/NOTICE"));
-console.log("site/ est prêt");
+
+// Le service worker reçoit la liste de tout ce que le site contient, et une version tirée du contenu : le
+// moindre octet changé donne une nouvelle version, donc un nouveau cache chez l'utilisateur.
+const assets = readdirSync(at("site"), { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => `${entry.parentPath}/${entry.name}`.slice(at("site/").length))
+  .filter((path) => path !== "sw.js")
+  .sort();
+const digest = createHash("sha256");
+for (const path of [...assets, "sw.js"]) digest.update(path).update(readFileSync(at(`site/${path}`)));
+const version = digest.digest("hex").slice(0, 12);
+const worker = readFileSync(at("site/sw.js"), "utf8");
+if (!worker.includes('"__VERSION__"') || !worker.includes('["__ASSETS__"]')) throw new Error("app/sw.js : repères de version ou de liste absents");
+writeFileSync(at("site/sw.js"), worker.replace('"__VERSION__"', JSON.stringify(version)).replace('["__ASSETS__"]', JSON.stringify(assets)));
+console.log(`site/ est prêt : version ${version}, ${assets.length} fichiers gardés hors connexion`);

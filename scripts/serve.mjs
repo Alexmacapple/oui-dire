@@ -3,7 +3,7 @@
 //   - http://127.0.0.1:8791 avec les en-têtes COOP et COEP (page isolée, plusieurs fils) ;
 //   - http://127.0.0.1:8792 sans ces en-têtes, comme GitHub Pages (un seul fil, ou isolation par service worker).
 // Il sert aussi le miroir local du modèle (/oui-dire/models/) et les fichiers audio de référence (/test-audio/).
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,9 +46,31 @@ function resolve(pathname) {
   return null;
 }
 
+// Deux aides pour les tests, sous /__test/ (ce serveur n'est jamais publié) :
+// - le journal des requêtes reçues, témoin du réseau quand un service worker contrôle la page ;
+// - une version de l'app à substituer dans sw.js, pour jouer une mise à jour.
+const journal = [];
+let publishedVersion = "";
+
+function testEndpoint(url, res) {
+  if (url.pathname === "/__test/journal") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(journal));
+    return true;
+  }
+  if (url.pathname === "/__test/version-app") {
+    publishedVersion = url.searchParams.get("v") ?? "";
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).end(publishedVersion);
+    return true;
+  }
+  return false;
+}
+
 function handler(isolated) {
   return (req, res) => {
-    const { pathname } = new URL(req.url ?? "/", "http://localhost");
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const { pathname } = url;
+    if (pathname.startsWith("/__test/") && testEndpoint(url, res)) return;
+    journal.push({ port: isolated ? ISOLATED_PORT : PLAIN_PORT, method: req.method, path: pathname });
     if (pathname === "/" || pathname === APP_PATH.slice(0, -1)) {
       res.writeHead(302, { Location: APP_PATH }).end();
       return;
@@ -67,6 +89,11 @@ function handler(isolated) {
     if (isolated) {
       headers["Cross-Origin-Opener-Policy"] = "same-origin";
       headers["Cross-Origin-Embedder-Policy"] = "require-corp";
+    }
+    if (publishedVersion && pathname === `${APP_PATH}sw.js`) {
+      const body = Buffer.from(readFileSync(file, "utf8").replace(/const VERSION = "[^"]*"/, `const VERSION = ${JSON.stringify(publishedVersion)}`));
+      res.writeHead(200, { ...headers, "Content-Length": body.length }).end(body);
+      return;
     }
     res.writeHead(200, headers);
     if (req.method === "HEAD") res.end();

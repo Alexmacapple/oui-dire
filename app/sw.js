@@ -1,18 +1,46 @@
-// Service worker de Ouï-dire.
+// Service worker de Ouï-dire. Il fait deux choses.
 //
-// Isolation cross-origin : GitHub Pages n'envoie pas les en-têtes COOP et COEP. Ce service worker les ajoute
-// aux réponses du site, à la manière de coi-serviceworker (Guido Zuidhof, licence MIT), avec
-// « COEP: require-corp », que Safari reconnaît, contrairement à « credentialless ». Une page isolée peut
-// faire tourner le moteur sur plusieurs fils. C'est une optimisation : sans lui, l'app fonctionne à un seul fil.
+// 1. Hors connexion : à l'installation, il met en cache la page, ses scripts, ses ressources et le runtime
+//    ONNX, puis les sert depuis ce cache. La liste et la version sont écrites par scripts/build.mjs ; une
+//    nouvelle version de l'app installe un nouveau cache et supprime l'ancien. Le modèle de transcription
+//    n'est pas ici : il est gardé par l'app elle-même (OPFS, puis Cache API), et une mise à jour n'y touche pas.
+//
+// 2. Isolation cross-origin : GitHub Pages n'envoie pas les en-têtes COOP et COEP. Il les ajoute aux réponses
+//    du site, à la manière de coi-serviceworker (Guido Zuidhof, licence MIT), avec « COEP: require-corp », que
+//    Safari reconnaît, contrairement à « credentialless ». Une page isolée peut faire tourner le moteur sur
+//    plusieurs fils. C'est une optimisation : sans service worker, l'app fonctionne à un seul fil.
+
+const VERSION = "__VERSION__";
+const ASSETS = ["__ASSETS__"];
+
+const CACHE_PREFIX = "oui-dire-app-";
+const CACHE = CACHE_PREFIX + VERSION;
+const SCOPE = new URL("./", self.location.href);
 
 const ISOLATION_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
-// Prendre la main tout de suite : la page se recharge une fois dès qu'elle est contrôlée.
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+// Tout mettre en cache avant de s'installer : un service worker installé sait ouvrir l'app sans réseau.
+// « reload » contourne le cache HTTP du navigateur, pour ne pas figer une ancienne copie sous un nouveau nom.
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS.map((path) => new Request(new URL(path, SCOPE), { cache: "reload" })));
+    await self.skipWaiting(); // prendre la main tout de suite : la page se recharge une fois dès qu'elle est contrôlée
+  })());
+});
+
+// Ne supprimer que les anciens caches de l'app : le modèle vit sous un autre nom et doit survivre aux mises à jour.
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
+});
 
 function withIsolation(response) {
   if (response.status === 0) return response; // réponse opaque : on ne peut pas la réécrire
@@ -21,13 +49,26 @@ function withIsolation(response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/** L'URL sous laquelle une ressource est rangée dans le cache : sans paramètres, et index.html pour un dossier. */
+function cacheKey(url) {
+  const key = new URL(url.pathname, url);
+  if (key.pathname.endsWith("/")) key.pathname += "index.html";
+  return key.href;
+}
+
+async function respond(request, url) {
+  const cached = await (await caches.open(CACHE)).match(cacheKey(url));
+  return withIsolation(cached ?? (await fetch(request)));
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  if (request.method !== "GET") return;
   const url = new URL(request.url);
-  // Seules les réponses du site ont besoin des en-têtes. Le modèle (Hugging Face, ou le miroir local en
-  // développement) est lu par fetch() en mode CORS : le navigateur s'en charge, sans passer 300 Mo par ici.
+  // Seules les réponses du site passent par ici. Le modèle (Hugging Face, ou le miroir local en développement)
+  // est lu par fetch() en mode CORS : le navigateur s'en charge, sans faire passer 300 Mo par le service worker.
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes("/models/")) return;
   if (request.cache === "only-if-cached" && request.mode !== "same-origin") return;
-  event.respondWith(fetch(request).then(withIsolation));
+  event.respondWith(respond(request, url));
 });
