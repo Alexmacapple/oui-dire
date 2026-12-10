@@ -56,8 +56,17 @@ class FakeTransaction {
 
   objectStore(name: string) {
     const store = name === "sessions" ? idb.sessions : idb.slices;
+    // une plage de clés de tranches [séance, morceau?, …] : les clés stockées « séance/morceau/rang » qui commencent ainsi
+    const inRange = (key: string, range: FakeRange) => key.startsWith(`${range.lower.filter((part) => typeof part === "string").join("/")}/`);
+    const keysIn = (range?: FakeRange) => [...store.keys()].filter((key) => !range || inRange(key, range)).sort((a, b) => Number(a.split("/")[2]) - Number(b.split("/")[2]));
     return {
       get: (key: string) => this.request(() => structuredClone(store.get(key))),
+      getAll: (range?: FakeRange) => this.request(() => keysIn(range).map((key) => structuredClone(store.get(key)))),
+      delete: (key: string | FakeRange) =>
+        this.request(() => {
+          const keys = typeof key === "string" ? [key] : keysIn(key);
+          this.writes.push(() => keys.forEach((one) => store.delete(one)));
+        }),
       put: (value: { id?: string }, key?: unknown[]) =>
         this.request(() => {
           const copy = structuredClone(value);
@@ -93,6 +102,9 @@ class FakeDatabase {
   }
 }
 
+type FakeRange = { lower: unknown[]; upper: unknown[] };
+Object.defineProperty(globalThis, "IDBKeyRange", { configurable: true, value: { bound: (lower: unknown[], upper: unknown[]): FakeRange => ({ lower, upper }) } });
+
 Object.defineProperty(globalThis, "indexedDB", {
   configurable: true,
   value: {
@@ -110,7 +122,7 @@ Object.defineProperty(globalThis, "indexedDB", {
   },
 });
 
-const { getSession, savePiece, saveSlice } = await import("../../src/store.ts");
+const { amendSession, deleteAudio, deleteSession, getSession, listSessions, putSession, readPieceAudio, savePiece, saveSlice } = await import("../../src/store.ts");
 
 const T0 = Date.UTC(2026, 11, 10, 9, 0);
 
@@ -184,5 +196,64 @@ test("M3 (E) : une connexion fermée par le navigateur (onclose) n'est plus util
   db.onclose?.();
 
   await savePiece(newSession("s", "p1", "fr", T0), "p1");
+  assert.equal(idb.opens, opens + 1);
+});
+
+// r1-z04-004 : une connexion perdue (Safari, sans événement close) ne doit pas laisser en panne la liste, les
+// modifications de fiche, la réécoute ni les suppressions jusqu'au rechargement
+const lost = () => Object.assign(new Error("Connection to Indexed Database server lost. Refresh the page to try again"), { name: "UnknownError" });
+
+/** Une séance d'un morceau avec deux tranches de 2 échantillons, déjà stockée ; la connexion est ensuite perdue. */
+async function storedThenLost(): Promise<number> {
+  await saveSlice(newSession("s", "p1", "fr", T0), "p1", 0, Int16Array.from([1, 2]));
+  await saveSlice(newSession("s", "p1", "fr", T0), "p1", 1, Int16Array.from([3, 4]));
+  idb.transactionFailure = lost();
+  return idb.opens;
+}
+
+test("r1-z04-004 : listSessions se reconnecte après une connexion perdue", async () => {
+  const opens = await storedThenLost();
+  const { sessions } = await listSessions();
+  assert.deepEqual(sessions.map((session) => session.id), ["s"]);
+  assert.equal(idb.opens, opens + 1);
+});
+
+test("r1-z04-004 : putSession se reconnecte après une connexion perdue", async () => {
+  const opens = await storedThenLost();
+  const session = newSession("t", "p1", "fr", T0);
+  await putSession(session);
+  assert.equal((idb.sessions.get("t") as Session).id, "t");
+  assert.equal(idb.opens, opens + 1);
+});
+
+test("r1-z04-004 : amendSession se reconnecte et applique le changement une fois", async () => {
+  const opens = await storedThenLost();
+  const written = await amendSession("s", (stored) => {
+    stored.speakerNames[1] = "Marie";
+  });
+  assert.deepEqual(written?.speakerNames, { 1: "Marie" });
+  assert.deepEqual((idb.sessions.get("s") as Session).speakerNames, { 1: "Marie" });
+  assert.equal(idb.opens, opens + 1);
+});
+
+test("r1-z04-004 : readPieceAudio se reconnecte après une connexion perdue", async () => {
+  const opens = await storedThenLost();
+  assert.deepEqual([...await readPieceAudio("s", "p1")], [1, 2, 3, 4]);
+  assert.equal(idb.opens, opens + 1);
+});
+
+test("r1-z04-004 : deleteAudio se reconnecte, garde la fiche et retire l'audio", async () => {
+  const opens = await storedThenLost();
+  const written = await deleteAudio("s");
+  assert.ok(written?.pieces.every((piece) => piece.audioDeleted));
+  assert.equal(idb.slices.size, 0);
+  assert.equal(idb.opens, opens + 1);
+});
+
+test("r1-z04-004 : deleteSession se reconnecte et retire fiche et audio", async () => {
+  const opens = await storedThenLost();
+  await deleteSession("s");
+  assert.equal(idb.sessions.has("s"), false);
+  assert.equal(idb.slices.size, 0);
   assert.equal(idb.opens, opens + 1);
 });

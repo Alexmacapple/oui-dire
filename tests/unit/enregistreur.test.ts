@@ -8,7 +8,7 @@ import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
 
 installDoubles();
-const { LIVE_STOPPED, MAX_UNSAVED_SECONDS, MICROPHONE_CUT, Recording, RECORDING_LOCK, ScreenHold, STOP_TIMEOUT_MS } = await import("../../src/recorder.ts");
+const { LIVE_STOPPED, MAX_UNSAVED_SECONDS, MICROPHONE_CUT, Recording, RECORDING_LOCK, ScreenHold, STOP_TIMEOUT_MS, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
 
 const T0 = Date.UTC(2026, 11, 10, 9, 0);
 const asSpeech = (engine: FakeEngine) => engine as unknown as Speech;
@@ -89,17 +89,25 @@ test("z02-001 : un démarrage dont la première écriture échoue rend le verrou
 test("logic-003 : une tranche refusée n'est pas comptée ; le morceau ne compte que l'audio écrit, sans arriéré fantôme", async () => {
   // Arrange : la première écriture de tranche est refusée
   storage.sliceFailures = [new Error("écriture abandonnée")];
-  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  const views: (string | null)[] = [];
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
 
   // Act : 15 s de silence, donc trois tranches, puis l'arrêt
   feed(lastLive(), silence(15));
   await settle();
-  await assert.rejects(recording.stop(), /La sauvegarde a échoué : écriture abandonnée/);
 
-  // Assert : la fiche compte exactement l'audio stocké, en tranches de rangs contigus, et rien à rattraper
+  // Assert : le refus a été dit, puis l'audio refusé a été réécrit avec la tranche suivante : l'alerte disparaît
+  // et l'arrêt réussit (T-01 : ce test exigeait auparavant un arrêt en échec alors que tout l'audio était écrit)
+  assert.ok(views.includes("La sauvegarde a échoué : écriture abandonnée"), `messages vus : ${JSON.stringify([...new Set(views)])}`);
+  assert.equal(recording.view().failure, null);
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+
+  // la fiche compte exactement l'audio stocké, en tranches de rangs contigus, et rien à rattraper
   const [piece] = storage.sessions.get(recording.session.id)!.pieces;
   const written = [...storage.slices.keys()].map((key) => Number(key.split("/")[2])).sort();
   const storedSeconds = [...storage.slices.values()].reduce((total, samples) => total + samples, 0) / SAMPLE_RATE;
+  assert.equal(storedSeconds, 15, "l'audio stocké doit égaler l'audio écouté");
+  assert.equal(piece.state, "done");
   assert.deepEqual(written, [0, 1]);
   assert.equal(piece.slices, 2);
   assert.ok(Math.abs(piece.savedSeconds - storedSeconds) < 1e-9, `fiche : ${piece.savedSeconds} s, stockage : ${storedSeconds} s`);
@@ -121,10 +129,13 @@ test("M3 : une écriture rejetée avec null donne un message lisible, et la tran
   assert.equal(storage.sliceCalls, 2, "la deuxième tranche doit être tentée");
   assert.equal(storage.slices.size, 1);
   assert.ok(views.includes("La sauvegarde a échoué : null"), `messages vus : ${JSON.stringify([...new Set(views)])}`);
-  await assert.rejects(recording.stop(), /La sauvegarde a échoué : null/);
+  // la deuxième tranche a réécrit l'audio refusé : l'alerte disparaît et l'arrêt réussit (T-01)
+  assert.equal(views.at(-1), null);
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+  assert.equal(storedSeconds(), 11, "l'audio stocké doit égaler l'audio écouté");
 });
 
-test("M3 : une erreur de quota garde son message « plus de place »", async () => {
+test("M3 : une erreur de quota garde son message « plus de place » tant que l'audio n'est pas réécrit", async () => {
   storage.sliceFailures = [Object.assign(new Error("quota"), { name: "QuotaExceededError" })];
   const views: (string | null)[] = [];
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
@@ -132,8 +143,64 @@ test("M3 : une erreur de quota garde son message « plus de place »", async () 
   feed(lastLive(), silence(5));
   await settle();
 
-  assert.ok(views.some((failure) => failure?.startsWith("Plus de place sur ce téléphone")));
-  await assert.rejects(recording.stop(), /Plus de place/);
+  assert.match(recording.view().failure ?? "", /^Plus de place sur ce téléphone/);
+  // l'arrêt réessaie l'audio refusé ; l'écriture passe : rien n'est perdu, l'arrêt réussit (T-01)
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+  assert.equal(views.at(-1), null);
+  assert.equal(storedSeconds(), 5);
+});
+
+test("T-01 : un refus persistant (toutes les écritures refusées) garde l'alerte et fait échouer l'arrêt", async () => {
+  storage.sliceFailures = Array.from({ length: 50 }, () => new Error("écriture abandonnée"));
+  const views: (string | null)[] = [];
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
+
+  feed(lastLive(), silence(12));
+  await settle();
+
+  assert.equal(recording.view().failure, "La sauvegarde a échoué : écriture abandonnée");
+  await assert.rejects(recording.stop(), /^Error: La sauvegarde a échoué : écriture abandonnée$/);
+  assert.equal(views.at(-1), "La sauvegarde a échoué : écriture abandonnée");
+  assert.equal(storedSeconds(), 0);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
+test("T-01 : une coupure du micro après un refus passager réécrit ensuite redevient le message de coupure seul", async () => {
+  storage.sliceFailures = [Object.assign(new Error("quota"), { name: "QuotaExceededError" })];
+  const views: (string | null)[] = [];
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
+  feed(lastLive(), silence(6)); // la tranche de 5 s est refusée, 1 s attend
+  await settle();
+  assert.match(recording.view().failure ?? "", /^Plus de place/);
+
+  track.dispatchEvent(new Event("ended")); // la fin réécrit l'audio refusé avec la dernière seconde : elle passe
+  await settle();
+
+  assert.equal(views.at(-1), MICROPHONE_CUT);
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+  assert.equal(sessionState(storage.sessions.get(recording.session.id)!), "interrupted");
+  assert.equal(storedSeconds(), 6);
+});
+
+test("T-01 : un refus passager réécrit puis un moteur muet à l'arrêt : seul le message du moteur reste", async (context) => {
+  storage.sliceFailures = [new Error("écriture abandonnée")];
+  const engine = new FakeEngine();
+  engine.commits = [new Promise(() => {})];
+  const recording = await Recording.start(asSpeech(engine), { language: "fr", onView: noView });
+  const live = lastLive();
+  feed(live, silence(1)); feed(live, voice(1)); feed(live, silence(4)); // la tranche de 5 s est refusée
+  await settle();
+  assert.equal(recording.view().failure, "La sauvegarde a échoué : écriture abandonnée");
+
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const stopped = recording.stop(); // la fin réécrit l'audio refusé, puis le moteur ne rend rien
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+  context.mock.timers.tick(STOP_TIMEOUT_MS + 1);
+  context.mock.timers.reset();
+
+  await assert.rejects(stopped, /^Error: La transcription ne répond plus/);
+  assert.equal(recording.view().failure?.includes("sauvegarde a échoué"), false);
+  assert.equal(storedSeconds(), 6);
 });
 
 test("logic-004 : pendant l'enregistrement, un énoncé dont la transcription échoue reste de l'arriéré", async () => {
@@ -278,7 +345,9 @@ test("logic-005 : une tranche refusée puis un énoncé en échec : l'audio non 
   feed(live, silence(1)); feed(live, voice(1)); feed(live, silence(2)); await settle();
   feed(live, silence(8)); await settle();
   feed(live, voice(1)); feed(live, silence(3)); await settle();
-  await recording.stop().catch(() => {});
+  // l'audio refusé a été réécrit et l'énoncé en échec reste de l'arriéré : rien n'est perdu, l'arrêt réussit (T-04)
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+  assert.equal(recording.view().failure, LIVE_STOPPED);
 
   // Assert : tout l'audio écouté est stocké, et l'énoncé en échec reste à rattraper
   const session = storage.sessions.get(recording.session.id)!;
@@ -295,7 +364,8 @@ test("logic-005 : une tranche refusée ne décale pas les temps du texte par rap
   const live = lastLive();
 
   feed(live, silence(12)); feed(live, voice(1)); feed(live, silence(3)); await settle();
-  await recording.stop().catch(() => {});
+  assert.equal(await within(recording.stop(), 2000), "resolved"); // l'audio refusé est réécrit : rien n'est perdu (T-04)
+  assert.equal(recording.view().failure, null);
 
   const [piece] = storage.sessions.get(recording.session.id)!.pieces;
   assert.equal(piece.segments.length, 1);
@@ -324,7 +394,8 @@ test("logic-005 : au-delà du plafond d'audio en attente d'écriture, le morceau
 });
 
 test("code-001 : après un échec de sauvegarde, la coupure du micro ne cache pas la cause et n'affirme pas que tout est sauvegardé", async () => {
-  storage.sliceFailures = [Object.assign(new Error("quota"), { name: "QuotaExceededError" }), Object.assign(new Error("quota"), { name: "QuotaExceededError" })];
+  // refus persistant : l'audio n'est jamais réécrit (un refus passager réécrit ensuite : test T-01 de la coupure)
+  storage.sliceFailures = Array.from({ length: 5 }, () => Object.assign(new Error("quota"), { name: "QuotaExceededError" }));
   const views: { failure: string | null; interrupted: boolean }[] = [];
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push({ failure: view.failure, interrupted: view.interrupted }) });
   feed(lastLive(), silence(6));
@@ -461,6 +532,128 @@ test("M2 : un moteur muet à l'arrêt ne garde pas le verrou ; le reste devient 
   assert.ok(backlogSeconds(session) >= 5, `arriéré : ${backlogSeconds(session)} s`);
 });
 
+/** Laisse passer les promesses en attente, sans minuterie (utilisable sous minuteries simulées). */
+const drainMicrotasks = async (): Promise<void> => {
+  for (let i = 0; i < 100; i++) await Promise.resolve();
+};
+
+test("P-01 : un moteur lent qui rend un énoncé toutes les 60 s pendant 5 min d'arriéré termine l'arrêt sans échec", async (context) => {
+  // Arrange : cinq énoncés en file à l'arrêt, dont le moteur rend chacun 60 s après le précédent (5 min en tout)
+  const engine = new FakeEngine();
+  const answers: ((result: { text: string; words: [] }) => void)[] = [];
+  engine.commits = [0, 1, 2, 3, 4].map(() => new Promise((resolve) => answers.push(resolve as never)));
+  const recording = await Recording.start(asSpeech(engine), { language: "fr", onView: noView });
+  const live = lastLive();
+  for (let i = 0; i < 5; i++) { feed(live, silence(1)); feed(live, voice(1)); feed(live, silence(2)); }
+  await settle();
+
+  // Act
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const outcome = recording.stop().then(() => "resolved", (error: Error) => `rejected: ${error.message}`);
+  await drainMicrotasks();
+  for (const [i, answer] of answers.entries()) {
+    context.mock.timers.tick(60_000);
+    answer({ text: `énoncé ${i + 1}`, words: [] });
+    await drainMicrotasks();
+  }
+  context.mock.timers.reset();
+
+  // Assert : arrêt réussi, tout transcrit, verrou rendu
+  assert.equal(await outcome, "resolved");
+  const session = storage.sessions.get(recording.session.id)!;
+  assert.deepEqual(session.pieces[0].segments.map((segment) => segment.text), ["énoncé 1", "énoncé 2", "énoncé 3", "énoncé 4", "énoncé 5"]);
+  assert.equal(backlogSeconds(session), 0);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
+test("P-01 : un moteur qui a progressé puis ne rend plus rien pendant le délai est déclaré muet", async (context) => {
+  const engine = new FakeEngine();
+  let answer: (result: { text: string; words: [] }) => void = () => {};
+  engine.commits = [new Promise((resolve) => (answer = resolve as never)), new Promise(() => {})];
+  const recording = await Recording.start(asSpeech(engine), { language: "fr", onView: noView });
+  const live = lastLive();
+  for (let i = 0; i < 2; i++) { feed(live, silence(1)); feed(live, voice(1)); feed(live, silence(2)); }
+  await settle();
+
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let settledWith: string | null = null;
+  const outcome = recording.stop().then(() => "resolved", (error: Error) => `rejected: ${error.message}`);
+  void outcome.then((result) => (settledWith = result));
+  await drainMicrotasks();
+  context.mock.timers.tick(100_000);
+  answer({ text: "un", words: [] }); // progrès : le délai repart d'ici
+  await drainMicrotasks();
+  context.mock.timers.tick(STOP_TIMEOUT_MS - 1);
+  await drainMicrotasks();
+  const before = settledWith;
+  context.mock.timers.tick(2);
+  await drainMicrotasks();
+  context.mock.timers.reset();
+
+  assert.equal(before, null, "le délai doit repartir du dernier progrès");
+  assert.match(await outcome, /^rejected: La transcription ne répond plus/);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
+test("risk-101 : une écriture bloquée à l'arrêt ne garde pas l'arrêt ni le verrou sans fin", async (context) => {
+  // Arrange : la transaction de la tranche ne se termine jamais
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  storage.sliceHold = new Promise(() => {});
+  feed(lastLive(), silence(6));
+  await settle();
+
+  // Act
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const outcome = recording.stop().then(() => "resolved", (error: Error) => `rejected: ${error.message}`);
+  await drainMicrotasks();
+  context.mock.timers.tick(WRITES_TIMEOUT_MS + 1);
+  await drainMicrotasks();
+  context.mock.timers.reset();
+
+  // Assert : l'arrêt rejette avec un message clair, le verrou est rendu, l'écran le dit
+  assert.notEqual(await within(outcome, 1000), "pending", "l'arrêt attend encore l'écriture bloquée");
+  assert.match(await outcome, /^rejected: La sauvegarde ne répond plus/);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+  assert.match(recording.view().failure ?? "", /^La sauvegarde ne répond plus/);
+});
+
+test("r1-z04-003 : un micro déjà coupé au démarrage ne laisse pas tourner le chien de garde, et la vue interrompue arrive après le démarrage", async (context) => {
+  Object.assign(track, { readyState: "ended" });
+  try {
+    context.mock.timers.enable({ apis: ["setInterval", "Date"], now: T0 });
+    const views: boolean[] = [];
+    let started = false;
+    const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => started && views.push(view.interrupted) });
+    started = true; // l'appelant a reçu l'enregistreur : les vues suivantes le trouvent
+    await settle();
+    assert.deepEqual(views, [true], "une vue « interrompue » doit arriver une fois l'enregistreur rendu à l'appelant");
+    for (let i = 0; i < 10; i++) context.mock.timers.tick(1000);
+    assert.deepEqual(views, [true], "le chien de garde ne doit plus tourner après la fin du morceau");
+    context.mock.timers.reset();
+    assert.equal(sessionState(storage.sessions.get(recording.session.id)!), "interrupted");
+  } finally {
+    Object.assign(track, { readyState: undefined });
+  }
+});
+
+test("r1-z04-012 : la coupure du micro après l'arrêt du direct garde la promesse du rattrapage du texte", async () => {
+  const engine = new FakeEngine();
+  engine.commits = [new Error("moteur en panne"), new Error("moteur en panne")];
+  const views: (string | null)[] = [];
+  const recording = await Recording.start(asSpeech(engine), { language: "fr", onView: (view) => views.push(view.failure) });
+  const live = lastLive();
+  feed(live, silence(1)); feed(live, voice(1)); feed(live, silence(2));
+  await settle();
+  assert.equal(views.at(-1), LIVE_STOPPED);
+
+  track.dispatchEvent(new Event("ended"));
+  await settle();
+
+  assert.ok(views.at(-1)?.startsWith(MICROPHONE_CUT), `message : ${views.at(-1)}`);
+  assert.match(views.at(-1) ?? "", /texte manquant sera rattrapé/);
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+});
+
 test("D : un échec d'écriture pendant la fin engagée par la coupure n'est pas préfixé deux fois", async () => {
   const views: (string | null)[] = [];
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: (view) => views.push(view.failure) });
@@ -550,7 +743,11 @@ test("r1-z04-011 : sous quota, le texte transcrit est quand même écrit dans la
   assert.deepEqual(piece.segments.map((segment) => segment.text), ["bonjour"]);
   assert.ok(piece.savedSeconds < 6, `audio compté : ${piece.savedSeconds} s`);
   assert.equal(recording.view().savedAt, savedAtBefore, "« sauvegardé il y a » ne doit pas avancer sans audio écrit");
-  await recording.stop().catch(() => {});
+  assert.match(recording.view().failure ?? "", /^Plus de place/);
+  // à l'arrêt, le dernier essai écrit l'audio gardé : tout l'audio écouté est stocké, l'arrêt réussit (T-04)
+  assert.equal(await within(recording.stop(), 2000), "resolved");
+  assert.equal(storedSeconds(), 15.5, "l'audio stocké doit égaler l'audio écouté");
+  assert.equal(recording.view().failure, null);
 });
 
 test("H (m2) : l'écran reste maintenu allumé jusqu'à la fin de la transcription d'arrêt", async () => {

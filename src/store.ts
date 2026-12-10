@@ -94,8 +94,7 @@ async function reconnecting<T>(run: () => Promise<T>): Promise<T> {
 
 /** Toutes les séances, de la plus récente à la plus ancienne, amenées au format courant (et réécrites s'il a changé). */
 export async function listSessions(): Promise<{ sessions: Session[]; unreadable: number }> {
-  const db = await database();
-  const stored: { schema?: number }[] = await settled(db.transaction(SESSIONS).objectStore(SESSIONS).getAll());
+  const stored: { schema?: number }[] = await reconnecting(async () => settled((await database()).transaction(SESSIONS).objectStore(SESSIONS).getAll()));
   const sessions: Session[] = [];
   let unreadable = 0;
   for (const record of stored) {
@@ -120,19 +119,26 @@ export function getSession(id: string): Promise<Session | null> {
   });
 }
 
-export async function putSession(session: Session): Promise<void> {
-  const db = await database();
-  const transaction = db.transaction(SESSIONS, "readwrite");
-  transaction.objectStore(SESSIONS).put(session);
-  await committed(transaction);
+export function putSession(session: Session): Promise<void> {
+  return reconnecting(async () => {
+    const db = await database();
+    const transaction = db.transaction(SESSIONS, "readwrite");
+    transaction.objectStore(SESSIONS).put(session);
+    await committed(transaction);
+  });
 }
 
 /**
  * Modifie la fiche stockée d'une séance dans une seule transaction : lue, changée, réécrite. C'est la fiche du
  * stockage qui est changée, pas une copie gardée en mémoire : une suppression faite entre-temps (audio, séance)
- * n'est pas défaite. Rend la fiche réécrite, ou null si la séance n'existe plus.
+ * n'est pas défaite. Rend la fiche réécrite, ou null si la séance n'existe plus. Après une connexion perdue, tout
+ * est refait sur une fiche relue : change ne doit modifier que la fiche qu'il reçoit.
  */
-export async function amendSession(id: string, change: (stored: Session) => void): Promise<Session | null> {
+export function amendSession(id: string, change: (stored: Session) => void): Promise<Session | null> {
+  return reconnecting(() => amendStored(id, change));
+}
+
+async function amendStored(id: string, change: (stored: Session) => void): Promise<Session | null> {
   const db = await database();
   const transaction = db.transaction(SESSIONS, "readwrite");
   const done = committed(transaction);
@@ -208,8 +214,7 @@ const sessionRange = (sessionId: string) => IDBKeyRange.bound([sessionId], [sess
 
 /** L'audio sauvegardé d'un morceau, tranches mises bout à bout. */
 export async function readPieceAudio(sessionId: string, pieceId: string): Promise<Int16Array> {
-  const db = await database();
-  const slices: ArrayBuffer[] = await settled(db.transaction(SLICES).objectStore(SLICES).getAll(pieceRange(sessionId, pieceId)));
+  const slices: ArrayBuffer[] = await reconnecting(async () => settled((await database()).transaction(SLICES).objectStore(SLICES).getAll(pieceRange(sessionId, pieceId))));
   const audio = new Int16Array(slices.reduce((total, slice) => total + slice.byteLength / 2, 0));
   let offset = 0;
   for (const slice of slices) {
@@ -220,7 +225,11 @@ export async function readPieceAudio(sessionId: string, pieceId: string): Promis
 }
 
 /** Supprime l'audio d'une séance (toutes ses tranches) en gardant sa fiche, donc son texte. Rend la fiche réécrite. */
-export async function deleteAudio(sessionId: string): Promise<Session | null> {
+export function deleteAudio(sessionId: string): Promise<Session | null> {
+  return reconnecting(() => deleteStoredAudio(sessionId));
+}
+
+async function deleteStoredAudio(sessionId: string): Promise<Session | null> {
   const db = await database();
   const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
   const done = committed(transaction);
@@ -236,12 +245,14 @@ export async function deleteAudio(sessionId: string): Promise<Session | null> {
 }
 
 /** Supprime une séance, fiche et audio. */
-export async function deleteSession(sessionId: string): Promise<void> {
-  const db = await database();
-  const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
-  transaction.objectStore(SLICES).delete(sessionRange(sessionId));
-  transaction.objectStore(SESSIONS).delete(sessionId);
-  await committed(transaction);
+export function deleteSession(sessionId: string): Promise<void> {
+  return reconnecting(async () => {
+    const db = await database();
+    const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
+    transaction.objectStore(SLICES).delete(sessionRange(sessionId));
+    transaction.objectStore(SESSIONS).delete(sessionId);
+    await committed(transaction);
+  });
 }
 
 /** Float32 [-1, 1] vers PCM 16 bits. */
