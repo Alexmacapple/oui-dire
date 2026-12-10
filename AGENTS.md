@@ -13,7 +13,8 @@ Ouï-dire est une web app installable sur téléphone, à ajouter à l'écran d'
 ## État
 
 - **Première version livrée** le 10 décembre 2026 : les douze tickets `ready-for-agent` sont fermés avec leur preuve. Bilan, réserves et écarts à la spec : [`docs/bilan-v1.md`](docs/bilan-v1.md).
-- **Restent ouverts** les deux tickets humains `ready-for-human`, à exécuter sur l'iPhone : [#15](https://github.com/Alexmacapple/oui-dire/issues/15) (réunion d'une heure, `docs/protocoles/reunion-une-heure-iphone.md`) et [#16](https://github.com/Alexmacapple/oui-dire/issues/16) (locuteurs, `docs/protocoles/locuteurs-iphone.md`). Ne pas les traiter.
+- **Guide d'installation** livré après la v1 ([#17](https://github.com/Alexmacapple/oui-dire/issues/17)) : `src/install.ts`. Journal des changements : [`CHANGELOG.md`](CHANGELOG.md).
+- **Restent ouverts** les trois tickets humains `ready-for-human` : [#15](https://github.com/Alexmacapple/oui-dire/issues/15) (réunion d'une heure, `docs/protocoles/reunion-une-heure-iphone.md`), [#16](https://github.com/Alexmacapple/oui-dire/issues/16) (locuteurs, `docs/protocoles/locuteurs-iphone.md`) et [#18](https://github.com/Alexmacapple/oui-dire/issues/18) (installation guidée sur un iPhone et un Android réels). Ne pas les traiter.
 - **Fonctionnement technique** (code, stockage, tests, paramètres de développement) : [`docs/fonctionnement.md`](docs/fonctionnement.md). Le `README.md` s'adresse aux utilisateurs.
 
 ## Base technique

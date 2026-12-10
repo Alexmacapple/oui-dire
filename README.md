@@ -2,7 +2,7 @@
 
 Repartir d'une réunion avec le texte de ce qui s'est dit, sans prendre de notes, et sans confier sa voix ni ses propos à un service en ligne.
 
-**[Guide d'utilisation](docs/guide.md)** · Site : <https://alexmacapple.github.io/oui-dire/>
+**[Guide d'utilisation](docs/guide.md)** · [Journal des changements](CHANGELOG.md) · Site : <https://alexmacapple.github.io/oui-dire/>
 
 <p>
   <img src="docs/images/enregistrement-en-cours.png" width="240" alt="Écran d'enregistrement : bandeau rouge « Enregistrement en cours », minuteur à 00:00:30, texte transcrit au fil de la parole, bouton « Maintenir pour arrêter ».">
@@ -25,16 +25,18 @@ Ce que ça fait : enregistrer une réunion, dicter, importer un fichier audio ou
 
 ## Installer
 
-- **iPhone** : ouvrir le site dans Safari, Partager, « Sur l'écran d'accueil », Ajouter.
-- **Android** : ouvrir le site dans Chrome, menu ⋮, « Installer l'application » ou « Ajouter à l'écran d'accueil ». Non testé sur un vrai téléphone.
+Ouvrir l'adresse sur le téléphone : l'app montre d'abord comment l'ajouter à l'écran d'accueil, avant tout téléchargement.
 
-Ouvrir ensuite l'app depuis son icône, en Wi-Fi la première fois (308 Mo, une seule fois). Utiliser toujours l'icône, pas le navigateur : leurs stockages sont séparés.
+- **iPhone** : ouvrir le site dans Safari, Partager, « Sur l'écran d'accueil », Ajouter.
+- **Android** : ouvrir le site dans Chrome, toucher « Installer Ouï-dire », ou menu ⋮, « Installer l'application ». Non testé sur un vrai téléphone ([#18](https://github.com/Alexmacapple/oui-dire/issues/18)).
+
+Ouvrir ensuite l'app depuis son icône, en Wi-Fi la première fois (308 Mo, une seule fois). Utiliser toujours l'icône, pas le navigateur : sur iPhone, leurs stockages sont séparés.
 
 ## État et limites
 
 La première version est livrée. Bilan détaillé : [`docs/bilan-v1.md`](docs/bilan-v1.md).
 
-- **Testée sur Mac**, dans WebKit (proche de Safari) et Chromium : 154 tests de bout en bout et 129 tests unitaires.
+- **Testée sur Mac**, dans WebKit (proche de Safari) et Chromium : 187 tests de bout en bout et 192 tests unitaires.
 - **Sur iPhone, premières mesures seulement** ([#5](https://github.com/Alexmacapple/oui-dire/issues/5)) : la transcription va environ deux fois plus vite que la parole ; une dictée d'une dizaine de minutes a tenu.
 - **Pas encore éprouvée en vraie réunion** : essais en cours, une réunion d'une heure ([#15](https://github.com/Alexmacapple/oui-dire/issues/15)) et l'identification des locuteurs ([#16](https://github.com/Alexmacapple/oui-dire/issues/16)), fonction livrée masquée.
 - **Android** : visé, non testé.

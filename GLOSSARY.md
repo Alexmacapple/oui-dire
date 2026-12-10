@@ -9,5 +9,6 @@ Vocabulaire du domaine, à employer tel quel dans l'interface, le code commenté
 - **Reprise** : l'ajout d'un nouveau morceau à une séance interrompue, par « Reprendre l'enregistrement ». Une séance terminée ne se reprend pas.
 - **Arriéré** : l'audio sauvegardé mais pas encore transcrit. Code : `backlogSeconds`.
 - **Rattrapage** : la transcription de l'arriéré, à l'arrêt, à la réouverture après une coupure, ou pour un fichier importé. Code : `src/catchup.ts`.
+- **Guide d'installation** : l'écran qui, dans un onglet de téléphone neuf, montre comment ajouter l'app à l'écran d'accueil avant tout téléchargement ; dans un onglet déjà utilisé, un bandeau. Code : `src/install.ts`.
 - **Dictée** : une séance ordinaire, simplement courte. Pas de mode à part.
 - **Locuteur** : une voix reconnue dans une séance, numérotée « Locuteur 1 », « Locuteur 2 », puis renommable. Fonction livrée masquée derrière un drapeau.

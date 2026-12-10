@@ -1,0 +1,33 @@
+# Journal des changements
+
+Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail technique est dans l'historique Git et dans [le bilan de la v1](docs/bilan-v1.md).
+
+## 1.0 - 10 décembre 2026
+
+Première version publiée sur <https://alexmacapple.github.io/oui-dire/>.
+
+### Ajouts
+
+- Transcription d'une réunion sur le téléphone, en direct, sans connexion après le premier téléchargement du modèle (308 Mo).
+- Séances sauvegardées au fil de l'eau : texte et audio, à l'abri d'une coupure ou d'une fermeture de l'app ; reprise d'une séance interrompue.
+- Copie et partage du texte, espace occupé et suppressions.
+- Import d'un fichier audio ou vidéo.
+- Premier lancement guidé et messages de panne en clair.
+- Guide d'installation : sur un téléphone, l'app montre d'abord comment l'ajouter à l'écran d'accueil, sans rien télécharger ; bouton d'installation sur Android quand Chrome le propose.
+- Avis quand une mise à jour attend la fermeture de l'app.
+- Locuteurs, derrière un drapeau (`?locuteurs=1`), en essai.
+
+### Corrections
+
+- Une écriture refusée puis rattrapée ne fait plus échouer l'arrêt, et son alerte disparaît dès que la sauvegarde reprend.
+- Une sauvegarde figée déclenche une alerte après 30 secondes, et l'arrêt dit la durée non sauvegardée.
+- Le texte rattrapé garde les bons temps et ses paragraphes, quel que soit le point de départ.
+- Un moteur figé ou arrêté ne bloque plus l'écran, l'arrêt ni le rattrapage.
+- Une séance abîmée n'empêche plus d'afficher les autres.
+- L'annonce « Enregistrement démarré » n'est plus écrasée par l'avertissement d'écran.
+
+### Sécurité
+
+- Rien ne quitte le téléphone : connexions limitées au site et aux deux dépôts de modèles.
+- Modèle vérifié par empreinte sha256, y compris la copie déjà en cache.
+- L'app refuse de démarrer dans le cadre d'un autre site.

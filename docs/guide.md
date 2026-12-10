@@ -4,13 +4,15 @@ Ouï-dire écrit ce qui se dit en réunion, sur votre téléphone, sans rien env
 
 ## Installer
 
+Ouvrir l'adresse sur le téléphone : l'app montre d'abord ces étapes, sans rien télécharger.
+
 **iPhone** : ouvrir <https://alexmacapple.github.io/oui-dire/> dans Safari, toucher Partager, puis « Sur l'écran d'accueil », puis Ajouter. Laisser activée l'option « Ouvrir comme app web » si elle apparaît : sans elle, l'icône rouvre Safari.
 
-**Android** : ouvrir la même adresse dans Chrome, menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ». Android n'a pas encore été essayé sur un vrai téléphone.
+**Android** : ouvrir la même adresse dans Chrome, toucher « Installer Ouï-dire », ou menu ⋮, puis « Installer l'application ». Android n'a pas encore été essayé sur un vrai téléphone.
 
 Ouvrir ensuite l'app depuis son icône, **en Wi-Fi** : elle télécharge 308 Mo, une seule fois. Garder l'app ouverte jusqu'à la fin.
 
-Utiliser toujours l'icône, jamais le navigateur : ils ne partagent pas les mêmes séances.
+Utiliser toujours l'icône, jamais le navigateur : sur iPhone, ils ne partagent pas les mêmes séances.
 
 ## Avant une réunion
 
