@@ -15,8 +15,9 @@ const OUT = fileURLToPath(new URL("../../docs/preuves/", import.meta.url));
 // le service worker est bloqué : l'interception réseau de Playwright reste fiable dans WebKit
 test.use({ serviceWorkers: "block" });
 
-// CAPTURES_ETAT=apres range les captures dans ticket-14-apres-*.png (défaut : avant)
-const ETAT = process.env.CAPTURES_ETAT ?? "avant";
+// CAPTURES_ETAT (avant ou apres) est obligatoire : un défaut écraserait les captures « avant » versionnées
+const ETAT = process.env.CAPTURES_ETAT ?? "";
+if (ETAT !== "avant" && ETAT !== "apres") throw new Error("Préciser CAPTURES_ETAT=avant ou CAPTURES_ETAT=apres.");
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 9, hours, minutes).getTime();
 

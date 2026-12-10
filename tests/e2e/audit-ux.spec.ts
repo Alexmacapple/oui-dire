@@ -91,6 +91,11 @@ test("EN-2 : navigateur sans Wake Lock, l'écran d'enregistrement dit le risque 
   await expect(warning).toBeVisible();
   await expect(warning).toHaveText(WAKE_WARNING);
   await expect(warning).toContainText("Verrouillage automatique");
+  // pas une alerte ARIA : #failure doit rester la seule alerte de la page ; le message passe par l'annonceur poli
+  await expect(page.locator("#wake-warning[role]")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: WAKE_WARNING })).toHaveCount(0);
+  await expect(page.locator("#announcer")).toHaveAttribute("aria-live", "polite");
+  await expect(page.locator("#announcer")).toHaveText(new RegExp(`^Enregistrement démarré\\. ${WAKE_WARNING.source}`));
 });
 
 test("EN-2 : Wake Lock refusé, l'alerte s'affiche", async ({ page }) => {
@@ -133,6 +138,7 @@ test("EN-2 : verrou relâché par le système, l'alerte s'affiche, puis dispara�
   const warning = page.locator("#wake-warning");
   await expect(page.locator("#clock-caption")).toContainText("Écran maintenu allumé");
   await expect(warning).toBeHidden();
+  await expect(page.locator("#announcer")).toHaveText("Enregistrement démarré.");
 
   // Act : le système relâche le verrou (page à l'arrière-plan)
   await page.evaluate(() => {
@@ -146,6 +152,9 @@ test("EN-2 : verrou relâché par le système, l'alerte s'affiche, puis dispara�
   });
   await expect(warning).toBeVisible();
   await expect(warning).toHaveText(WAKE_WARNING);
+  // annoncée une fois par l'annonceur poli, sans rôle alert
+  await expect(page.locator("#announcer")).toHaveText(WAKE_WARNING);
+  await expect(page.locator("#wake-warning[role]")).toHaveCount(0);
 
   // retour au premier plan : le verrou est repris, l'alerte disparaît
   await page.evaluate(() => {
@@ -157,9 +166,14 @@ test("EN-2 : verrou relâché par le système, l'alerte s'affiche, puis dispara�
   await expect(page.locator("#clock-caption")).toContainText("Écran maintenu allumé");
 });
 
-test("PL-1 : pendant le téléchargement du premier lancement, l'écran est maintenu allumé et l'app le dit, puis le verrou est rendu", async ({ page }) => {
-  // Arrange : un faux verrou d'écran qui compte demandes et relâchements, et le relevé de #first-awake
-  await page.addInitScript(() => {
+type FirstLaunchWakeLog = { requests: number; releasedByApp: number; held: number; seen: string[] };
+
+/**
+ * Pose, avant le chargement de la page, un faux verrou d'écran qui compte demandes et relâchements (ou refuse chaque
+ * demande si refuse vaut true), et relève chaque texte de #first-awake affiché sur l'écran de premier lancement.
+ */
+async function spyFirstLaunchWakeLock(page: Page, refuse: boolean): Promise<() => Promise<FirstLaunchWakeLog>> {
+  await page.addInitScript((refused: boolean) => {
     type Sentinel = EventTarget & { released: boolean; release: () => Promise<void> };
     const log = { requests: 0, releasedByApp: 0, sentinels: [] as Sentinel[], seen: [] as string[] };
     Object.assign(window, { wakeLog: log });
@@ -168,6 +182,7 @@ test("PL-1 : pendant le téléchargement du premier lancement, l'écran est main
       get: () => ({
         request: async () => {
           log.requests++;
+          if (refused) throw new DOMException("refusé", "NotAllowedError");
           const sentinel: Sentinel = Object.assign(new EventTarget(), {
             released: false,
             release: async () => {
@@ -189,12 +204,17 @@ test("PL-1 : pendant le téléchargement du premier lancement, l'écran est main
       const text = note.textContent ?? "";
       if (text && log.seen.at(-1) !== text) log.seen.push(text);
     }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
-  });
+  }, refuse);
   type WakeLog = { requests: number; releasedByApp: number; sentinels: { released: boolean }[]; seen: string[] };
-  const wakeLog = () => page.evaluate(() => {
+  return () => page.evaluate(() => {
     const { requests, releasedByApp, sentinels, seen } = (window as unknown as { wakeLog: WakeLog }).wakeLog;
     return { requests, releasedByApp, held: sentinels.filter((sentinel) => !sentinel.released).length, seen };
   });
+}
+
+test("PL-1 : pendant le téléchargement du premier lancement, l'écran est maintenu allumé et l'app le dit, puis le verrou est rendu", async ({ page }) => {
+  // Arrange : un faux verrou d'écran qui compte demandes et relâchements, et le relevé de #first-awake
+  const wakeLog = await spyFirstLaunchWakeLock(page, false);
 
   // Act : un appareil qui n'a rien
   await page.goto(ISOLATED);
@@ -209,4 +229,39 @@ test("PL-1 : pendant le téléchargement du premier lancement, l'écran est main
     held: 0,
     seen: ["L'écran est maintenu allumé jusqu'à la fin du téléchargement."],
   });
+});
+
+test("PL-1 : Wake Lock refusé au premier lancement, l'app dit que l'écran n'a pas pu être maintenu allumé", async ({ page }) => {
+  // Arrange : chaque demande de verrou d'écran est refusée
+  const wakeLog = await spyFirstLaunchWakeLock(page, true);
+
+  // Act : un appareil qui n'a rien
+  await page.goto(ISOLATED);
+  await expect(page.locator("#view-first")).toBeVisible();
+  await expectReady(page);
+
+  // Assert : demandé une fois, et le refus dit quoi faire pendant le téléchargement
+  await expect(page.locator("#view-first")).toBeHidden();
+  await expect.poll(wakeLog).toEqual({
+    requests: 1,
+    releasedByApp: 0,
+    held: 0,
+    seen: ["L'écran n'a pas pu être maintenu allumé : gardez-le allumé et l'app ouverte jusqu'à la fin du téléchargement."],
+  });
+});
+
+test("PL-1 : modèle déjà sur l'appareil, aucun verrou d'écran n'est demandé au lancement", async ({ page }) => {
+  // Arrange : un premier lancement télécharge le modèle ; l'espion est reposé à chaque chargement de page
+  const wakeLog = await spyFirstLaunchWakeLock(page, false);
+  await page.goto(ISOLATED);
+  await expect(page.locator("#view-first")).toBeVisible();
+  await expectReady(page);
+
+  // Act : second lancement, le modèle est déjà là
+  await page.reload();
+  await expectReady(page);
+
+  // Assert : pas d'écran de premier lancement, et aucune demande de verrou
+  await expect(page.locator("#view-first")).toBeHidden();
+  expect(await wakeLog()).toEqual({ requests: 0, releasedByApp: 0, held: 0, seen: [] });
 });

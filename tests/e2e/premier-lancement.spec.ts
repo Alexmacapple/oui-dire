@@ -137,6 +137,38 @@ test("micro refusé : un message explique comment le réautoriser", async ({ pag
   expect(await storedSessions(page)).toHaveLength(0);
 });
 
+test("micro refusé, app ajoutée à l'écran d'accueil : les étapes passent par les Réglages de l'iPhone", async ({ page }) => {
+  // Arrange : l'app tourne hors de l'onglet de Safari (navigator.standalone, propre à iOS), et le navigateur refuse le micro
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "standalone", { configurable: true, get: () => true });
+  });
+  await openReady(page, ISOLATED);
+  await page.evaluate(() => {
+    MediaDevices.prototype.getUserMedia = async () => {
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+  });
+
+  // Act
+  await page.getByRole("button", { name: "Démarrer l'enregistrement" }).click();
+
+  // Assert : la cause, puis les étapes de l'app installée, sans barre d'adresse ; rien n'a démarré
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("L'accès au micro a été refusé");
+  await expect(alert).not.toContainText("à gauche de l'adresse");
+  const steps = (await alert.locator("ol > li").allTextContents()).map((step) => step.replaceAll("\u00a0", " "));
+  expect(steps).toEqual([
+    "Ouvrez les Réglages de l'iPhone.",
+    "Touchez Apps, puis Safari, puis Micro.",
+    "Choisissez « Autoriser ».",
+    "Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».",
+  ]);
+  await expect(page.locator("#recording-band")).toBeHidden();
+  await expect(page.locator("#view-home")).toBeVisible();
+  expect(await storedSessions(page)).toHaveLength(0);
+});
+
 test("plus de place pendant un enregistrement : un message clair dit quoi faire", async ({ page }) => {
   // Arrange : un enregistrement en cours
   await openReady(page, ISOLATED);

@@ -131,7 +131,13 @@ test("l'écran est maintenu allumé : demandé au démarrage, repris au retour a
   }, state);
   await openReady(page, ISOLATED);
   await useFakeMic(page, ONE_VOICE);
-  expect(await wakeLog(), "rien n'est demandé avant l'enregistrement").toEqual({ requests: 0, releasedByApp: 0, held: 0 });
+  // un contexte neuf est un premier lancement : le verrou pris pendant le téléchargement du modèle doit être rendu
+  expect((await wakeLog()).held, "aucun verrou tenu avant l'enregistrement").toBe(0);
+  await page.evaluate(() => {
+    const log = (window as unknown as { wakeLog: WakeLog }).wakeLog;
+    log.requests = 0;
+    log.releasedByApp = 0;
+  });
 
   // Act et Assert : démarrage
   await startRecording(page);
