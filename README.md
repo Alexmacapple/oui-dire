@@ -49,6 +49,14 @@ Un seul onglet enregistre à la fois : il tient le verrou Web Locks `oui-dire:en
 
 Pour la mise au point, l'app pose le moteur chargé dans `globalThis.ouiDire.speech` ; les tests s'en servent pour le ralentir et fabriquer un arriéré de transcription.
 
+## Coupure et reprise
+
+Si l'onglet qui enregistre est fermé, rechargé ou tué, le morceau reste « en cours » dans le stockage. À la réouverture, un morceau « en cours » alors que personne ne tient le verrou d'enregistrement est marqué « interrompu » (`src/catchup.ts`). L'audio sauvegardé mais pas encore transcrit est alors transcrit, puis la séance propose « Reprendre l'enregistrement » : la reprise ajoute un morceau à la même séance, et le texte enchaîne les morceaux avec un repère « Coupure de … à … ». Une séance terminée ne se reprend pas.
+
+Perte mesurée à la coupure (test « un rechargement brutal… », 10 décembre 2026) : 0,8 s dans WebKit et moins d'une seconde dans Chromium entre ce qui avait été écouté et ce qui est retrouvé, pour un maximum de 5 s par construction (une tranche). Le minuteur étant lu à la seconde entière, la mesure est précise à une seconde près.
+
+Un reste d'audio non transcrit de moins d'une demi-seconde n'est pas rattrapé : donné au modèle, un reste de 63 ms de silence lui faisait écrire une phrase inventée.
+
 ## Hors connexion et installation
 
 Le service worker (`app/sw.js`) met en cache, à son installation, tout ce que le site contient : la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y écrit la liste des fichiers et une version tirée de leur contenu ; une nouvelle version installe un nouveau cache et supprime l'ancien. Le modèle n'est pas dans ce cache : l'app le garde elle-même (OPFS, puis Cache API), et une mise à jour de l'app n'y touche pas.
