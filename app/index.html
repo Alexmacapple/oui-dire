@@ -99,12 +99,25 @@
         <progress id="session-catch-up-progress" aria-labelledby="session-catch-up-title" aria-describedby="session-catch-up-text" max="1" value="0"></progress>
         <p class="clock-caption" id="session-catch-up-text"></p>
       </div>
+      <div class="notice" id="after-stop" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+        <div><p id="after-stop-text"></p></div>
+      </div>
       <div class="actions" id="session-actions">
+        <button type="button" class="button--primary" id="share">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>
+          Partager le texte
+        </button>
+        <button type="button" id="copy">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/></svg>
+          Copier
+        </button>
         <button type="button" id="resume" hidden>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
           Reprendre l'enregistrement
         </button>
       </div>
+      <p class="clock-caption" id="session-feedback" role="status"></p>
       <div id="session-audio" hidden>
         <h2 id="audio-title">Audio</h2>
         <div class="player" role="group" aria-labelledby="audio-title">

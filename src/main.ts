@@ -12,6 +12,7 @@ import { BusyError, MicrophoneError, Recording } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
 import { backlogSeconds, sessionBlocks, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
+import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
 import { loadModel } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
@@ -57,6 +58,8 @@ let shown: ViewName = "home";
 let audioUrl: string | null = null;
 /** la séance affichée par l'écran de séance : la reprise part d'elle, sans attendre le stockage, dans le geste */
 let shownSession: Session | null = null;
+/** la séance qui vient d'être arrêtée dans cet onglet : son écran propose la copie ou rappelle le partage */
+let justStopped: string | null = null;
 /** les séances dont l'arriéré est en cours de transcription dans cet onglet, avec leur dernière progression */
 const catchingUp = new Map<string, CatchUpProgress>();
 
@@ -226,7 +229,19 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
     return paragraph;
   });
   element("session-text").replaceChildren(...paragraphs);
-  element("session-text-empty").hidden = paragraphs.some((paragraph) => paragraph.className !== "break");
+  const hasText = paragraphs.some((paragraph) => paragraph.className !== "break");
+  element("session-text-empty").hidden = hasText;
+  element<HTMLButtonElement>("share").hidden = !hasText;
+  element<HTMLButtonElement>("copy").hidden = !hasText;
+  element("session-feedback").textContent = "";
+  // juste après l'arrêt : la copie proposée pour une dictée courte, le rappel du partage pour une réunion
+  let proposal = null;
+  if (justStopped === session.id) {
+    const persisted = (await navigator.storage?.persisted?.().catch(() => false)) ?? false;
+    proposal = afterStop(seconds, hasText, persisted);
+  }
+  element("after-stop").hidden = !proposal;
+  element("after-stop-text").textContent = proposal?.message ?? "";
 
   const audible = session.pieces.filter((piece) => !piece.audioDeleted && piece.slices > 0);
   element("session-audio").hidden = audible.length === 0;
@@ -237,7 +252,35 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("player-total").textContent = duration(seconds);
   renderPlayer();
   show("session", `Séance du ${fullDate(session.createdAt)}`, focus);
+  if (proposal) element(proposal.action).focus(); // l'action proposée est sous le doigt et sous le focus
 }
+
+async function copySession(): Promise<void> {
+  if (!shownSession) return;
+  const feedback = element("session-feedback");
+  try {
+    await copyText(plainText(shownSession));
+    feedback.textContent = "Texte copié.";
+  } catch (error) {
+    feedback.textContent = "";
+    showFailure(`La copie a échoué : ${(error as Error).message}`);
+  }
+}
+
+async function shareSession(): Promise<void> {
+  if (!shownSession) return;
+  const feedback = element("session-feedback");
+  try {
+    const outcome = await shareText(shareTitle(shownSession), plainText(shownSession));
+    feedback.textContent = outcome === "copied" ? "Le partage n'est pas disponible ici : le texte a été copié à la place." : outcome === "shared" ? "Texte partagé." : "";
+  } catch (error) {
+    feedback.textContent = "";
+    showFailure(`Le partage a échoué : ${(error as Error).message}`);
+  }
+}
+
+element("copy").addEventListener("click", () => void copySession());
+element("share").addEventListener("click", () => void shareSession());
 
 function renderSessionCatchUp(sessionId: string): void {
   const progress = catchingUp.get(sessionId);
@@ -399,6 +442,7 @@ async function stopRecording(): Promise<void> {
     recording = null;
     stopping = false;
   }
+  justStopped = current.session.id;
   navigate(`#seance/${encodeURIComponent(current.session.id)}`);
 }
 
@@ -435,6 +479,8 @@ async function renderRoute(focus: boolean): Promise<void> {
 
 window.addEventListener("hashchange", () => {
   if (!recording) failure.hidden = true;
+  const route = parseRoute();
+  if (route.view !== "session" || route.id !== justStopped) justStopped = null; // la proposition ne vaut qu'à l'arrêt
   void renderRoute(true);
 });
 

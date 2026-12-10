@@ -202,3 +202,44 @@ export async function slowEngine(page: Page, milliseconds: number): Promise<void
     };
   }, milliseconds);
 }
+
+/** Écrit une fiche de séance dans le stockage, sans passer par l'app (qui doit avoir été ouverte une fois). */
+export async function putStoredSession(page: Page, record: Record<string, unknown>): Promise<void> {
+  await page.evaluate((value) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("oui-dire");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const transaction = open.result.transaction("sessions", "readwrite");
+      transaction.objectStore("sessions").put(value);
+      transaction.oncomplete = () => {
+        open.result.close();
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }), record);
+}
+
+/** Note ce que l'app écrit dans le presse-papiers et ce qu'elle donne à la feuille de partage (window.outbox). */
+export async function watchOutbox(page: Page, options: { share: boolean }): Promise<void> {
+  await page.addInitScript((withShare) => {
+    const outbox = { copied: [] as string[], shared: [] as unknown[] };
+    Object.assign(window, { outbox });
+    const real = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+    Object.defineProperty(Clipboard.prototype, "writeText", {
+      configurable: true,
+      value: async (text: string) => {
+        outbox.copied.push(text);
+        await real?.(text).catch(() => undefined); // le vrai presse-papiers quand le navigateur l'autorise
+      },
+    });
+    Object.defineProperty(Navigator.prototype, "share", {
+      configurable: true,
+      value: withShare ? async (data: unknown) => { outbox.shared.push(data); } : undefined,
+    });
+  }, options.share);
+}
+
+export async function outbox(page: Page): Promise<{ copied: string[]; shared: { title?: string; text?: string }[] }> {
+  return page.evaluate(() => (window as unknown as { outbox: { copied: string[]; shared: { title?: string; text?: string }[] } }).outbox);
+}

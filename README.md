@@ -57,6 +57,12 @@ Perte mesurée à la coupure (test « un rechargement brutal… », 10 décembre
 
 Un reste d'audio non transcrit de moins d'une demi-seconde n'est pas rattrapé : donné au modèle, un reste de 63 ms de silence lui faisait écrire une phrase inventée.
 
+## Copier et partager
+
+Le texte ne quitte le téléphone que par un geste de l'utilisateur, sur l'écran d'une séance (`src/share.ts`) : « Copier » le met dans le presse-papiers, « Partager le texte » ouvre la feuille de partage du système (Mail, Notes, Messages…). Sans feuille de partage, le texte est copié à la place et l'app le dit. Le texte partagé est le texte brut de la séance, avec un repère `[Coupure de … à …]` entre deux morceaux.
+
+À l'arrêt d'un enregistrement de moins d'une minute, l'app propose la copie ; au-delà, elle rappelle de partager le texte pour en garder une copie ailleurs, plus fermement quand le navigateur n'a pas accordé le stockage persistant. Ce rappel ne bloque rien.
+
 ## Hors connexion et installation
 
 Le service worker (`app/sw.js`) met en cache, à son installation, tout ce que le site contient : la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y écrit la liste des fichiers et une version tirée de leur contenu ; une nouvelle version installe un nouveau cache et supprime l'ancien. Le modèle n'est pas dans ce cache : l'app le garde elle-même (OPFS, puis Cache API), et une mise à jour de l'app n'y touche pas.
