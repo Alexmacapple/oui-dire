@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "repo": "Alexmacapple/oui-dire",
+  "timestamp": "2026-12-10T08:30:00Z",
+  "scope": {"type": "procedure", "value": "cycle de vie d'une séance (spec #1, tickets #6 #7 #8 #9 #10)", "files": ["AGENTS.md", "issue #1", "issue #6", "issue #7", "issue #8", "issue #9", "issue #10"]},
+  "mode": "reason",
+  "depth": "standard",
+  "status": "partial",
+  "summary": {
+    "candidates_checked": 1,
+    "obligations_checked": 9,
+    "confirmed_violations": 0,
+    "risks": 4,
+    "contract_conflicts": 1,
+    "questions": 3,
+    "uncovered": 2,
+    "by_severity": {"critical": 0, "high": 2, "medium": 2, "low": 0},
+    "evidence_mix": {"reasoned": 4, "measured": 0}
+  },
+  "candidates": [
+    {
+      "id": "p01",
+      "kind": "procedure",
+      "name": "cycle de vie d'une séance : enregistrement, sauvegarde au fil de l'eau, coupure, reprise, suppression, mise à jour de l'app",
+      "files": ["issue #1", "issue #6", "issue #7", "issue #8", "issue #9", "issue #10"],
+      "model": {
+        "inputs": ["démarrer", "arrêter", "coupure (appel, verrouillage, fermeture)", "réouverture de l'app", "reprendre", "supprimer l'audio", "supprimer la séance", "nouvelle version du service worker"],
+        "states": ["morceau en cours", "morceau terminé", "morceau interrompu"],
+        "effects": ["écriture périodique de l'audio", "écriture périodique du texte", "transcription de la fin à l'arrêt", "marquage interrompu au démarrage", "ajout d'un morceau à la reprise", "suppression de l'audio", "suppression de la séance"]
+      },
+      "obligations": [
+        {"id": "o01", "statement": "L'audio et le texte sont écrits sur le téléphone toutes les quelques secondes pendant l'enregistrement", "source": {"file": "issue #1", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o02", "statement": "Après une coupure, on retrouve tout ce qui a été enregistré jusqu'à la coupure (user story 9)", "source": {"file": "issue #1", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o03", "statement": "Au démarrage, une séance qui a un morceau « en cours » sans enregistrement actif est marquée « interrompue » et proposée à la reprise", "source": {"file": "issue #1", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o04", "statement": "La reprise ajoute un nouveau morceau à la même séance ; le texte complet est continu avec un repère de coupure", "source": {"file": "issue #8", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o05", "statement": "À l'arrêt, la transcription de la fin de l'audio se termine (user story 7)", "source": {"file": "issue #1", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o06", "statement": "Supprimer l'audio garde le texte", "source": {"file": "issue #10", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o07", "statement": "Une nouvelle version de l'app s'installe sans perdre les séances ni retélécharger le modèle inutilement (user story 36)", "source": {"file": "issue #1", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o08", "statement": "Aucune perte au-delà de l'intervalle de sauvegarde", "source": {"file": "issue #8", "line": null}, "source_kind": "declared", "confidence": "high"},
+        {"id": "o09", "statement": "La transcription peut prendre du retard sur la parole, et ce retard est affiché (user story 5)", "source": {"file": "issue #1", "line": null}, "source_kind": "declared", "confidence": "high"}
+      ],
+      "findings": [
+        {
+          "id": "logic-001", "kind": "postcondition-violation", "severity": "high", "status": "risk", "obligation_id": "o02",
+          "evidence": "reasoned", "confidence": "high",
+          "assumptions": ["la transcription sur le CPU de l'iPhone accumule un retard sur la parole, que o09 admet explicitement", "l'audio est sauvegardé avant d'être transcrit"],
+          "counterexample": "Réunion de 40 min, transcription en retard de 3 min. Un appel coupe l'app. À la réouverture, l'audio des 3 dernières minutes est sauvegardé, mais aucun texte n'existe pour lui, et aucune obligation ne prévoit de transcrire cet arriéré.",
+          "trace": ["morceau en cours", "audio écrit jusqu'à t", "texte écrit jusqu'à t-3 min", "coupure", "réouverture", "morceau interrompu", "texte figé à t-3 min"],
+          "file": "issue #1", "line": null, "related_audit_bug_id": null
+        },
+        {
+          "id": "logic-002", "kind": "invariant-violation", "severity": "high", "status": "risk", "obligation_id": "o06",
+          "evidence": "reasoned", "confidence": "high",
+          "assumptions": ["logic-001 reste non traité"],
+          "counterexample": "Après la coupure de logic-001, la personne supprime l'audio de la séance pour libérer de la place, en croyant le texte complet. Les 3 minutes non transcrites disparaissent définitivement, sans avertissement.",
+          "trace": ["morceau interrompu avec arriéré non transcrit", "supprimer l'audio", "audio effacé", "arriéré perdu"],
+          "file": "issue #10", "line": null, "related_audit_bug_id": null
+        },
+        {
+          "id": "logic-003", "kind": "invalid-transition", "severity": "medium", "status": "risk", "obligation_id": "o03",
+          "evidence": "reasoned", "confidence": "medium",
+          "assumptions": ["l'app peut être ouverte dans deux contextes à la fois, par exemple l'app de l'écran d'accueil et un onglet Safari sur la même origine"],
+          "counterexample": "Un enregistrement tourne dans l'app de l'écran d'accueil. On ouvre la même adresse dans Safari : au démarrage, ce second contexte voit un morceau « en cours » sans enregistrement actif chez lui et le marque « interrompu », alors qu'il enregistre encore.",
+          "trace": ["contexte A : morceau en cours", "contexte B : démarrage", "contexte B : marque interrompu", "contexte A : continue d'écrire dans un morceau interrompu"],
+          "file": "issue #1", "line": null, "related_audit_bug_id": null
+        },
+        {
+          "id": "logic-004", "kind": "postcondition-violation", "severity": "medium", "status": "risk", "obligation_id": "o07",
+          "evidence": "reasoned", "confidence": "high",
+          "assumptions": ["le format stocké d'une séance changera au moins une fois au fil des tickets"],
+          "counterexample": "Le ticket #10 change le format de l'audio stocké après des séances enregistrées avec la version du ticket #7. Rien ne prévoit de version de schéma ni de migration : la nouvelle version peut ne plus lire les anciennes séances.",
+          "trace": ["séances écrites en v1", "mise à jour du service worker", "app v2", "lecture des séances v1 non définie"],
+          "file": "issue #6", "line": null, "related_audit_bug_id": null
+        }
+      ]
+    }
+  ],
+  "contract_conflicts": [
+    {"description": "Le modèle de données de la spec porte l'état (en cours, terminé, interrompu) sur le morceau ; le ticket #8 parle d'une séance « interrompue ». La règle qui dérive l'état d'une séance de celui de ses morceaux n'est pas définie.", "candidate_id": "p01", "sources": ["issue #1", "issue #8"]}
+  ],
+  "questions": [
+    {"description": "Peut-on supprimer l'audio, ou la séance, pendant qu'elle est en cours d'enregistrement ? Le comportement n'est pas défini.", "candidate_id": "p01", "sources": ["issue #10"]},
+    {"description": "Une séance arrêtée volontairement (terminée) peut-elle être prolongée par un nouvel enregistrement, ou seule une séance interrompue se reprend-elle ?", "candidate_id": "p01", "sources": ["issue #1", "issue #8"]},
+    {"description": "Valeur de l'intervalle de sauvegarde (« quelques secondes ») : non déclarée, alors qu'elle borne la perte admise par o08.", "candidate_id": "p01", "sources": ["issue #1", "issue #8"]}
+  ],
+  "uncovered": [
+    {"description": "La user story 36 (aucune séance perdue lors d'une mise à jour de l'app) n'a pas de critère d'acceptation : le ticket #6 ne teste que le non-retéléchargement du modèle.", "candidate_id": "p01", "sources": ["issue #1", "issue #6"]},
+    {"description": "Comportement si Safari efface les données (refus du stockage persistant, site non utilisé) : le retour au parcours de premier lancement et la perte des séances ne sont couverts par aucun critère.", "candidate_id": "p01", "sources": ["issue #9", "issue #10", "issue #12"]}
+  ],
+  "skipped": [
+    {"candidate": "code", "reason": "aucun code n'existe encore : analyse bornée de la logique déclarée dans la spec et les tickets, aucune trace d'implémentation possible ; aucune violation ne peut donc être confirmée"}
+  ],
+  "impacted_backend": [],
+  "impacted_ui_routes": [
+    {"route": "écran de séance", "reason": "arriéré non transcrit après coupure, suppression de l'audio", "severity": "high"}
+  ]
+}
