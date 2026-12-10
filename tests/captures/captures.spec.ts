@@ -334,6 +334,6 @@ test("locuteurs masqués : réafficher sans l'audio", async ({ page }) => {
   await expect(page.locator("#speakers-off")).toBeVisible();
   await shot(page, "locuteurs-etiquete-extraits");
   await page.getByRole("button", { name: "Ne plus afficher les locuteurs" }).click();
-  await expect(page.getByRole("button", { name: "Afficher les locuteurs" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Afficher les locuteurs", exact: true })).toBeVisible();
   await shot(page, "locuteurs-masques");
 });

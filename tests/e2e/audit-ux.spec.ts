@@ -34,7 +34,7 @@ const paragraphs = async (page: Page) => (await page.locator("#session-text p").
 test("SE-1 : audio supprimé, les locuteurs masqués se réaffichent avec leurs noms, sans réidentification", async ({ page }) => {
   // Arrange
   await openLabelled(page);
-  const show = page.getByRole("button", { name: "Afficher les locuteurs" });
+  const show = page.getByRole("button", { name: "Afficher les locuteurs", exact: true });
   await expect(show).toBeHidden();
   await page.getByRole("button", { name: "Ne plus afficher les locuteurs" }).click();
   await expect(page.locator("#session-text p")).toHaveText(["Bonjour à tous. Bonjour. Premier point : le calendrier. Je propose mardi."]);
