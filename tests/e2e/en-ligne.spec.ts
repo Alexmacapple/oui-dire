@@ -14,7 +14,7 @@ test("le site publié se charge, télécharge le modèle depuis Hugging Face et 
   // la page d'accueil répond, et le service worker l'isole (GitHub Pages n'envoie pas COOP ni COEP)
   const response = await page.goto(SITE);
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "Ouï-dire" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeVisible();
   // (la page se recharge une fois quand le service worker prend la main : une lecture pendant ce rechargement échoue, on réessaie)
   await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 30_000 }).toBe(true);
 
