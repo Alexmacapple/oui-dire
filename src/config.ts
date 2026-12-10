@@ -21,6 +21,16 @@ export function modelDir(model: ModelDescription): string {
     : `https://huggingface.co/${model.repo}/resolve/${model.revision}/`;
 }
 
+const SPEAKERS_KEY = "oui-dire:locuteurs";
+if (params.has("locuteurs") && typeof localStorage !== "undefined") {
+  if (params.get("locuteurs") === "1") localStorage.setItem(SPEAKERS_KEY, "1");
+  else localStorage.removeItem(SPEAKERS_KEY);
+}
+
+/** Le drapeau de l'identification des locuteurs : éteint, la fonction ne laisse aucune trace dans l'interface.
+ * ?locuteurs=1 l'allume sur cet appareil et il le reste ; ?locuteurs=0 l'éteint. */
+export const speakersEnabled = typeof localStorage !== "undefined" && localStorage.getItem(SPEAKERS_KEY) === "1";
+
 /** Fils d'exécution demandés au moteur. Sans isolation cross-origin, le moteur n'en utilise qu'un quoi qu'on demande.
  * Par défaut la moitié des cœurs, quatre au plus (le choix d'ONNX Runtime) ; ?threads=N force une valeur. */
 export function requestedThreads(): number {

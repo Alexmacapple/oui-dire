@@ -8,13 +8,15 @@ import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } fro
 import { onHold } from "./hold.ts";
 import { importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
+import { speakersEnabled } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording, recordingInProgress } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
+import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
+import { hideSpeakers, identifySpeakers, renameSpeaker } from "./speakers.ts";
 import { deleteAudio, deleteSession, getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
 import { loadModel, modelStatus } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
@@ -258,14 +260,22 @@ function releaseAudio(): void {
 
 /** Écrit le texte de la séance à l'écran. Rend vrai s'il y a du texte. */
 function renderSessionText(session: Session): boolean {
-  const paragraphs = sessionBlocks(session).map((block) => {
+  const paragraphs = sessionBlocks(session, speakersEnabled).map((block) => {
     const paragraph = document.createElement("p");
     if (block.kind === "break") {
       paragraph.className = "break";
       paragraph.textContent = `Coupure de ${hour(block.from)} à ${hour(block.to)}`;
-    } else {
+    } else if (block.speaker === undefined) {
       paragraph.textContent = block.text;
       paragraph.lang = session.language;
+    } else {
+      const name = document.createElement("strong");
+      name.className = "speaker";
+      name.textContent = speakerName(session, block.speaker);
+      const said = document.createElement("span");
+      said.textContent = block.text;
+      said.lang = session.language;
+      paragraph.append(name, "\u00a0: ", said);
     }
     return paragraph;
   });
@@ -276,6 +286,99 @@ function renderSessionText(session: Session): boolean {
   element<HTMLButtonElement>("copy").hidden = !hasText;
   return hasText;
 }
+
+// --- Locuteurs (derrière le drapeau : sans lui, la section reste masquée et rien d'autre n'en parle) ---
+
+let identifying = false;
+
+function renderSpeakers(session: Session): void {
+  const section = element("speakers");
+  section.hidden = !speakersEnabled;
+  if (!speakersEnabled) return;
+  const shown = session.speakers;
+  const late = backlogSeconds(session) > 0;
+  const possible = hasAudio(session) && !late && speech !== null && sessionState(session) !== "recording";
+  element("speakers-hint").textContent = shown
+    ? "Chaque paragraphe du texte porte le nom de la voix qui le dit. Un nom donné ici le remplace partout, y compris dans le texte copié ou partagé."
+    : !hasAudio(session)
+      ? "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées."
+      : late
+        ? "Disponible quand tout l'audio de la séance sera transcrit."
+        : "L'app peut distinguer les voix de cette séance et découper le texte en « Locuteur 1 », « Locuteur 2 »…, à renommer ensuite. Cela demande l'audio de la séance.";
+  const on = element<HTMLButtonElement>("speakers-on");
+  on.hidden = shown;
+  on.disabled = !possible || identifying;
+  element("speakers-off").hidden = !shown;
+  element("speakers-work").hidden = !identifying;
+  const names = shown
+    ? sessionSpeakers(session).map((speaker) => {
+        const label = document.createElement("label");
+        label.htmlFor = `speaker-name-${speaker}`;
+        label.textContent = `Nom du locuteur ${speaker}`;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.id = `speaker-name-${speaker}`;
+        input.maxLength = 40;
+        input.autocomplete = "off";
+        input.value = session.speakerNames[speaker] ?? "";
+        input.placeholder = `Locuteur ${speaker}`;
+        input.addEventListener("change", async () => {
+          const renamed = await renameSpeaker(session.id, speaker, input.value);
+          if (!renamed || shownSession?.id !== renamed.id) return;
+          shownSession = renamed;
+          renderSessionText(renamed);
+          element("speakers-status").textContent = `Le locuteur ${speaker} s'appelle maintenant « ${speakerName(renamed, speaker)} ».`;
+        });
+        return [label, input];
+      })
+    : [];
+  element("speakers-names").replaceChildren(...names.flat());
+}
+
+element("speakers-on").addEventListener("click", async () => {
+  const session = shownSession;
+  if (!session || !speech || identifying) return;
+  identifying = true;
+  renderSpeakers(session);
+  const bar = element<HTMLProgressElement>("speakers-progress");
+  const status = element("speakers-status");
+  status.textContent = "";
+  try {
+    const labelled = await identifySpeakers(session.id, speech, (step) => {
+      if (step.kind === "model") {
+        element("speakers-progress-label").textContent = `Modèle de voix : ${megabytes(step.got)} Mo sur ${megabytes(step.total)} Mo`;
+        bar.max = step.total;
+        bar.value = step.got;
+      } else {
+        element("speakers-progress-label").textContent = `Écoute des voix : ${step.done} énoncés sur ${step.total}`;
+        bar.max = Math.max(1, step.total);
+        bar.value = step.done;
+      }
+    });
+    identifying = false;
+    if (!labelled || shownSession?.id !== labelled.id) return;
+    shownSession = labelled;
+    renderSessionText(labelled);
+    renderSpeakers(labelled);
+    const count = sessionSpeakers(labelled).length;
+    status.textContent = count > 1 ? `${count} voix distinguées.` : "Une seule voix distinguée.";
+    await renderManage(labelled);
+  } catch (error) {
+    identifying = false;
+    if (shownSession) renderSpeakers(shownSession);
+    showFailure(`Les voix n'ont pas pu être distinguées : ${(error as Error).message ?? error}`);
+  }
+});
+
+element("speakers-off").addEventListener("click", async () => {
+  if (!shownSession) return;
+  const plain = await hideSpeakers(shownSession.id);
+  if (!plain) return;
+  shownSession = plain;
+  renderSessionText(plain);
+  renderSpeakers(plain);
+  element("speakers-status").textContent = "Les locuteurs ne sont plus affichés.";
+});
 
 async function renderSession(id: string, focus: boolean): Promise<void> {
   const session = await getSession(id);
@@ -323,6 +426,8 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("after-stop-text").textContent = proposal?.message ?? "";
 
   element("session-audio").hidden = !hasAudio(session);
+  element("speakers-status").textContent = "";
+  renderSpeakers(session);
   await renderManage(session);
   releaseAudio();
   audio.dataset.session = session.id;
@@ -338,7 +443,7 @@ async function copySession(): Promise<void> {
   if (!shownSession) return;
   const feedback = element("session-feedback");
   try {
-    await copyText(plainText(shownSession));
+    await copyText(plainText(shownSession, speakersEnabled));
     feedback.textContent = "Texte copié.";
   } catch (error) {
     feedback.textContent = "";
@@ -350,7 +455,7 @@ async function shareSession(): Promise<void> {
   if (!shownSession) return;
   const feedback = element("session-feedback");
   try {
-    const outcome = await shareText(shareTitle(shownSession), plainText(shownSession));
+    const outcome = await shareText(shareTitle(shownSession), plainText(shownSession, speakersEnabled));
     feedback.textContent = outcome === "copied" ? "Le partage n'est pas disponible ici : le texte a été copié à la place." : outcome === "shared" ? "Texte partagé." : "";
   } catch (error) {
     feedback.textContent = "";

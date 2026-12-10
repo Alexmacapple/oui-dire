@@ -2,18 +2,20 @@
 // Le reste de l'app ne connaît que ce module : charger le modèle, transcrire un flux.
 import { APP_BASE, modelDir, requestedThreads } from "./config.ts";
 import type { ModelDescription } from "./config.ts";
-import { openModels, Speech } from "./engine/engine.ts";
+import { openModels, Speech, Voice } from "./engine/engine.ts";
 import { LiveSession } from "./engine/live.ts";
 import type { LiveOptions } from "./engine/live.ts";
 import { modelDownload } from "./engine/modelstore.ts";
 import type { ProgressFn } from "./engine/modelstore.ts";
 import type { TimedSegment } from "./engine/asr.ts";
 
-export type { SpeechInfo } from "./engine/engine.ts";
+export type { SpeechInfo, VoiceInfo } from "./engine/engine.ts";
+export { Speakers, labelSpeakers } from "./engine/speakers.ts";
+export type { Embed, SegmentSpeakers, SpeakerSegment, SpeakerState } from "./engine/speakers.ts";
 export type { TimedSegment } from "./engine/asr.ts";
 export type { LiveUpdate } from "./engine/live.ts";
 export { IntegrityError } from "./engine/modelstore.ts";
-export { LiveSession, Speech };
+export { LiveSession, Speech, Voice };
 
 /** La langue de transcription par défaut. */
 export const DEFAULT_LANGUAGE = "fr";
@@ -31,6 +33,18 @@ export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {
   const models = await openModels();
   return Speech.load(models, {
     base: APP_BASE,
+    dir: modelDir(model),
+    manifest: { files: model.files },
+    threads: requestedThreads(),
+    onProgress,
+  });
+}
+
+/** Charge le modèle de voix (empreintes des locuteurs, environ 27 Mo), là où tourne déjà le modèle de parole :
+ * depuis le stockage de l'appareil s'il y est, sinon par téléchargement vérifié (taille et sha256). */
+export async function loadVoiceModel(speech: Speech, onProgress?: ProgressFn): Promise<Voice> {
+  const model: ModelDescription = await (await fetch(`${APP_BASE}assets/voice-model.json`)).json();
+  return Voice.load(speech, {
     dir: modelDir(model),
     manifest: { files: model.files },
     threads: requestedThreads(),

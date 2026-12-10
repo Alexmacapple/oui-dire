@@ -10,7 +10,8 @@ Earshot
   Source : https://github.com/rjwittams/earshot, commit 1fae56383b5d5eb9ac553cd78278004aaefd6445
   Licence : Apache-2.0
   Repris dans src/engine/ (chargement du modèle, traits acoustiques, décodage, alignement des mots,
-  transcription en direct, appels entre la page et le worker) et dans app/assets/
+  transcription en direct, appels entre la page et le worker, empreintes vocales : fbank.ts, speaker.ts,
+  et regroupement en locuteurs : speakers.ts) et dans app/assets/
   (mel_filters.bin, tokenizer.json, ctc_tokenizer.json). Chaque fichier repris porte un en-tête qui
   indique son origine et, le cas échéant, les modifications apportées. La technique du faux micro
   des tests (tests/support/app.ts) vient aussi d'Earshot.
@@ -23,6 +24,16 @@ Cohere Transcribe 2 Nano
   4 bits, publiée par Robert Wittams sous licence Apache-2.0,
   https://huggingface.co/rjwittams/cohere-transcribe-2-nano-onnx-q4,
   révision 9cc0018099d977756fb517f2f03c118a7661b661.
+
+WeSpeaker (ResNet34, VoxCeleb)
+  Auteurs : le projet WeSpeaker, https://github.com/wenet-e2e/wespeaker
+  Source : https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+  Licence : CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Le modèle n'est pas distribué avec ce logiciel : l'app télécharge le fichier voxceleb_resnet34_LM.onnx
+  (26 530 309 octets, environ 27 Mo), révision f0c48c298fd835726c27956a5d617bad7115627e, contrôlé par taille
+  et sha256 (app/assets/voice-model.json). Il sert à calculer les empreintes vocales qui distinguent les
+  locuteurs ; le modèle est utilisé tel quel, sans modification. Cette attribution doit rester visible dans l'app
+  quand les étiquettes de locuteurs sont activées.
 
 ONNX Runtime Web
   Auteur : Microsoft Corporation

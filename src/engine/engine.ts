@@ -1,16 +1,17 @@
 // Adapté d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/engine.ts au commit
 // 1fae56383b5d5eb9ac553cd78278004aaefd6445. Modifications pour Ouï-dire : le worker n'est plus choisi selon
-// WebGPU (il sert dès qu'il démarre) ; retrait du modèle de voix et du décodeur de comparaison.
+// WebGPU (il sert dès qu'il démarre) ; retrait du décodeur de comparaison ; modèle de voix (classe Voice) en moteur CPU seul, chargé avec un manifeste épinglé.
 //
 // Le chemin de la page vers le modèle. Il tourne dans un worker, pour que la transcription ne retienne jamais
 // la page (affichage, défilement), sinon sur la page elle-même. Dans les deux cas la page voit le même objet Speech.
 import { connect, own } from "./rpc.ts";
 import type { Remote } from "./rpc.ts";
-import type { ModelHost, SpeechInfo } from "./host.ts";
+import type { ModelHost, SpeechInfo, VoiceInfo } from "./host.ts";
+import type { VoiceLoadOptions } from "./speaker.ts";
 import type { ChunkOptions, LoadOptions, TimedSegment, TranscribeAllOptions, TranscriberResult } from "./asr.ts";
-import type { ChunkTranscriber } from "./types.ts";
+import type { ChunkTranscriber, VoiceEmbedder } from "./types.ts";
 
-export type { SpeechInfo } from "./host.ts";
+export type { SpeechInfo, VoiceInfo } from "./host.ts";
 /** Où tourne le modèle. */
 export type Where = "worker" | "page";
 
@@ -65,4 +66,23 @@ export class Speech implements ChunkTranscriber {
   }
 
   transcribeChunk(audio: Float32Array, o?: ChunkOptions): Promise<TranscriberResult> { return this.host.transcribeChunk(own(audio), o); }
+}
+
+/** Le modèle de voix : des empreintes vocales pour distinguer les locuteurs. */
+export class Voice implements VoiceEmbedder {
+  host: Remote<ModelHost>;
+  info: VoiceInfo;
+  lastRunMs?: number;
+  constructor(m: Models, info: VoiceInfo) { this.host = m.host; this.info = info; }
+
+  /** Charge le modèle de voix là où tourne déjà le modèle de parole (m peut être un Speech). */
+  static async load(m: Models, o: VoiceLoadOptions): Promise<Voice> {
+    return new Voice(m, await m.host.loadVoice(o));
+  }
+
+  async embed(audio: Float32Array): Promise<Float32Array> {
+    const { print, ms } = await this.host.embed(own(audio));
+    this.lastRunMs = ms;
+    return print;
+  }
 }

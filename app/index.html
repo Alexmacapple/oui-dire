@@ -187,6 +187,19 @@
         <div id="session-text"></div>
         <p class="leaf__note" id="session-text-empty" hidden>Aucune parole n'a été transcrite dans cette séance.</p>
       </section>
+      <section class="speakers" id="speakers" aria-labelledby="speakers-title" hidden>
+        <h2 id="speakers-title">Locuteurs</h2>
+        <p id="speakers-hint"></p>
+        <button type="button" id="speakers-on">Identifier les locuteurs</button>
+        <div id="speakers-work" hidden>
+          <label for="speakers-progress" id="speakers-progress-label">Préparation</label>
+          <progress id="speakers-progress" max="1" value="0"></progress>
+        </div>
+        <p class="clock-caption" id="speakers-status" role="status"></p>
+        <div id="speakers-names"></div>
+        <button type="button" id="speakers-off" hidden>Ne plus afficher les locuteurs</button>
+        <p class="clock-caption" id="speakers-credit">Les voix sont distinguées par le modèle WeSpeaker ResNet34 du projet WeSpeaker, sous licence CC BY 4.0. Il est téléchargé une fois (27 Mo), puis tout se passe sur ce téléphone.</p>
+      </section>
       <section class="manage" aria-labelledby="manage-title">
         <h2 id="manage-title">Espace et suppression</h2>
         <p id="session-space"></p>
@@ -226,7 +239,7 @@
         <dt>Cohere Transcribe 2</dt>
         <dd>Cohere, licence Apache-2.0. Le modèle de transcription (version Nano, convertie pour le navigateur par Robert Wittams).</dd>
         <dt>WeSpeaker</dt>
-        <dd>Projet WeSpeaker, licence CC BY 4.0. Le modèle qui distingue les voix ; il n'est téléchargé que si l'identification des locuteurs est activée.</dd>
+        <dd>Projet WeSpeaker, licence CC BY 4.0. Un modèle qui distingue les voix, pour une fonction encore à l'essai ; il n'est pas téléchargé tant qu'elle n'est pas activée.</dd>
         <dt>ONNX Runtime Web</dt>
         <dd>Microsoft, licence MIT. Il exécute les modèles sur le processeur du téléphone.</dd>
         <dt>Barlow Condensed</dt>

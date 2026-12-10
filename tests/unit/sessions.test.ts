@@ -1,7 +1,7 @@
 // Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionState, sessionText } from "../../src/sessions.ts";
+import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
 import type { Piece, PieceState, Session } from "../../src/sessions.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 13, 2);
@@ -134,4 +134,44 @@ test("une séance importée est close, garde le nom du fichier, et tout son audi
   assert.equal(imported.importedFrom, "reunion.m4a");
   assert.equal(backlogSeconds(imported), 90);
   assert.equal(imported.schema, SCHEMA_VERSION);
+});
+
+// Locuteurs (ticket #13)
+
+const twoVoices = () => {
+  const spoken = piece("done", {
+    segments: [
+      { start: 0, end: 4, text: "Bonjour à tous.", speaker: 1 },
+      { start: 4.2, end: 8, text: "On commence.", speaker: 1 },
+      { start: 8.3, end: 12, text: "Bonjour.", speaker: 2 },
+      { start: 12.1, end: 15, text: "Premier point.", speaker: 1 },
+    ],
+  });
+  return { ...session(spoken), speakers: true };
+};
+
+test("avec les locuteurs, un changement de voix ouvre un paragraphe qui porte son locuteur", () => {
+  assert.deepEqual(
+    sessionBlocks(twoVoices(), true).map((block) => block.kind === "text" && [block.speaker, block.text]),
+    [[1, "Bonjour à tous. On commence."], [2, "Bonjour."], [1, "Premier point."]],
+  );
+});
+
+test("sans demande, ou sur une séance où les voix ne sont pas distinguées, le texte ne porte aucun locuteur", () => {
+  const blocks = [...sessionBlocks(twoVoices()), ...sessionBlocks({ ...twoVoices(), speakers: false }, true)];
+  assert.deepEqual(blocks.map((block) => block.kind === "text" && [block.speaker, block.text]), [
+    [undefined, "Bonjour à tous. On commence. Bonjour. Premier point."],
+    [undefined, "Bonjour à tous. On commence. Bonjour. Premier point."],
+  ]);
+});
+
+test("le texte brut nomme chaque locuteur, par son numéro puis par le nom qu'on lui donne", () => {
+  const spoken = twoVoices();
+  const noBreak = () => "";
+  assert.equal(sessionText(spoken, noBreak, true), "Locuteur 1\u00a0: Bonjour à tous. On commence.\n\nLocuteur 2\u00a0: Bonjour.\n\nLocuteur 1\u00a0: Premier point.");
+  spoken.speakerNames[1] = "Alex";
+  assert.equal(sessionText(spoken, noBreak, true), "Alex\u00a0: Bonjour à tous. On commence.\n\nLocuteur 2\u00a0: Bonjour.\n\nAlex\u00a0: Premier point.");
+  assert.equal(sessionText(spoken, noBreak), "Bonjour à tous. On commence. Bonjour. Premier point.");
+  assert.equal(speakerName(spoken, 2), "Locuteur 2");
+  assert.deepEqual(sessionSpeakers(spoken), [1, 2]);
 });

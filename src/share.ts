@@ -8,8 +8,8 @@ import type { Session } from "./sessions.ts";
 export const SHORT_DICTATION_SECONDS = 60;
 
 /** Le texte brut d'une séance : ses paragraphes séparés par une ligne vide, un repère entre crochets à chaque coupure. */
-export function plainText(session: Session): string {
-  return sessionText(session, (from, to) => `[Coupure de ${hour(from)} à ${hour(to)}]`);
+export function plainText(session: Session, withSpeakers = false): string {
+  return sessionText(session, (from, to) => `[Coupure de ${hour(from)} à ${hour(to)}]`, withSpeakers);
 }
 
 /** Le titre donné à la feuille de partage (l'objet du courriel, le titre de la note). */

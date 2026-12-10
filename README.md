@@ -113,6 +113,14 @@ npm run serve        # les deux origines ci-dessus
 
 Sur `localhost` et `127.0.0.1`, l'app lit le modèle dans le miroir local ; ailleurs, sur Hugging Face. `?models=hub` ou `?models=local` force l'un ou l'autre, et `?threads=N` force le nombre de fils demandés.
 
+## Locuteurs, derrière un drapeau
+
+L'identification de qui parle est livrée masquée : sans le drapeau, rien dans l'interface n'en parle. `?locuteurs=1` l'allume sur l'appareil (et `?locuteurs=0` l'éteint) ; la décision de l'activer pour tous revient au protocole `docs/protocoles/locuteurs-iphone.md`.
+
+Drapeau allumé, l'écran d'une séance propose « Identifier les locuteurs », désactivé par défaut. L'app télécharge alors le modèle de voix WeSpeaker (27 Mo, épinglé par taille et sha256 dans `app/assets/voice-model.json`), calcule une empreinte de la voix de chaque énoncé à partir de l'audio gardé (`src/speakers.ts`), regroupe les empreintes proches (`src/engine/speakers.ts`, repris d'Earshot) et inscrit un numéro de locuteur sur chaque énoncé. Le texte est alors découpé en « Locuteur 1 », « Locuteur 2 », que l'on renomme ; le nom vaut pour l'écran, la copie et le partage.
+
+Un énoncé est attribué en entier à une voix. Les seuils de ressemblance sont ceux d'Earshot, non remesurés en français.
+
 ## Premier lancement et pannes
 
 Quand le modèle n'est pas sur l'appareil, l'app ouvre sur un écran qui annonce le téléchargement (308 Mo, une seule fois, Wi-Fi conseillé, stockage propre à l'app ajoutée à l'écran d'accueil) et montre sa progression ; l'enregistrement s'ouvre à la fin. Si le modèle manque alors que l'app a déjà servi (repère local ou séances présentes), le même écran explique que le navigateur a effacé des données. Si tout a été effacé d'un coup, rien ne distingue ce cas d'une première ouverture.

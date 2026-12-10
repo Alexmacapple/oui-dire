@@ -863,6 +863,41 @@ select {
   margin-top: var(--space-5);
 }
 
+/* Locuteurs */
+
+.speakers {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+
+.speakers label {
+  display: block;
+  margin-top: var(--space-4);
+  font-weight: 600;
+}
+
+.speakers input {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.speakers button {
+  margin-top: var(--space-4);
+}
+
+#session-text .speaker {
+  font-weight: 600;
+}
+
 /* À propos et premier lancement */
 
 #view-about h1 {

@@ -9,7 +9,13 @@ export type PieceState = "recording" | "done" | "interrupted";
 export type SessionState = "recording" | "interrupted" | "done";
 
 /** Un énoncé transcrit, en secondes depuis le début de son morceau. */
-export type TextSegment = { start: number; end: number; text: string };
+export type TextSegment = {
+  start: number;
+  end: number;
+  text: string;
+  /** le numéro du locuteur (1, 2…), une fois les voix distinguées pour la séance */
+  speaker?: number;
+};
 
 export type Piece = {
   id: string;
@@ -107,37 +113,57 @@ export function sessionExcerpt(session: Session, length = 160): string {
 }
 
 /** Ce qui se lit d'une séance, dans l'ordre : le texte de chaque morceau, et une coupure entre deux morceaux. */
-export type SessionBlock = { kind: "text"; text: string; pieceId: string } | { kind: "break"; from: number; to: number };
+export type SessionBlock = { kind: "text"; text: string; pieceId: string; speaker?: number } | { kind: "break"; from: number; to: number };
+
+/** Le nom d'un locuteur : celui qu'on lui a donné, sinon « Locuteur 1 », « Locuteur 2 »… */
+export function speakerName(session: Session, speaker: number): string {
+  return session.speakerNames[speaker]?.trim() || `Locuteur ${speaker}`;
+}
+
+/** Les numéros des locuteurs d'une séance, dans l'ordre. */
+export function sessionSpeakers(session: Session): number[] {
+  const found = new Set<number>();
+  for (const piece of session.pieces) for (const segment of piece.segments) if (segment.speaker !== undefined && segment.text.trim()) found.add(segment.speaker);
+  return [...found].sort((a, b) => a - b);
+}
 
 /** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */
 export const PARAGRAPH_PAUSE_SECONDS = 2;
 
 /** Le texte d'un morceau en paragraphes : une heure de réunion ne se lit pas d'un seul bloc. */
-function pieceParagraphs(piece: Piece): string[] {
-  const paragraphs: string[][] = [];
+function pieceParagraphs(piece: Piece, bySpeaker: boolean): { text: string; speaker?: number }[] {
+  const paragraphs: { sentences: string[]; speaker?: number }[] = [];
   let previousEnd = -Infinity;
   for (const segment of piece.segments) {
     const text = segment.text.trim();
     if (!text) continue;
-    if (segment.start - previousEnd >= PARAGRAPH_PAUSE_SECONDS || paragraphs.length === 0) paragraphs.push([]);
-    paragraphs.at(-1)!.push(text);
+    const speaker = bySpeaker ? segment.speaker : undefined;
+    // avec les locuteurs, un changement de voix ouvre aussi un paragraphe
+    if (segment.start - previousEnd >= PARAGRAPH_PAUSE_SECONDS || paragraphs.length === 0 || speaker !== paragraphs.at(-1)!.speaker) paragraphs.push({ sentences: [], speaker });
+    paragraphs.at(-1)!.sentences.push(text);
     previousEnd = segment.end;
   }
-  return paragraphs.map((sentences) => sentences.join(" "));
+  return paragraphs.map(({ sentences, speaker }) => ({ text: sentences.join(" "), ...(speaker === undefined ? {} : { speaker }) }));
 }
 
-export function sessionBlocks(session: Session): SessionBlock[] {
+/** withSpeakers : chaque paragraphe porte son locuteur, si les voix de la séance ont été distinguées. */
+export function sessionBlocks(session: Session, withSpeakers = false): SessionBlock[] {
   const blocks: SessionBlock[] = [];
   session.pieces.forEach((piece, index) => {
     if (index > 0) blocks.push({ kind: "break", from: session.pieces[index - 1].endedAt, to: piece.startedAt });
-    for (const text of pieceParagraphs(piece)) blocks.push({ kind: "text", text, pieceId: piece.id });
+    for (const paragraph of pieceParagraphs(piece, withSpeakers && session.speakers)) blocks.push({ kind: "text", ...paragraph, pieceId: piece.id });
   });
   return blocks;
 }
 
 /** Le texte brut d'une séance : ses paragraphes, séparés par une ligne vide. describeBreak écrit le repère d'une coupure. */
-export function sessionText(session: Session, describeBreak: (from: number, to: number) => string): string {
-  return sessionBlocks(session).map((block) => (block.kind === "text" ? block.text : describeBreak(block.from, block.to))).join("\n\n");
+export function sessionText(session: Session, describeBreak: (from: number, to: number) => string, withSpeakers = false): string {
+  return sessionBlocks(session, withSpeakers)
+    .map((block) => {
+      if (block.kind === "break") return describeBreak(block.from, block.to);
+      return block.speaker === undefined ? block.text : `${speakerName(session, block.speaker)}\u00a0: ${block.text}`;
+    })
+    .join("\n\n");
 }
 
 /** Une séance neuve, avec son premier morceau en cours d'enregistrement. */
