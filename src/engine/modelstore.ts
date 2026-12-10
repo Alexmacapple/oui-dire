@@ -110,6 +110,10 @@ async function opfsDir() {
   try { return await navigator.storage.getDirectory(); } catch { return null; }
 }
 
+/** Relit une copie de l'OPFS sur sa seule taille, sans sha256 : la copie a été vérifiée avant d'être écrite, et
+ * re-hacher 308 Mo à chaque ouverture coûterait cher sur un téléphone. Un code de même origine qui la remplacerait
+ * pourrait aussi bien remplacer les scripts de l'app dans le cache du service worker : seule une origine dédiée
+ * fermerait ce risque. */
 async function opfsRead(dir: FileSystemDirectoryHandle, name: string, size: number): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
     const ok = await (await (await dir.getFileHandle(name + ".ok")).getFile()).text();
@@ -153,6 +157,17 @@ interface Download { got: number; fresh: number }
 class RangeRefused extends Error {
   constructor() { super("la reprise du téléchargement a été refusée"); }
 }
+/** La requête n'a pas abouti alors que l'appareil se dit hors connexion. */
+class Offline extends Error {}
+
+/** Attend le retour du réseau (événement « online »), au plus `ms` millisecondes. */
+function backOnline(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); globalThis.removeEventListener?.("online", done); resolve(); };
+    const timer = setTimeout(done, ms);
+    globalThis.addEventListener?.("online", done);
+  });
+}
 
 /**
  * Une tentative : demande le fichier à partir de `state.got` (en-tête Range si des octets sont déjà là et que la
@@ -180,8 +195,11 @@ async function readInto(url: string, buf: Uint8Array<ArrayBuffer>, state: Downlo
       res = await fetch(url, { signal: controller.signal, ...(ranged ? { headers: { Range: `bytes=${from}-` } } : {}) });
     } catch {
       if (stalled) throw stallError();
+      if (navigator.onLine === false) throw new Offline(`${host} est injoignable : l'appareil est hors connexion`);
       if (ranged) throw new RangeRefused(); // un navigateur peut refuser l'en-tête Range vers un autre site
-      throw new Error(`${host} est injoignable ; l'appareil est peut-être hors connexion`);
+      // réseau présent : l'hôte ne répond pas, ou le navigateur a refusé la requête (CSP, par exemple) ; ne pas
+      // prétendre alors que l'appareil est hors connexion
+      throw new Error(`${host} est injoignable : le réseau ne répond pas, ou le navigateur a refusé la requête`);
     }
     if (ranged && res.status === 206) {
       // Content-Range n'est lisible que si le serveur l'expose ; sinon le sha256 final garde l'intégrité
@@ -236,12 +254,13 @@ export async function fetchCached(url: string, meta: FileMeta, onProgress?: Prog
     const hit = await cache.match(key);
     if (hit) {
       const buf = new Uint8Array(await hit.arrayBuffer());
-      if (buf.length === meta.size) {
+      // sha256 contrôlé ici, une seule fois : la copie migre ensuite vers l'OPFS, où seule la taille est relue
+      if (await verify(buf, meta, name).then(() => true, () => false)) {
         onProgress?.(buf.length, buf.length);
         if (dir && (await opfsWrite(dir, name, buf))) await cache.delete(key); // migration vers l'OPFS
         return { buf, source: "cache" };
       }
-      await cache.delete(key); // copie tronquée : on retélécharge
+      await cache.delete(key); // copie tronquée ou altérée : on retélécharge
     }
   } catch {
     cache = null; // Cache API indisponible (contexte non sécurisé, par exemple)
@@ -249,7 +268,9 @@ export async function fetchCached(url: string, meta: FileMeta, onProgress?: Prog
   const host = new URL(url, location.href).host;
   const file = url.slice(url.lastIndexOf("/") + 1);
   // La taille est connue : un seul tampon, rempli au fil du flux (pas de morceaux recopiés à la fin, donc pas de
-  // double mémoire), et une réponse plus grosse que le manifeste est refusée dès le premier octet en trop.
+  // double mémoire pendant le flux), et une réponse plus grosse que le manifeste est refusée dès le premier octet en
+  // trop. Limite connue : crypto.subtle.digest copie le tampon, donc le pic double brièvement pendant le sha256 final ;
+  // l'éviter demanderait un sha256 incrémental écrit à la main (WebCrypto n'en a pas).
   const buf = new Uint8Array(meta.size);
   const state: Download = { got: 0, fresh: 0 };
   let useRange = true;
@@ -260,6 +281,8 @@ export async function fetchCached(url: string, meta: FileMeta, onProgress?: Prog
     } catch (error) {
       if (attempt >= MAX_RESUMES || error instanceof IntegrityError) throw error;
       if (error instanceof RangeRefused) { useRange = false; state.got = 0; continue; } // reprendre au début
+      // réseau perdu après des octets reçus : attendre son retour, puis reprendre au même octet
+      if (error instanceof Offline && state.got > 0) { await backOnline(stallMs); continue; }
       if (state.fresh === 0) throw error; // aucun octet reçu à cette tentative : inutile d'insister
       // coupure ou blocage après des octets reçus : la tentative suivante reprend là où le flux s'est arrêté
     }

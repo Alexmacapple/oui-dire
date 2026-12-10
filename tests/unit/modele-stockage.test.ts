@@ -227,3 +227,90 @@ test("r1-z02-005 : après un changement de révision, les copies de l'ancienne s
   assert.deepEqual([...files.keys()].sort(), [current, `${current}.ok`, voice, `${voice}.ok`].sort());
   assert.deepEqual([...entries.keys()].sort(), [`${URL_A}?v=${"b".repeat(16)}`, `${voiceUrl}?v=${"c".repeat(16)}`].sort());
 });
+
+test("BP-04 : une copie de la Cache API altérée (même taille) est refusée par le sha256 avant la migration, puis retéléchargée", async () => {
+  // Arrange : la Cache API garde une copie de la bonne taille mais aux mauvais octets ; l'OPFS est vide
+  const data = bytes(1000);
+  const meta = metaOf(data);
+  const { files } = fakeOpfs();
+  const entries = fakeCaches();
+  entries.set(`${URL_A}?v=${meta.sha256.slice(0, 16)}`, new Response(new Uint8Array(1000)));
+  serve([({ signal }) => new Response(body(data, signal))]);
+
+  // Act
+  const { buf, source } = await fetchCached(URL_A, meta);
+
+  // Assert : le réseau a rendu les bons octets, la copie altérée n'a été ni rendue ni migrée
+  assert.equal(source, "network");
+  assert.deepEqual(buf, data);
+  assert.deepEqual(requests, [null]);
+  assert.deepEqual(files.get(storeName(URL_A, meta.sha256)), data, "l'OPFS reçoit la copie vérifiée");
+  assert.equal(entries.has(`${URL_A}?v=${meta.sha256.slice(0, 16)}`), false, "la copie altérée est retirée du cache");
+});
+
+test("BP-04 : une copie intacte de la Cache API sert sans réseau et migre vers l'OPFS", async () => {
+  // Arrange
+  const data = bytes(1000);
+  const meta = metaOf(data);
+  const { files } = fakeOpfs();
+  const entries = fakeCaches();
+  entries.set(`${URL_A}?v=${meta.sha256.slice(0, 16)}`, new Response(data));
+  serve([() => { throw new TypeError("Failed to fetch"); }]);
+
+  // Act
+  const { buf, source } = await fetchCached(URL_A, meta);
+
+  // Assert
+  assert.equal(source, "cache");
+  assert.deepEqual(buf, data);
+  assert.deepEqual(requests, [], "aucune requête réseau");
+  assert.deepEqual(files.get(storeName(URL_A, meta.sha256)), data);
+});
+
+test("P-04 : un échec de requête avec le réseau présent (CSP, hôte refusé) ne prétend pas que l'appareil est hors connexion", async () => {
+  const data = bytes(1000);
+  const saved = Object.getOwnPropertyDescriptor(navigator, "onLine");
+  serve([() => { throw new TypeError("Failed to fetch"); }]);
+  try {
+    // réseau présent : la requête a été refusée ou l'hôte ne répond pas
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await assert.rejects(fetchCached(URL_A, metaOf(data)), (error: Error) => /huggingface\.co est injoignable/.test(error.message) && !/hors connexion/.test(error.message));
+    // réseau absent : le message le dit
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await assert.rejects(fetchCached(URL_A, metaOf(data)), /huggingface\.co est injoignable : l'appareil est hors connexion/);
+  } finally {
+    if (saved) Object.defineProperty(navigator, "onLine", saved);
+    else delete (navigator as unknown as Record<string, unknown>).onLine;
+  }
+});
+
+test("r1-z02-002 : une reprise tentée hors connexion n'efface pas la progression ; elle reprend au retour du réseau", async () => {
+  // Arrange : coupure à 900 octets sur 1000 ; la reprise échoue hors connexion ; le réseau revient, la reprise passe
+  const data = bytes(1000);
+  const saved = Object.getOwnPropertyDescriptor(navigator, "onLine");
+  const online = (value: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, value });
+  online(true);
+  serve([
+    ({ signal }) => new Response(body(data, signal, { cutAfter: 900 })),
+    () => { online(false); throw new TypeError("Load failed"); },
+    ({ range, signal }) => {
+      online(true);
+      const from = Number(range!.match(/^bytes=(\d+)-$/)![1]);
+      return new Response(body(data.slice(from), signal), { status: 206, headers: { "Content-Range": `bytes ${from}-999/1000` } });
+    },
+  ]);
+  const progress: number[] = [];
+
+  try {
+    // Act (délai court : l'attente du réseau est bornée par le délai d'inactivité)
+    const { buf } = await fetchCached(URL_A, metaOf(data), (got) => progress.push(got), 50);
+
+    // Assert
+    assert.deepEqual(requests, [null, "bytes=900-", "bytes=900-"], "la reprise garde l'en-tête Range après la coupure du réseau");
+    assert.deepEqual(buf, data);
+    assert.ok(!progress.slice(progress.indexOf(900)).some((got) => got < 900), "la progression ne repart pas de zéro");
+  } finally {
+    if (saved) Object.defineProperty(navigator, "onLine", saved);
+    else delete (navigator as unknown as Record<string, unknown>).onLine;
+  }
+});

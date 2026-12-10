@@ -2,9 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <!-- CSP : rien ne sort hors du site et de Hugging Face (huggingface.co, qui redirige vers son CDN *.hf.co, mesuré le 2026-12-10 : us.aws.cdn.hf.co).
+  <!-- CSP : rien ne sort hors du site et de Hugging Face, limité aux dossiers des deux modèles épinglés (assets/model.json,
+       assets/voice-model.json) ; ils redirigent vers le CDN *.hf.co (mesuré le 2026-12-10 : us.aws.cdn.hf.co), et après
+       une redirection le navigateur ne contrôle plus le chemin. Un changement de dépôt se reporte ici (tests/unit/config.test.ts).
+       Le worker du modèle (où se fait d'ordinaire le téléchargement) prend selon CSP3 la politique de sa propre réponse,
+       que GitHub Pages n'envoie pas : cette balise ne le couvre pas, seulement le repli du modèle sur la page.
        blob: dans script-src : le processeur audio du micro (src/engine/live.ts) est chargé depuis un blob. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self'; connect-src 'self' https://huggingface.co/rjwittams/cohere-transcribe-2-nano-onnx-q4/resolve/ https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/ https://*.hf.co; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Diagnostic - Ouï-dire</title>
   <meta name="robots" content="noindex">

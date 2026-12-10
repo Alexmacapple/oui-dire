@@ -23,10 +23,17 @@ const copy = element<HTMLButtonElement>("copy");
 /** Les lignes du résumé, dans l'ordre d'affichage : libellé -> valeur. */
 const facts = new Map<string, string>();
 
+/** Libellé de l'échec dans le résumé : le ticket doit dire ce qui a échoué, pas seulement ce qui a été mesuré. */
+const FAILURE = "Échec";
+
+function writeSummary(): void {
+  summary.value = [...facts].map(([name, text]) => `${name} : ${text}`).join("\n");
+}
+
 function show(id: string, label: string, value: string): void {
   element(id).textContent = value;
   facts.set(label, value);
-  summary.value = [...facts].map(([name, text]) => `${name} : ${text}`).join("\n");
+  writeSummary();
 }
 
 const decimal = (value: number, digits = 2) => value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -35,6 +42,8 @@ const yesNo = (value: boolean) => (value ? "oui" : "non");
 function showFailure(message: string): void {
   failure.textContent = message;
   failure.hidden = false;
+  facts.set(FAILURE, message);
+  writeSummary();
 }
 
 function showEnvironment(): void {
@@ -60,6 +69,8 @@ function showEngine(speech: Speech): void {
 async function run(speech: Speech): Promise<void> {
   measure.disabled = true;
   failure.hidden = true;
+  facts.delete(FAILURE); // une nouvelle mesure efface l'échec précédent, à l'écran comme dans le résumé
+  writeSummary();
   status.textContent = "Mesure en cours…";
   try {
     const clip = await fetch(REFERENCE_CLIP);
