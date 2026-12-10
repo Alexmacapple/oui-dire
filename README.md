@@ -113,6 +113,14 @@ npm run serve        # les deux origines ci-dessus
 
 Sur `localhost` et `127.0.0.1`, l'app lit le modèle dans le miroir local ; ailleurs, sur Hugging Face. `?models=hub` ou `?models=local` force l'un ou l'autre, et `?threads=N` force le nombre de fils demandés.
 
+## Premier lancement et pannes
+
+Quand le modèle n'est pas sur l'appareil, l'app ouvre sur un écran qui annonce le téléchargement (308 Mo, une seule fois, Wi-Fi conseillé, stockage propre à l'app ajoutée à l'écran d'accueil) et montre sa progression ; l'enregistrement s'ouvre à la fin. Si le modèle manque alors que l'app a déjà servi (repère local ou séances présentes), le même écran explique que le navigateur a effacé des données. Si tout a été effacé d'un coup, rien ne distingue ce cas d'une première ouverture.
+
+Les pannes ont chacune leur message : micro refusé (avec le chemin pour l'autoriser dans Safari), micro absent ou occupé, plus de place pendant un enregistrement, modèle téléchargé mais impossible à conserver, téléchargement interrompu (avec un bouton pour réessayer).
+
+La page « À propos », depuis les réglages, porte les mentions de licence et l'engagement que rien ne quitte le téléphone.
+
 ## Licences et crédits
 
 Ouï-dire est sous licence Apache-2.0 (`LICENSE`). Le détail des reprises et des attributions est dans `NOTICE` : Earshot (Robert Wittams), Cohere Transcribe 2 Nano (Cohere), ONNX Runtime Web (Microsoft), et les extraits FLEURS (Google, CC BY 4.0) des tests.

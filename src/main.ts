@@ -16,7 +16,7 @@ import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sess
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { deleteAudio, deleteSession, getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
-import { loadModel } from "./transcription.ts";
+import { loadModel, modelStatus } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
 function element<T extends HTMLElement>(id: string): T {
@@ -25,10 +25,12 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-type Route = { view: "home" } | { view: "session"; id: string } | { view: "settings" };
-type ViewName = Route["view"] | "recording";
+type Route = { view: "home" } | { view: "session"; id: string } | { view: "settings" } | { view: "about" };
+type ViewName = Route["view"] | "recording" | "first";
 
 const VIEWS: Record<ViewName, HTMLElement> = {
+  first: element("view-first"),
+  about: element("view-about"),
   home: element("view-home"),
   recording: element("view-recording"),
   session: element("view-session"),
@@ -47,6 +49,9 @@ const audio = element<HTMLAudioElement>("player-audio");
 const position = element<HTMLInputElement>("player-position");
 
 const HINT_LOADING = "Disponible dès que le modèle est chargé.";
+const HINT_DOWNLOADING = "Disponible dès la fin du téléchargement.";
+/** posé une fois le modèle chargé : s'il manque ensuite, c'est que le navigateur l'a effacé */
+const MODEL_READY_KEY = "oui-dire:modele-pret";
 const HINT_READY = "Rien ne quitte ce téléphone.";
 const HINT_RECORDING = "Un appui bref ne fait rien : maintenir une seconde.";
 /** En dessous, un retard de transcription est le fonctionnement normal : on ne l'affiche pas. */
@@ -55,6 +60,8 @@ const LAG_SHOWN_FROM_SECONDS = 5;
 let speech: Speech | null = null;
 let recording: Recording | null = null;
 let starting = false;
+/** le modèle n'est pas sur l'appareil : l'écran de premier lancement s'impose jusqu'à la fin du téléchargement */
+let firstLaunch = false;
 let stopping = false;
 let shown: ViewName = "home";
 let audioUrl: string | null = null;
@@ -96,6 +103,7 @@ function span(className: string, text: string): HTMLSpanElement {
 function parseRoute(): Route {
   const hash = decodeURIComponent(location.hash.slice(1));
   if (hash === "reglages") return { view: "settings" };
+  if (hash === "a-propos") return { view: "about" };
   if (hash.startsWith("seance/")) return { view: "session", id: hash.slice("seance/".length) };
   return { view: "home" };
 }
@@ -113,17 +121,18 @@ function show(view: ViewName, title: string, focus: boolean): void {
   const live = view === "recording" && !stopping;
   element("recording-band").hidden = !live;
   element("app-header").hidden = live;
-  element("nav-back").hidden = view === "home" || view === "recording";
+  element("nav-back").hidden = view === "home" || view === "recording" || view === "first";
   element("nav-settings").hidden = view !== "home";
-  element("dock").hidden = !(view === "home" || live);
-  record.hidden = view !== "home";
+  element("header-state").hidden = view !== "first";
+  element("dock").hidden = !(view === "home" || view === "first" || live);
+  record.hidden = !(view === "home" || view === "first");
   stop.hidden = !live;
   stopAsk.hidden = !live;
   if (!live) {
     stopConfirm.hidden = true;
     stopAsk.setAttribute("aria-expanded", "false");
   }
-  dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : HINT_LOADING;
+  dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : view === "first" ? HINT_DOWNLOADING : HINT_LOADING;
   document.title = `${title} - Ouï-dire`;
   if (view !== "session") releaseAudio();
   if (changed && focus) {
@@ -564,6 +573,17 @@ function renderCatchUp({ remainingSeconds, totalSeconds }: StopProgress): void {
   element("catch-up-text").textContent = left > 0 ? `Il reste ${left} s d'audio à transcrire. L'enregistrement est arrêté et sauvegardé.` : "Dernier passage en cours. L'enregistrement est arrêté et sauvegardé.";
 }
 
+/** Ce qu'il faut dire, et faire, quand le micro ne démarre pas. */
+function microphoneAdvice(error: MicrophoneError): string {
+  const cause = (error.cause as Error | undefined)?.name;
+  if (cause === "NotAllowedError" || cause === "SecurityError") {
+    return "L'accès au micro a été refusé, et sans lui l'app ne peut rien enregistrer. Pour l'autoriser : dans Safari, touchez le bouton à gauche de l'adresse, puis « Réglages du site web », et réglez Micro sur « Autoriser ». Sinon, dans les Réglages de l'iPhone : Apps, Safari, Micro. Touchez ensuite de nouveau « Démarrer l'enregistrement ».";
+  }
+  if (cause === "NotFoundError") return "Aucun micro n'a été trouvé sur cet appareil.";
+  if (cause === "NotReadableError") return "Le micro est occupé par une autre app ou un appel. Fermez-la, puis touchez de nouveau « Démarrer l'enregistrement ».";
+  return `Le micro n'a pas pu démarrer : ${error.message}`;
+}
+
 async function startRecording(resumed?: Session): Promise<void> {
   if (!speech || recording || starting) return;
   starting = true;
@@ -573,7 +593,7 @@ async function startRecording(resumed?: Session): Promise<void> {
     recording = await Recording.start(speech, { session: resumed, language: chosenLanguage(), onView: renderRecording });
   } catch (error) {
     if (error instanceof BusyError) showFailure("Un enregistrement est déjà en cours dans un autre onglet ou une autre fenêtre de l'app. Arrêtez-le avant d'en démarrer un ici.");
-    else if (error instanceof MicrophoneError) showFailure(`Le micro n'a pas pu démarrer : ${error.message}`);
+    else if (error instanceof MicrophoneError) showFailure(microphoneAdvice(error));
     else showFailure(`L'enregistrement n'a pas pu démarrer : ${(error as Error).message}`);
     return;
   } finally {
@@ -626,12 +646,19 @@ element("stop-no").addEventListener("click", () => {
 
 // --- Démarrage ---
 
+element("retry").addEventListener("click", () => location.reload());
+
 async function renderRoute(focus: boolean): Promise<void> {
   if (recording) return; // l'écran d'enregistrement ne se quitte que par l'arrêt
+  if (firstLaunch) {
+    show("first", "Première ouverture", focus); // nulle part où aller tant que le modèle n'est pas là
+    return;
+  }
   const route = parseRoute();
   try {
     if (route.view === "session") await renderSession(route.id, focus);
     else if (route.view === "settings") renderSettings(focus);
+    else if (route.view === "about") show("about", "À propos", focus);
     else await renderHome(focus);
   } catch (error) {
     showFailure(`Les séances n'ont pas pu être lues : ${(error as Error).message}`);
@@ -648,19 +675,48 @@ window.addEventListener("hashchange", () => {
 async function boot(): Promise<void> {
   // avant le modèle : si la page doit se recharger pour être isolée, autant ne rien avoir commencé
   if ((await ensureIsolation()) === "reloading") return;
+  // Le modèle est-il sur l'appareil ? Sinon c'est une première ouverture, ou le navigateur a effacé des données.
+  const { missingBytes, totalBytes } = await modelStatus().catch(() => ({ missingBytes: 0, totalBytes: 0 }));
+  firstLaunch = missingBytes > 0;
+  if (firstLaunch) {
+    const hadModel = localStorage.getItem(MODEL_READY_KEY) !== null || (await listSessions().catch(() => ({ sessions: [] }))).sessions.length > 0;
+    element("first-cleared").hidden = !hadModel;
+    element("first-size").textContent = `${megabytes(missingBytes)} Mo`;
+    element<HTMLProgressElement>("download").max = totalBytes;
+  }
   await renderRoute(false); // les séances se lisent sans attendre le modèle
   status.textContent = "Chargement du modèle…";
   try {
     speech = await loadModel((got, total) => {
       status.textContent = `Chargement du modèle : ${megabytes(got)} Mo sur ${megabytes(total)} Mo`;
+      if (!firstLaunch) return;
+      element("download-label").textContent = `Modèle : ${megabytes(got)} Mo sur ${megabytes(total)} Mo`;
+      const bar = element<HTMLProgressElement>("download");
+      bar.max = total;
+      bar.value = got;
+      element("download-caption").textContent = `${Math.floor((got / total) * 100)} % téléchargés.`;
     });
   } catch (error) {
     status.textContent = "Le modèle n'a pas pu être chargé.";
     const reason = error as Error;
     showFailure(reason.name === "IntegrityError"
       ? `Un fichier du modèle a été refusé : il ne correspond pas au manifeste (${reason.message}).`
-      : `Chargement impossible : ${reason.message}`);
+      : reason.name === "QuotaExceededError"
+        ? "Le modèle n'a pas pu être enregistré : il n'y a plus assez de place sur ce téléphone. Libérez environ 400 Mo, puis réessayez."
+        : firstLaunch
+          ? `Le téléchargement du modèle s'est interrompu (${reason.message}). Vérifiez la connexion, puis réessayez : ce qui est déjà téléchargé est gardé.`
+          : `Chargement impossible : ${reason.message}`);
+    element("download-caption").textContent = "Téléchargement interrompu.";
+    element("retry").hidden = !firstLaunch;
     return;
+  }
+  localStorage.setItem(MODEL_READY_KEY, "1");
+  // le modèle a servi, mais est-il resté sur l'appareil ? Sinon il faudra le retélécharger : le dire
+  element("model-notice").hidden = (await modelStatus().catch(() => ({ missingBytes: 0 }))).missingBytes === 0;
+  if (firstLaunch) {
+    firstLaunch = false;
+    announce("Téléchargement terminé. L'app est prête.");
+    await renderRoute(true);
   }
   // l'état du moteur, pour le diagnostic et les tests ; il n'est pas affiché ici (voir diagnostic.html)
   const { info } = speech;

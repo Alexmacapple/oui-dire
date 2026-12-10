@@ -862,3 +862,13 @@ select {
   gap: var(--space-2);
   margin-top: var(--space-5);
 }
+
+/* À propos et premier lancement */
+
+#view-about h1 {
+  margin-bottom: var(--space-3);
+}
+
+#view-first #download-caption {
+  margin-bottom: var(--space-4);
+}

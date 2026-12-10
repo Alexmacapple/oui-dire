@@ -23,6 +23,7 @@
         Séances
       </a>
       <a class="wordmark" id="nav-home" href="#">Ouï-dire</a>
+      <p class="app-header__state" id="header-state" hidden>Première ouverture</p>
       <a id="nav-settings" href="#reglages">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
         Réglages
@@ -42,6 +43,38 @@
     <p id="announcer" class="visually-hidden" aria-live="polite"></p>
     <p id="failure" role="alert" hidden></p>
 
+    <section id="view-first" hidden>
+      <h1 tabindex="-1">Avant la première réunion, un téléchargement</h1>
+      <div class="notice" id="first-cleared" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+        <div><p>Le modèle de transcription n'est plus sur ce téléphone : le navigateur a effacé des données de l'app, ce qu'il fait quand la place manque ou quand l'app reste longtemps inutilisée. Il est téléchargé de nouveau.</p></div>
+      </div>
+      <p class="download-figure"><span class="figures" id="first-size">308 Mo</span> <span>une seule fois</span></p>
+      <label for="download" id="download-label">Modèle : préparation du téléchargement</label>
+      <progress id="download" max="1" value="0"></progress>
+      <p class="clock-caption" id="download-caption" role="status"></p>
+      <button type="button" id="retry" hidden>Réessayer le téléchargement</button>
+      <p>Ouï-dire transcrit la parole sur ce téléphone. Pour cela, elle télécharge son modèle de transcription, puis fonctionne sans réseau.</p>
+      <ul class="steps">
+        <li>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0M12 19.5v.5"/></svg>
+          <span><strong>Wi-Fi conseillé</strong>Sur le réseau mobile, il entamerait le forfait.</span>
+        </li>
+        <li>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span><strong>Rien ne quitte ce téléphone</strong>Ni l'audio ni le texte ne sont envoyés où que ce soit.</span>
+        </li>
+        <li>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
+          <span><strong>Garder l'app ouverte</strong>L'écran doit rester allumé jusqu'à la fin du téléchargement.</span>
+        </li>
+        <li>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+          <span><strong>App de l'écran d'accueil</strong>Ajoutée à l'écran d'accueil, l'app a son propre stockage : elle téléchargera le modèle une fois de plus, puis plus jamais.</span>
+        </li>
+      </ul>
+    </section>
+
     <section id="view-home">
       <h1 class="visually-hidden" tabindex="-1">Séances</h1>
       <div class="leaf">
@@ -55,7 +88,11 @@
         <p class="clock-caption" id="sessions-space" hidden></p>
       </div>
       <ul class="session-list" id="sessions" aria-labelledby="sessions-title"></ul>
-      <p class="leaf__note" id="sessions-empty" hidden>Aucune séance pour l'instant. Le bouton ci-dessous en démarre une : une dictée de quelques secondes ou une réunion d'une heure.</p>
+      <p class="leaf__note" id="sessions-empty" hidden>Aucune séance pour l'instant. Le bouton ci-dessous en démarre une : une dictée de quelques secondes ou une réunion d'une heure. Au premier enregistrement, le téléphone demande l'accès au micro : il faut l'autoriser. Le son reste sur ce téléphone.</p>
+      <div class="notice" id="model-notice" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+        <div><p>Le modèle n'a pas pu être conservé sur ce téléphone : la place manque, ou le navigateur refuse le stockage. L'app fonctionne maintenant, mais elle devra le télécharger de nouveau à la prochaine ouverture et ne s'ouvrira pas hors connexion. Libérez de l'espace, puis rouvrez l'app.</p></div>
+      </div>
       <p class="leaf__note" id="sessions-unreadable" hidden></p>
       <div class="import">
         <button type="button" id="import" aria-describedby="import-hint" disabled>
@@ -174,7 +211,28 @@
       <label for="language">Langue des prochaines séances</label>
       <select id="language"></select>
       <p class="clock-caption">La langue parlée pendant la réunion. Une séance garde la langue choisie à son démarrage.</p>
-      <p class="credit"><a href="diagnostic.html">Diagnostic du moteur</a></p>
+      <p class="credit"><a href="#a-propos">À propos et mentions</a><a href="diagnostic.html">Diagnostic du moteur</a></p>
+    </section>
+
+    <section id="view-about" hidden>
+      <h1 tabindex="-1">À propos</h1>
+      <p>Ouï-dire transcrit des réunions en texte, sur ce téléphone, sans connexion.</p>
+      <h2>Rien ne quitte ce téléphone</h2>
+      <p>L'audio et le texte restent sur cet appareil. L'app ne les envoie nulle part, ne mesure pas l'usage et n'a pas de compte. Le texte ne sort que par vos gestes : « Copier » ou « Partager le texte ». Le réseau ne sert qu'à télécharger l'app et son modèle.</p>
+      <h2>Mentions</h2>
+      <dl class="facts" id="credits">
+        <dt>Earshot</dt>
+        <dd>Robert Wittams, licence Apache-2.0. Le moteur de transcription de Ouï-dire en est repris et adapté.</dd>
+        <dt>Cohere Transcribe 2</dt>
+        <dd>Cohere, licence Apache-2.0. Le modèle de transcription (version Nano, convertie pour le navigateur par Robert Wittams).</dd>
+        <dt>WeSpeaker</dt>
+        <dd>Projet WeSpeaker, licence CC BY 4.0. Le modèle qui distingue les voix ; il n'est téléchargé que si l'identification des locuteurs est activée.</dd>
+        <dt>ONNX Runtime Web</dt>
+        <dd>Microsoft, licence MIT. Il exécute les modèles sur le processeur du téléphone.</dd>
+        <dt>Barlow Condensed</dt>
+        <dd>The Barlow Project Authors, licence SIL Open Font License 1.1. La police des chiffres et du nom de l'app.</dd>
+      </dl>
+      <p>Ouï-dire est distribuée sous licence Apache-2.0.</p>
     </section>
   </main>
 

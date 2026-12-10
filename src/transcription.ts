@@ -5,6 +5,7 @@ import type { ModelDescription } from "./config.ts";
 import { openModels, Speech } from "./engine/engine.ts";
 import { LiveSession } from "./engine/live.ts";
 import type { LiveOptions } from "./engine/live.ts";
+import { modelDownload } from "./engine/modelstore.ts";
 import type { ProgressFn } from "./engine/modelstore.ts";
 import type { TimedSegment } from "./engine/asr.ts";
 
@@ -16,6 +17,13 @@ export { LiveSession, Speech };
 
 /** La langue de transcription par défaut. */
 export const DEFAULT_LANGUAGE = "fr";
+
+/** Ce que cet appareil a du modèle : les octets qui restent à télécharger (0 si tout y est) et sa taille. */
+export async function modelStatus(): Promise<{ missingBytes: number; totalBytes: number }> {
+  const model: ModelDescription = await (await fetch(`${APP_BASE}assets/model.json`)).json();
+  const totalBytes = Object.values(model.files).reduce((total, file) => total + file.size, 0);
+  return { missingBytes: await modelDownload(modelDir(model), { files: model.files }), totalBytes };
+}
 
 /** Charge le modèle : depuis le stockage de l'appareil s'il y est, sinon par téléchargement vérifié. */
 export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {

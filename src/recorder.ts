@@ -300,7 +300,9 @@ export class Recording {
         this.savedAt = Date.now();
       },
       (error: unknown) => {
-        this.failure = `La sauvegarde a échoué : ${(error as Error).message ?? error}`;
+        this.failure = (error as Error)?.name === "QuotaExceededError"
+          ? "Plus de place sur ce téléphone : ce qui se dit maintenant n'est plus sauvegardé. Arrêtez l'enregistrement, puis supprimez l'audio d'anciennes séances ou libérez de l'espace."
+          : `La sauvegarde a échoué : ${(error as Error).message ?? error}`;
         this.emit();
       },
     );
