@@ -1,5 +1,7 @@
 # Lancement en mode goal : Ouï-dire, première version
 
+> **Statut** : objectif atteint le 10 décembre 2026. Bilan : [`bilan-v1.md`](bilan-v1.md). Restent les tickets humains [#15](https://github.com/Alexmacapple/oui-dire/issues/15) et [#16](https://github.com/Alexmacapple/oui-dire/issues/16).
+
 Prompt produit avec le skill `fable-prompt-governor`, le 10 décembre 2026.
 
 - **Diagnostic** : mission longue de code, multi-tickets, déjà cadrée par une spec et des tickets validés. Risques principaux : déclarer « fait » sur un test vert sans preuve au niveau de la fonction ; avancer sur un ticket humain ; dériver du périmètre.

@@ -64,8 +64,8 @@ Vocabulaire à employer tel quel : séance, morceau, coupure, reprise, rattrapag
 ## Evidence on Hand
 
 - Transcriptions réelles obtenues par les tests sur des extraits FLEURS (`tests/fixtures/audio/references.json`).
-- Aucun logo, aucune icône, aucune charte : à créer. Aucun témoignage ni chiffre d'usage : ne pas en inventer.
-- Vitesse sur l'iPhone de référence non mesurée (ticket #5) : ne pas l'annoncer dans l'interface.
+- Icônes de l'app dans `app/assets/icons/` (`icone.svg` et ses déclinaisons PNG) ; charte visuelle dans `DESIGN.md`. Aucun témoignage ni chiffre d'usage : ne pas en inventer.
+- Vitesse sur l'iPhone de référence mesurée une fois (ticket #5, iOS 27.2.1, page de diagnostic dans Safari) : 5,07 s pour un extrait de 10,52 s, soit un rapport de 0,48. Mesure unique, sur un extrait court, non refaite dans l'app de l'écran d'accueil : ne pas l'annoncer dans l'interface.
 
 ## Product Principles
 

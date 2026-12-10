@@ -10,6 +10,12 @@ Ouï-dire est une web app installable sur téléphone, à ajouter à l'écran d'
 - **Autres usages** : dictée courte, import d'un fichier audio ou vidéo.
 - **Appareil de référence** : iPhone 12 Pro Max, Safari. Android est visé en principe mais n'a pas été testé.
 
+## État
+
+- **Première version livrée** le 10 décembre 2026 : les douze tickets `ready-for-agent` sont fermés avec leur preuve. Bilan, réserves et écarts à la spec : [`docs/bilan-v1.md`](docs/bilan-v1.md).
+- **Restent ouverts** les deux tickets humains `ready-for-human`, à exécuter sur l'iPhone : [#15](https://github.com/Alexmacapple/oui-dire/issues/15) (réunion d'une heure, `docs/protocoles/reunion-une-heure-iphone.md`) et [#16](https://github.com/Alexmacapple/oui-dire/issues/16) (locuteurs, `docs/protocoles/locuteurs-iphone.md`). Ne pas les traiter.
+- **Fonctionnement technique** (code, stockage, tests, paramètres de développement) : [`docs/fonctionnement.md`](docs/fonctionnement.md). Le `README.md` s'adresse aux utilisateurs.
+
 ## Base technique
 
 - **Moteur** : Earshot (Robert Wittams, licence Apache-2.0), qui fait tourner Cohere Transcribe 2 Nano (450M paramètres, quantifié en 4 bits, ONNX) avec ONNX Runtime Web.
@@ -41,7 +47,8 @@ Ouï-dire est une web app installable sur téléphone, à ajouter à l'écran d'
 
 ## Tests
 
-- Playwright, en local sur le Mac, dans WebKit (proche de Safari) et Chromium (proche d'Android), par une commande unique documentée dans le README. Pas de CI dans la première version.
+- Playwright, en local sur le Mac, dans WebKit (proche de Safari) et Chromium (proche d'Android), par une commande unique (`npm test`) documentée dans le README et dans `docs/fonctionnement.md`.
+- Le workflow Pages (`.github/workflows/pages.yml`) lance la vérification des types et les tests unitaires avant chaque publication ; les tests de bout en bout ne tournent qu'en local.
 - Serveur de test qui sert l'app avec et sans en-têtes COOP et COEP.
 - Modèle servi depuis un miroir local ; un seul test de fumée vise le site en ligne.
 - Micro remplacé par des fichiers audio de référence (technique du faux micro d'Earshot) ; taux d'erreur sur les mots (WER) inférieur ou égal à 15 %.
@@ -70,7 +77,7 @@ Les cinq étiquettes canoniques (`needs-triage`, `needs-info`, `ready-for-agent`
 
 ### Domain docs
 
-Un seul contexte : `GLOSSARY.md` et `docs/adr/` à la racine. Voir `docs/agents/domain.md`.
+Un seul contexte : `GLOSSARY.md` à la racine et les décisions dans `docs/adr/`. Voir `docs/agents/domain.md`.
 
 ### Chaîne de travail
 

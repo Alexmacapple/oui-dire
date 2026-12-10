@@ -1,0 +1,51 @@
+# Guide d'Ouï-dire
+
+Ouï-dire écrit ce qui se dit en réunion, sur votre téléphone, sans rien envoyer.
+
+## Installer
+
+**iPhone** : ouvrir <https://alexmacapple.github.io/oui-dire/> dans Safari, toucher Partager, puis « Sur l'écran d'accueil », puis Ajouter. Laisser activée l'option « Ouvrir comme app web » si elle apparaît : sans elle, l'icône rouvre Safari.
+
+**Android** : ouvrir la même adresse dans Chrome, menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ». Android n'a pas encore été essayé sur un vrai téléphone.
+
+Ouvrir ensuite l'app depuis son icône, **en Wi-Fi** : elle télécharge 308 Mo, une seule fois. Garder l'app ouverte jusqu'à la fin.
+
+Utiliser toujours l'icône, jamais le navigateur : ils ne partagent pas les mêmes séances.
+
+## Avant une réunion
+
+- Régler le verrouillage automatique sur **Jamais** (iPhone : Réglages, Luminosité et affichage). Un téléphone verrouillé coupe l'enregistrement.
+- Activer **Ne pas déranger** : un appel prend le micro.
+- Ouvrir l'app une minute avant : elle met quelques secondes à être « Prête ».
+
+## Enregistrer et arrêter
+
+Toucher **Démarrer l'enregistrement**. Le texte apparaît au fil de la parole. Poser le téléphone sur la table, écran allumé.
+
+Pour arrêter, **maintenir** le bouton « Maintenir pour arrêter » une seconde : un appui bref ne fait rien. Sans pouvoir maintenir, toucher « Arrêter sans maintenir », puis « Oui, arrêter ».
+
+## Si ça coupe
+
+Après un appel, une fermeture de l'app ou un verrouillage, ce qui a été enregistré est gardé, à quelques secondes près. Rouvrir l'app et toucher la séance : elle finit d'écrire le texte, puis propose **Reprendre l'enregistrement**. Le texte marque alors la « Coupure de … à … ».
+
+## Récupérer le texte
+
+Sur une séance, **Partager le texte** l'envoie vers Notes, Mail ou Messages ; **Copier** le met dans le presse-papiers.
+
+À faire à la fin de chaque réunion : le téléphone peut effacer les données de l'app quand la place manque.
+
+## Dicter, importer
+
+Une dictée, c'est un enregistrement court : même bouton.
+
+**Importer un fichier** transcrit un fichier audio ou vidéo du téléphone.
+
+## Faire de la place
+
+Une heure d'audio occupe environ 115 Mo. Sur une séance, **Supprimer l'audio** garde le texte ; **Supprimer la séance** retire tout.
+
+## Ce que l'app ne fait pas
+
+Elle n'enregistre pas écran verrouillé, ne fait pas de compte rendu, n'exporte pas de fichier.
+
+Rien ne quitte le téléphone, sauf le texte que vous partagez.

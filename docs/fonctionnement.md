@@ -1,0 +1,178 @@
+# Fonctionnement d'Ouï-dire
+
+Ce document décrit la base technique, l'organisation du code et les tests. La présentation pour les utilisateurs est dans le [README](../README.md) ; les consignes pour les agents sont dans [`AGENTS.md`](../AGENTS.md) ; le bilan de la première version est dans [`bilan-v1.md`](bilan-v1.md).
+
+État décrit : commit `c8e16cf` (10 décembre 2026).
+
+## Base technique
+
+- Moteur : [Earshot](https://github.com/rjwittams/earshot) de Robert Wittams (Apache-2.0), qui exécute Cohere Transcribe 2 Nano avec ONNX Runtime Web. Le code repris est dans `src/engine/`.
+- Moteur CPU (WebAssembly) imposé : la variante WebAssembly seule d'ONNX Runtime Web est servie depuis le site, jamais depuis un CDN. Aucun chemin WebGPU.
+- Modèle : 307,8 Mo, téléchargé depuis Hugging Face à une révision épinglée, puis gardé sur l'appareil. Le modèle n'est jamais versionné dans ce dépôt.
+- Sans bundler : `src/**/*.ts` est compilé fichier pour fichier vers `site/js/`. Aucun fichier compilé n'est versionné.
+
+### Téléchargement du modèle
+
+Le téléchargement (`src/engine/modelstore.ts`) remplit un tampon unique de la taille annoncée par le manifeste embarqué (`app/assets/model.json`) :
+
+- chaque fichier téléchargé est comparé en taille et en sha256 au manifeste ; un fichier altéré est refusé avant d'être stocké ou utilisé ;
+- un flux qui ne reçoit plus rien pendant 60 s est abandonné (délai d'inactivité, `STALL_MS`) ;
+- après une coupure, la tentative suivante reprend où le flux s'est arrêté, par un en-tête `Range`, jusqu'à cinq reprises ; si la reprise est refusée, le fichier repart du début ;
+- les copies d'une révision précédente du modèle sont purgées.
+
+Le modèle est gardé dans l'OPFS, à défaut dans la Cache API. Une copie relue du stockage n'est recontrôlée qu'en taille, pas en sha256.
+
+### Politique de sécurité du contenu
+
+`app/index.html` et `app/diagnostic.html` portent une CSP en balise `meta`. Les scripts viennent du site seul (plus `wasm-unsafe-eval` et `blob:` pour le moteur). Les connexions sont limitées au site, à `https://huggingface.co` et à `https://*.hf.co` (le CDN de Hugging Face). Un test vérifie qu'un hôte non autorisé est refusé.
+
+La balise couvre les pages, pas le worker du moteur : celui-ci n'a pas de CSP propre (non vérifié par test).
+
+## Lancer les tests
+
+Prérequis : Node.js 26, puis une fois :
+
+```bash
+npm ci --ignore-scripts
+npx playwright install chromium webkit
+```
+
+La suite complète, par une seule commande :
+
+```bash
+npm test
+```
+
+Cette commande enchaîne la vérification des types, les tests unitaires, le build du site dans `site/`, le miroir local du modèle dans `models/` (téléchargé une fois, 308 Mo, puis réutilisé) et les tests de bout en bout Playwright dans WebKit (proche de Safari) et Chromium (proche d'Android).
+
+Pendant la suite, les tests lisent le modèle depuis le miroir local. Le micro est remplacé par des fichiers audio de référence français (`tests/fixtures/audio/`, licences dans `tests/fixtures/audio/LICENCES.md`), et le texte obtenu est comparé au texte de référence : le taux d'erreur sur les mots (WER) doit être de 15 % au plus.
+
+Le serveur de test (`scripts/serve.mjs`) sert l'app sur deux origines, pour exercer les deux modes du moteur :
+
+- `http://127.0.0.1:8791/oui-dire/` avec les en-têtes COOP et COEP : page isolée, plusieurs fils ;
+- `http://127.0.0.1:8792/oui-dire/` sans ces en-têtes, comme GitHub Pages : le service worker de l'app (`app/sw.js`) les ajoute et recharge la page une fois, qui devient isolée. Si le service worker est refusé, l'app tourne à un seul fil.
+
+### Garde du réseau
+
+Les tests de dictée, de séance, d'import et de transcription avec réseau interdisent toute requête hors du poste (`forbidOffsiteRequests`, `tests/support/app.ts`). Chacun émet une requête témoin hors site et vérifie qu'elle est la seule consignée, pour prouver que le garde voyait bien le réseau.
+
+Dans WebKit, l'interception de Playwright ne voit plus les requêtes d'une page qu'un service worker contrôle. Ce contrôle final n'est donc fait que sous Chromium. Les tests qui ont besoin du garde dans WebKit bloquent le service worker (`serviceWorkers: "block"`), comme la dictée et le diagnostic. Rien ne prouve que les requêtes du worker du moteur sont vues.
+
+## Séances et stockage
+
+Une séance est faite de morceaux : un morceau est un enregistrement continu, du démarrage à l'arrêt ou à une coupure. Le modèle de données est dans `src/sessions.ts` (types, état dérivé des morceaux, texte, migrations), le stockage dans `src/store.ts`, l'enregistrement dans `src/recorder.ts`. Le vocabulaire est défini dans [`GLOSSARY.md`](../GLOSSARY.md).
+
+Les séances sont dans IndexedDB, base `oui-dire` : une fiche par séance (magasin `sessions`) et l'audio par tranches de 5 secondes (magasin `slices`, clé séance, morceau, rang). Chaque tranche est validée par sa propre transaction, avec la fiche à jour du texte transcrit : une coupure ne perd que la tranche en cours. L'audio est du PCM 16 bits mono à 16 kHz, soit 115 Mo par heure.
+
+Si Safari ferme la connexion IndexedDB (page revenue de l'arrière-plan), l'accès suivant en rouvre une.
+
+Si l'écriture d'une tranche est refusée, son audio est gardé en mémoire et réécrit en tête de la tranche suivante : l'audio stocké reste aligné sur le texte. Ce tampon est plafonné à 300 s (`MAX_UNSAVED_SECONDS`, environ 9,6 Mo) ; au-delà, le morceau est clos « interrompu » plutôt que de perdre de l'audio.
+
+Chaque fiche porte une version de schéma (`SCHEMA_VERSION`, actuellement 1). Changer le format, c'est ajouter une migration dans `MIGRATIONS` : les fiches anciennes sont converties et réécrites à la lecture ; une fiche d'un format plus récent que l'app est laissée intacte et signalée. Aucune migration réelle n'a encore été exercée.
+
+Un seul onglet enregistre à la fois : il tient le verrou Web Locks `oui-dire:enregistrement`. L'écran est maintenu allumé par un Screen Wake Lock, repris à chaque retour au premier plan et tenu jusqu'à la fin de la transcription qui suit l'arrêt. Au premier lancement, un Wake Lock est aussi tenu pendant le téléchargement du modèle.
+
+## Micro muet, coupé ou silencieux
+
+- **Micro muet** (événement `mute` : appel, Siri) : l'enregistrement continue et l'écran affiche une alerte. Seule la fin de la piste clôt le morceau.
+- **Micro coupé** (événement `ended`) : le morceau est clos « interrompu », ce qui a été capté est sauvegardé, et l'app revient à la séance, qui propose « Reprendre l'enregistrement ».
+- **Chien de garde** : iOS peut arrêter la capture sans aucun événement. Sans audio depuis 3 s, l'écran le signale ; depuis 15 s, si la piste n'est pas signalée muette, le morceau est clos comme un micro coupé.
+
+Les événements `mute` et `ended` sont fabriqués par les tests ; leur comportement sur iPhone n'est pas vérifié.
+
+## Arrêt d'un enregistrement
+
+À l'arrêt, l'audio en attente est d'abord sauvegardé, puis la fin de la transcription se termine. Si le moteur ne rend plus rien pendant 120 s (`STOP_TIMEOUT_MS`, par exemple un worker mort), le morceau est clos quand même et le texte manquant est laissé au rattrapage : l'arrêt ne peut pas rester bloqué. Un échec passager du moteur en direct est retenté une fois.
+
+## Coupure, reprise et rattrapage
+
+Si l'onglet qui enregistre est fermé, rechargé ou tué, le morceau reste « en cours » dans le stockage. À la réouverture, un morceau « en cours » alors que personne ne tient le verrou d'enregistrement est marqué « interrompu » (`src/catchup.ts`). L'audio sauvegardé mais pas encore transcrit est alors transcrit (le rattrapage), puis la séance propose « Reprendre l'enregistrement » : la reprise ajoute un morceau à la même séance, et le texte enchaîne les morceaux avec un repère « Coupure de … à … ». Une séance terminée ne se reprend pas.
+
+Le rattrapage traite l'audio par blocs de 300 s au plus (`CATCH_UP_BLOCK_SECONDS`), coupés à l'endroit le plus calme des cinq dernières secondes : seul un bloc est converti pour le moteur à la fois. Le texte est validé dans le stockage au fil des énoncés. Après un échec, il n'y a pas de relance automatique : l'écran de la séance affiche l'échec et le bouton « Réessayer le rattrapage ». L'audio est conservé.
+
+Perte mesurée à la coupure (test « un rechargement brutal… », 10 décembre 2026) : 0,8 s dans WebKit et moins d'une seconde dans Chromium entre ce qui avait été écouté et ce qui est retrouvé, pour un maximum de 5 s par construction (une tranche). Le minuteur étant lu à la seconde entière, la mesure est précise à une seconde près. Elle a été faite une seule fois, par un rechargement de page.
+
+Un reste d'audio non transcrit de moins d'une demi-seconde n'est pas rattrapé : donné au modèle, un reste de 63 ms de silence lui faisait écrire une phrase inventée.
+
+## Import d'un fichier
+
+« Importer un fichier », sur l'accueil, prend un fichier audio ou vidéo du téléphone (`src/import.ts`). Le navigateur en extrait le son, décodé à 16 kHz quand c'est possible, sinon rééchantillonné comme le micro, puis ramené en mono. Il est enregistré par tranches de 30 s comme l'audio d'une séance neuve ; la séance s'ouvre aussitôt et sa transcription suit le chemin du rattrapage (`src/catchup.ts`). La séance obtenue est une séance comme les autres.
+
+Le moteur découpe l'audio en segments d'environ 30 secondes : la barre d'avancement et le texte progressent segment par segment, et le texte est validé dans le stockage au fil de l'eau. Si l'app est fermée en route, la transcription reprend à la réouverture là où elle en était.
+
+Un fichier que le navigateur ne sait pas décoder donne un message qui nomme le fichier et les formats habituels (m4a, mp3, wav, mp4, mov) ; seuls WAV et MP4 sont testés. Non vérifié : la mémoire nécessaire pour décoder un fichier d'une heure sur l'iPhone (le son décodé tient entièrement en mémoire avant d'être enregistré).
+
+## Espace et suppression
+
+L'accueil affiche l'espace occupé par les séances, au total et par séance ; l'écran d'une séance le détaille. L'espace est calculé depuis la fiche (durée d'audio sauvegardée à 32 ko par seconde, plus la fiche elle-même), sans lire l'audio.
+
+Au bas d'une séance, « Supprimer l'audio » garde le texte et rend la réécoute impossible ; « Supprimer la séance » retire tout. Les deux demandent une confirmation. Si une partie de l'audio n'est pas encore transcrite, la confirmation avertit que son texte sera perdu. Pendant un enregistrement, dans cet onglet ou dans un autre, aucune suppression n'est possible.
+
+L'app demande au navigateur un stockage persistant à chaque ouverture. S'il ne l'accorde pas, l'accueil le signale : le navigateur peut alors effacer les séances de lui-même.
+
+Le format de l'audio (PCM 16 bits, 16 kHz, mono, 115 Mo par heure) est justifié par une mesure dans [`adr/0001-format-audio.md`](adr/0001-format-audio.md), reproductible par `node scripts/measure-audio-formats.mjs`.
+
+## Copier et partager
+
+Le texte ne quitte le téléphone que par un geste de l'utilisateur, sur l'écran d'une séance (`src/share.ts`) : « Copier » le met dans le presse-papiers, « Partager le texte » ouvre la feuille de partage du système (Mail, Notes, Messages…). Sans feuille de partage, le texte est copié à la place et l'app le dit. Le texte partagé est le texte brut de la séance, avec un repère `[Coupure de … à …]` entre deux morceaux.
+
+À l'arrêt d'un enregistrement de moins d'une minute, l'app propose la copie ; au-delà, elle rappelle de partager le texte pour en garder une copie ailleurs, plus fermement quand le navigateur n'a pas accordé le stockage persistant. Ce rappel ne bloque rien.
+
+## Hors connexion et installation
+
+Le service worker (`app/sw.js`) met en cache, à son installation, tout ce que le site contient : la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y écrit la liste des fichiers et une version tirée de leur contenu.
+
+- À la première installation, il prend la main tout de suite : la page se recharge une fois et devient isolée.
+- Une mise à jour installe un nouveau cache, puis attend que plus aucune page ne tourne sur l'ancienne version, c'est-à-dire la fermeture de l'app, avant de prendre la main et de supprimer l'ancien cache. Une page ouverte ne voit donc jamais ses fichiers remplacés en cours de route.
+- La version n'est affichée nulle part dans l'app : elle n'existe que dans le nom du cache.
+
+Le modèle n'est pas dans ce cache : l'app le garde elle-même (OPFS, puis Cache API), et une mise à jour de l'app n'y touche pas.
+
+Le manifeste (`app/manifest.webmanifest`) et les icônes (`app/assets/icons/`) permettent l'ajout à l'écran d'accueil. Les icônes PNG sont versionnées ; `node scripts/make-icons.mjs` les refabrique à partir de `icone.svg` quand le dessin change. Sur iPhone, l'app de l'écran d'accueil a un stockage séparé de celui de Safari : elle télécharge le modèle une fois de plus.
+
+Pour les tests, le serveur local tient un journal des requêtes qu'il reçoit (`/__test/journal`) et peut servir `sw.js` sous une autre version (`/__test/version-app?v=...`), pour jouer une mise à jour. Le journal sert de témoin du réseau quand le service worker contrôle la page : ce que le serveur n'a pas reçu n'a pas été demandé. Il ne voit pas les requêtes vers d'autres hôtes.
+
+## Site publié et test de fumée
+
+Chaque push sur `main` publie le site sur <https://alexmacapple.github.io/oui-dire/> par le workflow `.github/workflows/pages.yml` : vérification des types (`npm run check`), tests unitaires (`npm run test:unit`), build, publication de `site/`. Les tests de bout en bout ne tournent pas dans le workflow.
+
+Un seul test sort du poste : il ouvre la page de diagnostic du site publié, télécharge le vrai modèle depuis Hugging Face (308 Mo) et transcrit l'extrait de référence. Il prouve le moteur en ligne et la CSP active, pas le parcours d'enregistrement de l'app publiée. Il se lance à part :
+
+```bash
+npm run test:en-ligne
+```
+
+## Page de diagnostic
+
+`diagnostic.html` (<https://alexmacapple.github.io/oui-dire/diagnostic.html>) affiche l'état du moteur sur l'appareil (isolation cross-origin, fils utilisés et demandés, cœurs annoncés) et mesure le temps de transcription d'un extrait français de 10,5 s embarqué dans l'app. Un bouton copie les résultats, à coller dans un ticket. On y accède aussi depuis les réglages de l'app.
+
+## Développer
+
+```bash
+npm run build        # site/ : la page, le TypeScript compilé, ONNX Runtime Web
+npm run fetch-model  # models/ : miroir local du modèle, vérifié par sha256
+npm run serve        # les deux origines ci-dessus
+```
+
+Paramètres d'adresse (`src/config.ts`) :
+
+- **Poste de développement seulement** (`localhost` et `127.0.0.1`) : l'app lit le modèle dans le miroir local ; `?models=hub` force Hugging Face. Ailleurs, le modèle vient toujours de Hugging Face et `?models=local` est ignoré.
+- **Poste de développement seulement** : l'app pose le moteur chargé dans `globalThis.ouiDire.speech` ; les tests s'en servent pour le ralentir et fabriquer un arriéré de transcription. Sur le site publié, cet objet n'existe pas.
+- `?threads=N` force le nombre de fils demandés, borné entre 1 et le nombre de cœurs annoncés (4 si le navigateur ne le dit pas). Par défaut : la moitié des cœurs, quatre au plus. Sans isolation cross-origin, le moteur n'utilise qu'un fil.
+- `?locuteurs=1` et `?locuteurs=0` : voir la section suivante. Ce paramètre reste accepté sur le site publié.
+
+## Locuteurs, derrière un drapeau
+
+L'identification de qui parle est livrée masquée : sans le drapeau, rien dans l'interface n'en parle. `?locuteurs=1` l'allume sur l'appareil, durablement (le drapeau est gardé dans `localStorage`), même pour les ouvertures suivantes sans paramètre ; `?locuteurs=0` l'éteint. La décision de l'activer pour tous revient au protocole [`protocoles/locuteurs-iphone.md`](protocoles/locuteurs-iphone.md) (ticket [#16](https://github.com/Alexmacapple/oui-dire/issues/16)).
+
+Drapeau allumé, l'écran d'une séance propose « Identifier les locuteurs », désactivé par défaut. L'app télécharge alors le modèle de voix WeSpeaker (27 Mo, épinglé par taille et sha256 dans `app/assets/voice-model.json`), calcule une empreinte de la voix de chaque énoncé à partir de l'audio gardé (`src/speakers.ts`), regroupe les empreintes proches (`src/engine/speakers.ts`, repris d'Earshot) et inscrit un numéro de locuteur sur chaque énoncé. Le texte est alors découpé en « Locuteur 1 », « Locuteur 2 », que l'on renomme ; le nom vaut pour l'écran, la copie et le partage.
+
+Un énoncé est attribué en entier à une voix. Les seuils de ressemblance sont ceux d'Earshot, non remesurés en français. Sur l'extrait de test à deux voix, l'app trouve trois locuteurs.
+
+## Premier lancement et pannes
+
+Quand le modèle n'est pas sur l'appareil, l'app ouvre sur un écran qui annonce le téléchargement (308 Mo, une seule fois, Wi-Fi conseillé, stockage propre à l'app ajoutée à l'écran d'accueil) et montre sa progression ; l'enregistrement s'ouvre à la fin. Si le modèle manque alors que l'app a déjà servi (repère local ou séances présentes), le même écran explique que le navigateur a effacé des données. Si tout a été effacé d'un coup, rien ne distingue ce cas d'une première ouverture.
+
+Les pannes ont chacune leur message : micro refusé (avec le chemin pour l'autoriser dans Safari), micro absent ou occupé, micro muet ou coupé, plus de place pendant un enregistrement, sauvegarde refusée, modèle téléchargé mais impossible à conserver, téléchargement interrompu (avec un bouton pour réessayer), rattrapage en échec (avec « Réessayer le rattrapage »).
+
+La page « À propos », depuis les réglages, porte les mentions de licence et l'engagement que rien ne quitte le téléphone.
