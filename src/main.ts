@@ -11,12 +11,12 @@ import type { ImportStep } from "./import.ts";
 import { speakersEnabled } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
-import { BusyError, MicrophoneError, Recording, recordingInProgress } from "./recorder.ts";
+import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakersControls } from "./sessions.ts";
+import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
-import { hideSpeakers, identifySpeakers, renameSpeaker } from "./speakers.ts";
+import { hideSpeakers, identifySpeakers, renameSpeaker, showSpeakers } from "./speakers.ts";
 import type { SpeakersStep } from "./speakers.ts";
 import { deleteAudio, deleteSession, getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
 import { loadModel, modelStatus } from "./transcription.ts";
@@ -41,7 +41,7 @@ const VIEWS: Record<ViewName, HTMLElement> = {
 };
 
 const status = element<HTMLParagraphElement>("status");
-const failure = element<HTMLParagraphElement>("failure");
+const failure = element<HTMLDivElement>("failure");
 const announcer = element<HTMLParagraphElement>("announcer");
 const record = element<HTMLButtonElement>("record");
 const stop = element<HTMLButtonElement>("stop");
@@ -50,6 +50,12 @@ const stopConfirm = element<HTMLDivElement>("stop-confirm");
 const dockHint = element<HTMLParagraphElement>("dock-hint");
 const audio = element<HTMLAudioElement>("player-audio");
 const position = element<HTMLInputElement>("player-position");
+const wakeWarning = element<HTMLParagraphElement>("wake-warning");
+// Pas de rôle alert : si le navigateur refuse le Wake Lock, l'alerte reste affichée tout l'enregistrement, et
+// #failure doit rester la seule alerte de la page. Le message est annoncé une fois, par l'annonceur poli.
+wakeWarning.removeAttribute("role");
+const WAKE_WARNING = "L'écran n'est pas maintenu allumé\u00a0: s'il s'éteint, l'enregistrement s'arrête. Touchez l'écran de temps en temps, ou réglez Luminosité et affichage, Verrouillage automatique sur Jamais.";
+wakeWarning.textContent = WAKE_WARNING;
 
 const HINT_LOADING = "Disponible dès que le modèle est chargé.";
 const HINT_DOWNLOADING = "Disponible dès la fin du téléchargement.";
@@ -81,8 +87,15 @@ function megabytes(bytes: number): string {
   return (bytes / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
 }
 
-function showFailure(message: string): void {
-  failure.textContent = message;
+/** Affiche l'alerte générale : une phrase, suivie s'il y a lieu des étapes numérotées pour s'en sortir. */
+function showFailure(message: string, steps: string[] = []): void {
+  const list = document.createElement("ol");
+  list.append(...steps.map((step) => {
+    const item = document.createElement("li");
+    item.textContent = step;
+    return item;
+  }));
+  failure.replaceChildren(message, ...(steps.length > 0 ? [list] : []));
   failure.hidden = false;
 }
 
@@ -336,8 +349,11 @@ function renderSpeakers(session: Session): void {
   on.hidden = controls.identify === "hidden";
   on.disabled = controls.identify !== "enabled";
   element("speakers-off").hidden = !controls.names;
+  element("speakers-show").hidden = !controls.show;
   element("speakers-work").hidden = !controls.working;
   if (controls.working) renderSpeakersStep();
+  // sous chaque nom à donner, ce que dit cette voix : de quoi la reconnaître sans relire tout le texte
+  const samples = new Map(speakerSamples(session).map((sample) => [sample.speaker, speakerSampleText(sample)]));
   const names = controls.names
     ? sessionSpeakers(session).map((speaker) => {
         const label = document.createElement("label");
@@ -357,7 +373,13 @@ function renderSpeakers(session: Session): void {
           renderSessionText(renamed);
           element("speakers-status").textContent = `Le locuteur ${speaker} s'appelle maintenant « ${speakerName(renamed, speaker)} ».`;
         });
-        return [label, input];
+        const sample = document.createElement("p");
+        sample.className = "speaker-sample";
+        sample.id = `speaker-sample-${speaker}`;
+        sample.lang = session.language;
+        sample.textContent = samples.get(speaker) ?? "";
+        input.setAttribute("aria-describedby", sample.id);
+        return [label, input, sample];
       })
     : [];
   element("speakers-names").replaceChildren(...names.flat());
@@ -417,6 +439,19 @@ element("speakers-off").addEventListener("click", async () => {
   renderSessionText(plain);
   renderSpeakers(plain);
   element("speakers-status").textContent = "Les locuteurs ne sont plus affichés.";
+  if (hadFocus) refocusSpeakers();
+});
+
+element("speakers-show").addEventListener("click", async () => {
+  if (!shownSession) return;
+  const show = element("speakers-show");
+  const hadFocus = document.activeElement === show;
+  const labelled = await showSpeakers(shownSession.id);
+  if (!labelled) return;
+  shownSession = labelled;
+  renderSessionText(labelled);
+  renderSpeakers(labelled);
+  element("speakers-status").textContent = "Les locuteurs sont de nouveau affichés.";
   if (hadFocus) refocusSpeakers();
 });
 
@@ -705,6 +740,9 @@ function renderRecording(view: RecordingView): void {
   const late = Math.round(view.lagSeconds);
   element("lag").hidden = stopping || late < LAG_SHOWN_FROM_SECONDS;
   element("lag-text").textContent = `Transcription en retard de ${late} s`;
+  const lost = !stopping && view.screenLost;
+  if (lost && wakeWarning.hidden && recording) announce(WAKE_WARNING); // au démarrage, startRecording l'annonce
+  wakeWarning.hidden = !lost;
   element("final-text").textContent = view.text;
   element("tentative-text").textContent = view.tentative;
   if (view.failure) showFailure(view.failure);
@@ -718,15 +756,27 @@ function renderCatchUp({ remainingSeconds, totalSeconds }: StopProgress): void {
   element("catch-up-text").textContent = left > 0 ? `Il reste ${left} s d'audio à transcrire. L'enregistrement est arrêté et sauvegardé.` : "Dernier passage en cours. L'enregistrement est arrêté et sauvegardé.";
 }
 
-/** Ce qu'il faut dire, et faire, quand le micro ne démarre pas. */
-function microphoneAdvice(error: MicrophoneError): string {
+/** L'app tourne-t-elle ajoutée à l'écran d'accueil, hors de l'onglet de Safari ? */
+function standalone(): boolean {
+  return matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+const AGAIN = "Revenez ici et touchez de nouveau «\u00a0Démarrer l'enregistrement\u00a0».";
+
+/** Ce qu'il faut dire, et faire, quand le micro ne démarre pas : la cause, puis les étapes. */
+function microphoneAdvice(error: MicrophoneError): { message: string; steps: string[] } {
   const cause = (error.cause as Error | undefined)?.name;
   if (cause === "NotAllowedError" || cause === "SecurityError") {
-    return "L'accès au micro a été refusé, et sans lui l'app ne peut rien enregistrer. Pour l'autoriser : dans Safari, touchez le bouton à gauche de l'adresse, puis « Réglages du site web », et réglez Micro sur « Autoriser ». Sinon, dans les Réglages de l'iPhone : Apps, Safari, Micro. Touchez ensuite de nouveau « Démarrer l'enregistrement ».";
+    const message = "L'accès au micro a été refusé : sans lui, l'app ne peut rien enregistrer. Pour l'autoriser\u00a0:";
+    // l'app ajoutée à l'écran d'accueil n'a pas de barre d'adresse : le réglage passe par celui de l'iPhone
+    const steps = standalone()
+      ? ["Ouvrez les Réglages de l'iPhone.", "Touchez Apps, puis Safari, puis Micro.", "Choisissez «\u00a0Autoriser\u00a0».", AGAIN]
+      : ["Dans Safari, touchez le bouton à gauche de l'adresse.", "Touchez «\u00a0Réglages du site web\u00a0».", "Touchez Micro, puis «\u00a0Autoriser\u00a0».", AGAIN];
+    return { message, steps };
   }
-  if (cause === "NotFoundError") return "Aucun micro n'a été trouvé sur cet appareil.";
-  if (cause === "NotReadableError") return "Le micro est occupé par une autre app ou un appel. Fermez-la, puis touchez de nouveau « Démarrer l'enregistrement ».";
-  return `Le micro n'a pas pu démarrer : ${error.message}`;
+  if (cause === "NotFoundError") return { message: "Aucun micro n'a été trouvé sur cet appareil.", steps: [] };
+  if (cause === "NotReadableError") return { message: "Le micro est occupé par une autre app ou un appel. Fermez-la, puis touchez de nouveau «\u00a0Démarrer l'enregistrement\u00a0».", steps: [] };
+  return { message: `Le micro n'a pas pu démarrer\u00a0: ${error.message}`, steps: [] };
 }
 
 async function startRecording(resumed?: Session): Promise<void> {
@@ -734,12 +784,16 @@ async function startRecording(resumed?: Session): Promise<void> {
   if (resumed && resumed.id === identifying) return; // ses voix sont en cours d'identification : la reprise attend
   starting = true;
   failure.hidden = true;
+  wakeWarning.hidden = true;
   clockShown = -1;
   try {
     recording = await Recording.start(speech, { session: resumed, language: chosenLanguage(), onView: renderRecording });
   } catch (error) {
     if (error instanceof BusyError) showFailure("Un enregistrement est déjà en cours dans un autre onglet ou une autre fenêtre de l'app. Arrêtez-le avant d'en démarrer un ici.");
-    else if (error instanceof MicrophoneError) showFailure(microphoneAdvice(error));
+    else if (error instanceof MicrophoneError) {
+      const { message, steps } = microphoneAdvice(error);
+      showFailure(message, steps);
+    }
     else showFailure(`L'enregistrement n'a pas pu démarrer : ${(error as Error).message}`);
     return;
   } finally {
@@ -750,7 +804,7 @@ async function startRecording(resumed?: Session): Promise<void> {
   element("transcript").lang = session.language;
   element("catch-up").hidden = true;
   show("recording", "Enregistrement en cours", true);
-  announce("Enregistrement démarré.");
+  announce(wakeWarning.hidden ? "Enregistrement démarré." : `Enregistrement démarré. ${WAKE_WARNING}`);
 }
 
 async function stopRecording(): Promise<void> {
@@ -818,6 +872,16 @@ window.addEventListener("hashchange", () => {
   void renderRoute(true);
 });
 
+/** Dit, pendant le téléchargement du premier lancement, si l'écran est maintenu allumé, ou ce qu'il faut faire. */
+function renderFirstAwake(hold: ScreenHold | null): void {
+  const note = element("first-awake");
+  if (!hold || (!hold.held && !hold.lost)) return; // la demande est en cours : rien à dire encore
+  note.hidden = false;
+  note.textContent = hold.held
+    ? "L'écran est maintenu allumé jusqu'à la fin du téléchargement."
+    : "L'écran n'a pas pu être maintenu allumé : gardez-le allumé et l'app ouverte jusqu'à la fin du téléchargement.";
+}
+
 async function boot(): Promise<void> {
   // avant le modèle : si la page doit se recharger pour être isolée, autant ne rien avoir commencé
   if ((await ensureIsolation()) === "reloading") return;
@@ -832,6 +896,9 @@ async function boot(): Promise<void> {
   }
   await renderRoute(false); // les séances se lisent sans attendre le modèle
   status.textContent = "Chargement du modèle…";
+  // au premier lancement, des centaines de mégaoctets : un écran qui s'éteint suspend la page et le téléchargement
+  const awake = firstLaunch ? new ScreenHold(() => renderFirstAwake(awake)) : null;
+  awake?.start();
   try {
     speech = await loadModel((got, total) => {
       status.textContent = `Chargement du modèle : ${megabytes(got)} Mo sur ${megabytes(total)} Mo`;
@@ -854,8 +921,11 @@ async function boot(): Promise<void> {
           : `Chargement impossible : ${reason.message}`);
     element("download-caption").textContent = "Téléchargement interrompu.";
     element("retry").hidden = !firstLaunch;
+    await awake?.stop();
+    element("first-awake").hidden = true;
     return;
   }
+  await awake?.stop();
   localStorage.setItem(MODEL_READY_KEY, "1");
   // le modèle a servi, mais est-il resté sur l'appareil ? Sinon il faudra le retélécharger : le dire
   element("model-notice").hidden = (await modelStatus().catch(() => ({ missingBytes: 0 }))).missingBytes === 0;

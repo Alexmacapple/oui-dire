@@ -106,10 +106,14 @@ export function backlogSeconds(session: Session): number {
 
 const pieceText = (piece: Piece) => piece.segments.map((segment) => segment.text.trim()).filter(Boolean).join(" ");
 
+/** Le début d'un texte, coupé à la fin d'un mot, suivi de « … » s'il a été coupé. */
+function clip(text: string, length: number): string {
+  return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")}…`;
+}
+
 /** Le début du texte d'une séance, pour la liste. */
 export function sessionExcerpt(session: Session, length = 160): string {
-  const text = session.pieces.map(pieceText).filter(Boolean).join(" ");
-  return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")}…`;
+  return clip(session.pieces.map(pieceText).filter(Boolean).join(" "), length);
 }
 
 /** Ce qui se lit d'une séance, dans l'ordre : le texte de chaque morceau, et une coupure entre deux morceaux. */
@@ -169,6 +173,8 @@ export type SpeakersControls = {
   identify: "hidden" | "disabled" | "enabled";
   /** les champs de renommage et « Ne plus afficher les locuteurs » */
   names: boolean;
+  /** « Afficher les locuteurs » : des voix ont été trouvées puis masquées ; les réafficher ne demande pas l'audio */
+  show: boolean;
   /** la barre de progression du calcul */
   working: boolean;
 };
@@ -184,6 +190,7 @@ export function speakersControls(session: Session, ready: boolean, identifying: 
   const missing = speakersMissing(session);
   const shown = session.speakers;
   const possible = hasAudio(session) && !late && ready && !recording && !here;
+  const hidden = !shown && sessionSpeakers(session).length > 0;
   const hint = here
     ? "Écoute des voix en cours. La reprise de l'enregistrement attend la fin."
     : recording
@@ -191,7 +198,9 @@ export function speakersControls(session: Session, ready: boolean, identifying: 
       : shown && !missing
         ? "Chaque paragraphe du texte porte le nom de la voix qui le dit. Un nom donné ici le remplace partout, y compris dans le texte copié ou partagé."
         : !hasAudio(session)
-          ? "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées."
+          ? hidden
+            ? "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées de nouveau, mais celles déjà trouvées peuvent être réaffichées."
+            : "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées."
           : late
             ? "Disponible quand tout l'audio de la séance sera transcrit."
             : missing
@@ -201,8 +210,32 @@ export function speakersControls(session: Session, ready: boolean, identifying: 
     hint,
     identify: shown && !missing && !here ? "hidden" : possible ? "enabled" : "disabled",
     names: shown && !recording,
+    show: hidden && !recording && !here,
     working: here,
   };
+}
+
+/** Ce que dit une voix, pour la reconnaître avant de la nommer : le début de son premier paragraphe et leur nombre. */
+export type SpeakerSample = { speaker: number; excerpt: string; paragraphs: number };
+
+/** Un extrait par locuteur de la séance, dans l'ordre des numéros. length borne l'extrait, en caractères. */
+export function speakerSamples(session: Session, length = 80): SpeakerSample[] {
+  const found = new Map<number, { first: string; paragraphs: number }>();
+  for (const piece of session.pieces) {
+    for (const { text, speaker } of pieceParagraphs(piece, true)) {
+      if (speaker === undefined) continue;
+      const seen = found.get(speaker);
+      if (seen) seen.paragraphs++;
+      else found.set(speaker, { first: text, paragraphs: 1 });
+    }
+  }
+  return [...found].sort(([a], [b]) => a - b).map(([speaker, { first, paragraphs }]) => ({ speaker, excerpt: clip(first, length), paragraphs }));
+}
+
+/** La phrase qui décrit un extrait sous le champ du nom : « 2 paragraphes, dont : « Bonjour à tous. » ». */
+export function speakerSampleText({ excerpt, paragraphs }: SpeakerSample): string {
+  const count = paragraphs > 1 ? `${paragraphs} paragraphes, dont` : "1 paragraphe";
+  return `${count}\u00a0: «\u00a0${excerpt}\u00a0»`;
 }
 
 /** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */

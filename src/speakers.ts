@@ -51,6 +51,13 @@ export function hideSpeakers(sessionId: string): Promise<Session | null> {
   });
 }
 
+/** Réaffiche les locuteurs masqués d'une séance, sans réécouter les voix : les numéros et les noms sont restés dans la fiche. */
+export function showSpeakers(sessionId: string): Promise<Session | null> {
+  return amendSession(sessionId, (stored) => {
+    stored.speakers = true;
+  });
+}
+
 /** Donne un nom à un locuteur ; un nom vide rend « Locuteur N ». */
 export function renameSpeaker(sessionId: string, speaker: number, name: string): Promise<Session | null> {
   return amendSession(sessionId, (stored) => {

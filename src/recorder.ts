@@ -43,6 +43,8 @@ export type RecordingView = {
   tentative: string;
   /** l'écran est maintenu allumé */
   screenHeld: boolean;
+  /** l'écran n'a pas pu être maintenu allumé (refus, navigateur sans Wake Lock, verrou relâché) : il faut le dire */
+  screenLost: boolean;
   /** la sauvegarde ou la transcription a échoué */
   failure: string | null;
 };
@@ -71,8 +73,10 @@ export async function recordingInProgress(): Promise<boolean> {
 }
 
 /** L'écran maintenu allumé : le navigateur relâche ce verrou dès que la page passe à l'arrière-plan, on le reprend au retour. */
-class ScreenHold {
+export class ScreenHold {
   held = false;
+  /** la demande a abouti à un refus, le navigateur n'a pas de Wake Lock, ou le verrou a été relâché */
+  lost = false;
   private sentinel: WakeLockSentinel | null = null;
   private wanted = false;
   private readonly onChange: () => void;
@@ -96,11 +100,17 @@ class ScreenHold {
     const sentinel = this.sentinel;
     this.sentinel = null;
     this.held = false;
+    this.lost = false; // l'écran n'a plus à rester allumé : rien n'est perdu
     await sentinel?.release().catch(() => {});
   }
 
   private async acquire(): Promise<void> {
-    if (!("wakeLock" in navigator) || this.sentinel) return;
+    if (this.sentinel) return;
+    if (!("wakeLock" in navigator)) {
+      this.lost = true; // navigateur sans Wake Lock : l'écran peut s'éteindre
+      this.onChange();
+      return;
+    }
     try {
       const sentinel = await navigator.wakeLock.request("screen");
       if (!this.wanted) {
@@ -109,13 +119,16 @@ class ScreenHold {
       }
       this.sentinel = sentinel;
       this.held = true;
+      this.lost = false;
       sentinel.addEventListener("release", () => {
         if (this.sentinel === sentinel) this.sentinel = null;
         this.held = this.sentinel !== null;
+        this.lost = this.wanted && !this.held; // relâché par le système : repris au retour au premier plan
         this.onChange();
       });
     } catch {
       this.held = false; // refusé (batterie faible, page cachée) : l'enregistrement continue, l'écran peut s'éteindre
+      this.lost = this.wanted;
     }
     this.onChange();
   }
@@ -232,6 +245,7 @@ export class Recording {
       text: this.live.finals.map((segment) => segment.text.trim()).filter(Boolean).join(" "),
       tentative: this.tentative,
       screenHeld: this.screen.held,
+      screenLost: this.screen.lost,
       failure: this.failure,
     };
   }

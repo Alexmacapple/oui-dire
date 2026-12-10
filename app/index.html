@@ -41,7 +41,7 @@
   <main>
     <!-- annonces pour les lecteurs d'écran : début et fin d'enregistrement -->
     <p id="announcer" class="visually-hidden" aria-live="polite"></p>
-    <p id="failure" role="alert" hidden></p>
+    <div id="failure" role="alert" hidden></div>
 
     <section id="view-first" hidden>
       <h1 tabindex="-1">Avant la première réunion, un téléchargement</h1>
@@ -53,6 +53,11 @@
       <label for="download" id="download-label">Modèle : préparation du téléchargement</label>
       <progress id="download" max="1" value="0"></progress>
       <p class="clock-caption" id="download-caption" role="status"></p>
+      <p class="keep-open">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
+        <span><strong>Garder l'app ouverte</strong>L'écran doit rester allumé jusqu'à la fin du téléchargement.</span>
+      </p>
+      <p id="first-awake" hidden></p>
       <button type="button" id="retry" hidden>Réessayer le téléchargement</button>
       <p>Ouï-dire transcrit la parole sur ce téléphone. Pour cela, elle télécharge son modèle de transcription, puis fonctionne sans réseau.</p>
       <ul class="steps">
@@ -63,10 +68,6 @@
         <li>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
           <span><strong>Rien ne quitte ce téléphone</strong>Ni l'audio ni le texte ne sont envoyés où que ce soit.</span>
-        </li>
-        <li>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
-          <span><strong>Garder l'app ouverte</strong>L'écran doit rester allumé jusqu'à la fin du téléchargement.</span>
         </li>
         <li>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
@@ -83,16 +84,24 @@
         <span class="leaf__month" id="today-month"></span>
         <p class="leaf__note" id="status" role="status">Démarrage…</p>
       </div>
+      <div class="notice" id="model-notice" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+        <div>
+          <p><strong>Hors connexion, l'app ne s'ouvrira pas.</strong></p>
+          <p>Le modèle n'a pas pu être conservé sur ce téléphone, faute de place ou parce que le navigateur refuse le stockage : elle devra le télécharger de nouveau à la prochaine ouverture et ne s'ouvrira pas hors connexion.</p>
+          <p>Libérer environ 400 Mo, puis rouvrir l'app.</p>
+        </div>
+      </div>
+      <div class="notice" id="storage-notice" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+        <div><p>Ce navigateur n'a pas garanti la conservation des données : il peut effacer les séances si la place manque ou si l'app reste longtemps inutilisée. Partagez les textes importants.</p></div>
+      </div>
       <div class="list-heading">
         <h2 id="sessions-title">Séances</h2>
         <p class="clock-caption" id="sessions-space" hidden></p>
       </div>
       <ul class="session-list" id="sessions" aria-labelledby="sessions-title"></ul>
       <p class="leaf__note" id="sessions-empty" hidden>Aucune séance pour l'instant. Le bouton ci-dessous en démarre une : une dictée de quelques secondes ou une réunion d'une heure. Au premier enregistrement, le téléphone demande l'accès au micro : il faut l'autoriser. Le son reste sur ce téléphone.</p>
-      <div class="notice" id="model-notice" hidden>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
-        <div><p>Le modèle n'a pas pu être conservé sur ce téléphone : la place manque, ou le navigateur refuse le stockage. L'app fonctionne maintenant, mais elle devra le télécharger de nouveau à la prochaine ouverture et ne s'ouvrira pas hors connexion. Libérez de l'espace, puis rouvrez l'app.</p></div>
-      </div>
       <p class="leaf__note" id="sessions-unreadable" hidden></p>
       <div class="import">
         <button type="button" id="import" aria-describedby="import-hint" disabled>
@@ -103,14 +112,11 @@
         <p class="clock-caption" id="import-hint">Un fichier audio ou vidéo du téléphone, transcrit ici sans rien envoyer.</p>
         <p class="clock-caption" id="import-status" role="status"></p>
       </div>
-      <div class="notice" id="storage-notice" hidden>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
-        <div><p>Ce navigateur n'a pas garanti la conservation des données : il peut effacer les séances si la place manque ou si l'app reste longtemps inutilisée. Partagez les textes importants.</p></div>
-      </div>
     </section>
 
     <section id="view-recording" hidden>
       <h1 class="visually-hidden" id="recording-title" tabindex="-1">Séance en cours</h1>
+      <p id="wake-warning" role="alert" hidden></p>
       <p class="clock figures" id="clock" role="timer">00:00:00</p>
       <p class="clock-caption" id="clock-caption"></p>
       <p class="lag" id="lag" hidden>
@@ -156,6 +162,10 @@
         <div><p id="after-stop-text"></p></div>
       </div>
       <div class="actions" id="session-actions">
+        <button type="button" id="resume" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+          Reprendre l'enregistrement
+        </button>
         <button type="button" class="button--primary" id="share">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>
           Partager le texte
@@ -163,10 +173,6 @@
         <button type="button" id="copy">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/></svg>
           Copier
-        </button>
-        <button type="button" id="resume" hidden>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
-          Reprendre l'enregistrement
         </button>
       </div>
       <p class="clock-caption" id="session-feedback" role="status"></p>
@@ -197,6 +203,7 @@
         </div>
         <p class="clock-caption" id="speakers-status" role="status" tabindex="-1"></p>
         <div id="speakers-names"></div>
+        <button type="button" id="speakers-show" hidden>Afficher les locuteurs</button>
         <button type="button" id="speakers-off" hidden>Ne plus afficher les locuteurs</button>
         <p class="clock-caption" id="speakers-credit">Les voix sont distinguées par le modèle WeSpeaker ResNet34 du projet WeSpeaker, sous licence CC BY 4.0. Il est téléchargé une fois (27 Mo), puis tout se passe sur ce téléphone.</p>
       </section>
@@ -205,7 +212,7 @@
         <p id="session-space"></p>
         <p class="clock-caption" id="manage-locked" hidden>Un enregistrement est en cours : aucune suppression n'est possible avant son arrêt.</p>
         <div class="actions" id="manage-actions">
-          <button type="button" id="delete-audio" aria-expanded="false" aria-controls="delete-confirm">Supprimer l'audio</button>
+          <button type="button" class="button--danger" id="delete-audio" aria-expanded="false" aria-controls="delete-confirm">Supprimer l'audio</button>
           <button type="button" class="button--danger" id="delete-session" aria-expanded="false" aria-controls="delete-confirm">Supprimer la séance</button>
         </div>
         <div class="delete-confirm" id="delete-confirm" role="group" aria-labelledby="delete-confirm-title" hidden>

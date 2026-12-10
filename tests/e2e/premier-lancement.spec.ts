@@ -123,10 +123,15 @@ test("micro refusé : un message explique comment le réautoriser", async ({ pag
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible();
   await expect(alert).toContainText("L'accès au micro a été refusé");
-  // les espaces des guillemets et des deux-points sont insécables : comparer sans en dépendre
-  const advice = ((await alert.textContent()) ?? "").replaceAll("\u00a0", " ");
-  expect(advice).toContain("« Réglages du site web », et réglez Micro sur « Autoriser »");
-  expect(advice).toContain("Touchez ensuite de nouveau « Démarrer l'enregistrement »");
+  // les étapes, numérotées, pour Safari (le test ne tourne pas en app ajoutée à l'écran d'accueil) ;
+  // les espaces des guillemets sont insécables : comparer sans en dépendre
+  const steps = (await alert.locator("ol > li").allTextContents()).map((step) => step.replaceAll("\u00a0", " "));
+  expect(steps).toEqual([
+    "Dans Safari, touchez le bouton à gauche de l'adresse.",
+    "Touchez « Réglages du site web ».",
+    "Touchez Micro, puis « Autoriser ».",
+    "Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».",
+  ]);
   await expect(page.locator("#recording-band")).toBeHidden();
   await expect(page.locator("#view-home")).toBeVisible();
   expect(await storedSessions(page)).toHaveLength(0);

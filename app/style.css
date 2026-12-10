@@ -210,6 +210,9 @@ a {
 /* Bandeau d'enregistrement : le jour marqué. Il porte un texte et un pictogramme, jamais la seule couleur. */
 
 .recording-band {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   background: var(--mark);
   color: var(--on-mark);
   padding: calc(var(--space-3) + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) var(--space-3) max(var(--gutter), env(safe-area-inset-left));
@@ -656,12 +659,75 @@ button:disabled {
   margin: 0;
 }
 
+.notice p + p {
+  margin-top: var(--space-2);
+}
+
 #failure {
+  max-width: 68ch;
+  margin: 0 0 var(--space-4);
   padding: var(--space-4);
   border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--paper-shade);
   font-weight: 700;
+}
+
+/* Message en étapes : la première phrase en gras, les étapes en liste numérotée, le reste en graisse normale.
+   Un message d'un seul texte, sans élément enfant, reste entièrement en gras. */
+
+#failure:has(> *) {
+  font-weight: 400;
+}
+
+#failure > :first-child {
+  font-weight: 700;
+}
+
+#failure > * {
+  margin: 0 0 var(--space-3);
+}
+
+#failure > :last-child {
+  margin-bottom: 0;
+}
+
+#failure ol,
+#failure ul {
+  padding-left: 1.75rem;
+}
+
+#failure li + li {
+  margin-top: var(--space-2);
+}
+
+#failure li::marker {
+  font-weight: 700;
+}
+
+/* Alerte d'écran qui peut s'éteindre : alerte forte à l'encre, jamais de vermillon (réservé à « ça enregistre »). */
+
+#wake-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-shade);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+#wake-warning::before {
+  content: "";
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* Premier lancement */
@@ -806,12 +872,14 @@ h1[tabindex="-1"]:focus {
 }
 
 select {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
   min-height: 3rem;
-  padding: 0 var(--space-3);
+  padding: 0 2.75rem 0 var(--space-3);
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314201b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right var(--space-3) center / 1.5rem 1.5rem;
   font: inherit;
   color: var(--ink);
-  background: var(--paper);
   border: 1px solid var(--ink);
   border-radius: var(--radius);
 }
@@ -906,4 +974,131 @@ select {
 
 #view-first #download-caption {
   margin-bottom: var(--space-4);
+}
+
+/* PL-1 : la condition de réussite du téléchargement, sous la barre de progression, visible sans défiler */
+
+.keep-open {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border-block: 2px solid var(--ink);
+}
+
+.keep-open strong {
+  display: block;
+}
+
+#first-awake {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+/* Au premier lancement, le quai n'a rien à faire : il se réduit pour ne pas mordre sur la consigne. */
+
+body:has(#view-first:not([hidden])) .dock {
+  padding-block: var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+}
+
+body:has(#view-first:not([hidden])) .record-button {
+  min-height: 3rem;
+  gap: var(--space-2);
+  font-size: var(--text-body);
+}
+
+body:has(#view-first:not([hidden])) .record-button .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* EN-1 : pendant l'enregistrement, la page tient dans l'écran. Le bandeau et le minuteur restent en haut, le quai en bas ;
+   la zone du texte prend la place qui reste et montre les dernières lignes, calées en bas, les plus anciennes
+   masquées au-dessus. L'ordre du DOM ne change pas ; le texte complet se lit sur l'écran de la séance.
+   Si l'écran est trop court pour tout le reste, c'est la zone principale qui défile, jamais le bandeau. */
+
+body:has(#view-recording:not([hidden])) {
+  height: 100dvh;
+}
+
+body:has(#view-recording:not([hidden])) main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#view-recording {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#view-recording > * {
+  flex: none;
+}
+
+#view-recording .transcript {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: calc(1.55em * 3);
+  margin-top: var(--space-3);
+  overflow: hidden;
+}
+
+#view-recording .transcript p {
+  flex: none;
+  margin-bottom: 0;
+}
+
+/* SE-2 : une séance interrompue se reprend d'abord. « Reprendre l'enregistrement » passe en tête, principal et
+   pleine largeur ; « Partager le texte » devient secondaire tant que la reprise est proposée. */
+
+#session-actions > #resume {
+  flex-basis: 100%;
+}
+
+#session-actions > #resume:not(:disabled) {
+  background: var(--board);
+  color: var(--on-board);
+}
+
+#session-actions > #resume:not(:disabled):active {
+  background: var(--board-deep);
+}
+
+#session-actions:has(> #resume:not([hidden])) > #share {
+  flex-basis: 9rem;
+  background: var(--paper);
+  color: var(--board);
+}
+
+#session-actions:has(> #resume:not([hidden])) > #share:active {
+  background: var(--paper-shade);
+}
+
+/* SE-6 : les paires de suppression s'empilent en pleine largeur, pour que « Supprimer l'audio » ou « Oui, supprimer »
+   ne se coupent plus sur deux lignes. */
+
+#manage-actions > *,
+.delete-confirm .actions > * {
+  flex-basis: 100%;
+}
+
+/* Locuteurs : un court extrait de ce qu'a dit chaque voix, sous son champ de nom */
+
+.speaker-sample {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--ink-soft);
 }
