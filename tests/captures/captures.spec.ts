@@ -15,18 +15,21 @@ const OUT = fileURLToPath(new URL("../../docs/preuves/", import.meta.url));
 // le service worker est bloqué : l'interception réseau de Playwright reste fiable dans WebKit
 test.use({ serviceWorkers: "block" });
 
+// CAPTURES_ETAT=apres range les captures dans ticket-14-apres-*.png (défaut : avant)
+const ETAT = process.env.CAPTURES_ETAT ?? "avant";
+
 const at = (hours: number, minutes: number) => new Date(2026, 11, 9, hours, minutes).getTime();
 
 /** Capture le viewport ; si la page déborde, ajoute la pleine page. Journalise les dimensions pour le compte rendu. */
 async function shot(page: Page, name: string, settle = 500): Promise<void> {
   await page.waitForTimeout(settle);
-  await page.screenshot({ path: `${OUT}ticket-14-avant-${name}.png` });
+  await page.screenshot({ path: `${OUT}ticket-14-${ETAT}-${name}.png` });
   const size = await page.evaluate(() => ({
     scrollHeight: document.documentElement.scrollHeight, innerHeight: window.innerHeight,
     scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
   }));
   const overflows = size.scrollHeight > size.innerHeight + 2;
-  if (overflows) await page.screenshot({ path: `${OUT}ticket-14-avant-${name}-page.png`, fullPage: true });
+  if (overflows) await page.screenshot({ path: `${OUT}ticket-14-${ETAT}-${name}-page.png`, fullPage: true });
   console.log(`[capture] ${name} : page ${size.scrollHeight} px pour ${size.innerHeight} px visibles${overflows ? " (pleine page ajoutée)" : ""}${size.scrollWidth > size.innerWidth ? ` ; DÉBORDEMENT HORIZONTAL ${size.scrollWidth} > ${size.innerWidth}` : ""}`);
 }
 
@@ -81,6 +84,10 @@ test("premier lancement : explication puis progression", async ({ page }) => {
   await expect(page.locator("#download-label")).toContainText(/Mo sur/, { timeout: 60_000 });
   await expect.poll(() => page.locator("#download").evaluate((bar: HTMLProgressElement) => bar.value / bar.max)).toBeGreaterThan(0.05);
   await shot(page, "premier-lancement-progression");
+  if (ETAT !== "avant") {
+    await expect(page.locator("#first-awake")).toBeVisible({ timeout: 30_000 });
+    await shot(page, "premier-lancement-ecran-allume");
+  }
   release();
   await expectReady(page);
 });
@@ -284,4 +291,49 @@ test("locuteurs : avant identification, puis étiqueté", async ({ page }) => {
   await page.getByLabel("Nom du locuteur 2").fill("Camille");
   await page.getByLabel("Nom du locuteur 2").press("Tab");
   await shot(page, "locuteurs-renommage");
+});
+
+// États nouveaux depuis les correctifs (sans équivalent « avant »)
+test("enregistrement : écran non maintenu allumé", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "wakeLock", { value: undefined, configurable: true }));
+  await page.goto(ORIGIN);
+  await expectReady(page);
+  await useFakeMic(page, "fr-une-voix.wav");
+  await startRecording(page);
+  await expect(page.locator("#wake-warning")).toBeVisible();
+  await expect.poll(async () => (await page.locator("#final-text").innerText()).length, { timeout: 60_000 }).toBeGreaterThan(40);
+  await shot(page, "enregistrement-ecran-non-maintenu");
+  await holdStopButton(page);
+  await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
+});
+
+test("enregistrement long : dernières lignes visibles", async ({ page }) => {
+  await page.goto(ORIGIN);
+  await expectReady(page);
+  await useFakeMic(page, "fr-deux-voix.wav");
+  await startRecording(page);
+  await expect(page.locator("#clock")).toHaveText(/00:00:(4[5-9]|5\d)|00:01/, { timeout: 90_000 });
+  await expect.poll(async () => (await page.locator("#final-text").innerText()).length, { timeout: 60_000 }).toBeGreaterThan(300);
+  await shot(page, "enregistrement-long");
+  await fakeMicDone(page);
+  await holdStopButton(page);
+  await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
+});
+
+test("locuteurs masqués : réafficher sans l'audio", async ({ page }) => {
+  const hidden = session("masques", at(15, 2), [piece("a", at(15, 2), at(15, 21), {
+    slices: 0, audioDeleted: true,
+    segments: [
+      { start: 0, end: 3, text: "Bonjour à tous.", speaker: 1 },
+      { start: 3.2, end: 6, text: "Bonjour.", speaker: 2 },
+      { start: 6.3, end: 9, text: "Premier point : le calendrier.", speaker: 1 },
+      { start: 9.2, end: 12, text: "Je propose mardi.", speaker: 2 },
+    ],
+  })], { speakers: true });
+  await openWith(page, [hidden], "#seance/masques", "?locuteurs=1");
+  await expect(page.locator("#speakers-off")).toBeVisible();
+  await shot(page, "locuteurs-etiquete-extraits");
+  await page.getByRole("button", { name: "Ne plus afficher les locuteurs" }).click();
+  await expect(page.getByRole("button", { name: "Afficher les locuteurs" })).toBeVisible();
+  await shot(page, "locuteurs-masques");
 });
