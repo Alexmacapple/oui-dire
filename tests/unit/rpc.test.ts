@@ -60,3 +60,19 @@ test("r1-z02-010 : un envoi qui échoue rejette l'appel sans le laisser en atten
   worker.dispatchEvent(new Event("error"));
   await assert.rejects(next, /ne répond plus/);
 });
+
+test("logic-101 : un appel fait sur un worker mort est rejeté aussitôt, avec l'erreur de la mort", async () => {
+  const worker = new SilentWorker();
+  const host = connect<Host>(worker);
+  const pending = host.transcribeChunk(new Float32Array(4));
+  worker.dispatchEvent(Object.assign(new Event("error"), { message: "out of memory" }));
+  const death = await pending.then(() => null, (e: Error) => e);
+  assert.ok(death instanceof Error);
+
+  // le second essai du moteur ou le rattrapage : plus rien ne répondra, l'appel doit échouer sans attendre
+  const sentBefore = worker.sent.length;
+  const later = host.transcribeChunk(new Float32Array(4));
+  assert.equal(await within(later, 200), "rejected");
+  await assert.rejects(later, (e) => e === death);
+  assert.equal(worker.sent.length, sentBefore, "rien n'est envoyé à un worker mort");
+});

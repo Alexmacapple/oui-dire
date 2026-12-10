@@ -4,13 +4,15 @@
 //   sorties gardées sur le GPU, décodeur de comparaison du banc de mesures) ;
 // - ONNX Runtime servi depuis le site, nombre de fils choisi par l'appelant ;
 // - manifeste fourni par l'app (épinglé), au lieu d'être téléchargé à côté du modèle ;
-// - retrait de la demande de stockage persistant, faite par la page.
+// - retrait de la demande de stockage persistant, faite par la page ;
+// - fichiers annexes lus par fetchAsset (statut HTTP contrôlé), nettoyage du cache sans rejet non géré ;
+// - un alignement des mots en échec laisse le texte décodé ; sorties de l'encodeur libérées si le décodage lève.
 //
 // Cohere Transcribe 2 Nano dans le navigateur, avec onnxruntime-web.
 import * as ort from "./ort.ts";
 import { ORT_DIR } from "./ort.ts";
 import { logMel, SAMPLE_RATE } from "./features.ts";
-import { Tokenizer } from "./tokenizer.ts";
+import { fetchAsset, Tokenizer } from "./tokenizer.ts";
 import { CtcTokenizer, alignmentTargets, ctcFrames, timeWords } from "./align.ts";
 import { exclusive } from "./ortlock.ts";
 import type { ChunkResult, ChunkTranscriber, Segment, TranscribeOptions, Word } from "./types.ts";
@@ -118,7 +120,7 @@ export class Transcriber implements ChunkTranscriber {
     t.threads = threads;
     t.manifest = manifest;
     const [mel, tok, ctcTok] = await Promise.all([
-      fetch(`${base}assets/mel_filters.bin`).then((r) => r.arrayBuffer()),
+      fetchAsset(`${base}assets/mel_filters.bin`).then((r) => r.arrayBuffer()),
       Tokenizer.load(`${base}assets/tokenizer.json`),
       CtcTokenizer.load(`${base}assets/ctc_tokenizer.json`),
     ]);
@@ -138,7 +140,10 @@ export class Transcriber implements ChunkTranscriber {
     for (let i = 0; i < files.length; i++) bufs[files[i]] = got[i].buf;
     // garder les fichiers stockés de ce modèle ; supprimer ceux d'une version précédente
     pruneStore(new Set(files.map((f) => storeName(`${dir}${f}`, manifest.files[f].sha256))), dir);
-    try { (await caches.open(CACHE_NAME)).keys().then((ks) => ks.forEach((k) => !/\?v=/.test(k.url) && caches.open(CACHE_NAME).then((c) => c.delete(k)))); } catch { /* pas de Cache API */ }
+    void (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      for (const k of await cache.keys()) if (!/\?v=/.test(k.url)) await cache.delete(k);
+    })().catch(() => { /* pas de Cache API, ou nettoyage refusé : sans conséquence */ });
     t.source = [...new Set(got.map((x) => x.source))].join("+");
     t.loadMs = performance.now() - t0;
     t0 = performance.now();
@@ -235,6 +240,10 @@ export class Transcriber implements ChunkTranscriber {
         ids = [best];
         onToken?.(this.tokenizer.decode(out));
       }
+    } catch (e) {
+      // finish() ne sera pas atteint : libérer ici les sorties de l'encodeur qu'il aurait libérées
+      enc.h_ts?.dispose?.(); enc.h_wb?.dispose?.();
+      throw e;
     } finally {
       for (const t of Object.values(cache)) t.dispose?.();
       crossK.dispose?.(); crossV.dispose?.();
@@ -264,6 +273,11 @@ export class Transcriber implements ChunkTranscriber {
           result.words = timed.words;
           result.alignmentError = timed.error;
         } else result.words = [];
+      } catch (e) {
+        // l'horodatage des mots est accessoire (ni l'enregistreur ni le rattrapage ne le gardent) : le texte décodé
+        // reste acquis plutôt que de faire échouer tout l'énoncé
+        console.error(e);
+        result.alignmentError = `alignement impossible : ${(e as Error).message}`;
       } finally {
         enc.h_ts.dispose?.(); enc.h_wb.dispose?.();
       }

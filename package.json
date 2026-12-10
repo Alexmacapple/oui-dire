@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "check": "tsc -p tsconfig.test.json",
-    "build": "tsc -p tsconfig.json && node scripts/build.mjs",
+    "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
     "fetch-model": "node scripts/fetch-model.mjs",
     "test:unit": "node --test tests/unit/",

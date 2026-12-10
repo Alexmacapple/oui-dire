@@ -6,6 +6,8 @@ import { decodeAudioFile } from "../../src/audio.ts";
 
 const created: number[] = [];
 let refused: number | null = null;
+/** les canaux rendus par le dernier décodage */
+let decodedChannels: Float32Array[] = [];
 
 /** Un faux contexte : decodeAudioData rend une seconde de stéréo au taux du contexte (canal gauche 0,4, droit 0,2). */
 class FakeOfflineAudioContext {
@@ -18,6 +20,7 @@ class FakeOfflineAudioContext {
   async decodeAudioData(): Promise<unknown> {
     const length = this.sampleRate;
     const channels = [new Float32Array(length).fill(0.4), new Float32Array(length).fill(0.2)];
+    decodedChannels = channels;
     return { length, sampleRate: this.sampleRate, numberOfChannels: 2, getChannelData: (channel: number) => channels[channel] };
   }
 }
@@ -40,4 +43,10 @@ test("audio.ts : si le navigateur refuse 16 kHz, repli sur 48 kHz puis rééchan
   const audio = await decodeAudioFile(new ArrayBuffer(8));
   assert.deepEqual(created, [48_000]);
   assert.ok(Math.abs(audio.length - 16_000) <= 16, `longueur : ${audio.length}`);
+});
+
+test("r1-z04-009 : le mélange en mono se fait dans le canal décodé, sans second tableau de la taille du fichier", async () => {
+  const audio = await decodeAudioFile(new ArrayBuffer(8));
+  assert.equal(audio.buffer, decodedChannels[0].buffer, "le mono réutilise la mémoire du premier canal");
+  assert.ok(Math.abs(audio[100] - 0.3) < 1e-6);
 });

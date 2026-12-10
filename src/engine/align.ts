@@ -1,6 +1,6 @@
 // Repris d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/align.ts au commit
-// 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Copie non modifiée,
-// hormis cet en-tête. Voir NOTICE à la racine du dépôt.
+// 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Voir NOTICE à la racine du dépôt.
+// Modification pour Ouï-dire : ctc_tokenizer.json est lu par fetchAsset (une réponse d'erreur est une erreur claire).
 
 // Word timestamps, ported from transformers' CohereAsrV2Processor.align_word_timestamps:
 // CTC forced alignment of each word's labels on the word timestamp head (80 ms frames), then a dynamic
@@ -13,6 +13,7 @@ const PENALTY = 0.05; // word_boundary_penalty
 const MIN_DURATION = 6; // word_boundary_min_duration_frames
 const NO_SPACE_LANGS = new Set(["ja", "zh"]);
 import type { Word } from "./types.ts";
+import { fetchAsset } from "./tokenizer.ts";
 import type { Tokenizer } from "./tokenizer.ts";
 
 /** A [start, end) span of frames. */
@@ -40,7 +41,7 @@ export class CtcTokenizer {
   }
 
   static async load(url: string) {
-    return new CtcTokenizer((await (await fetch(url)).json()) as CtcTokenizerJson);
+    return new CtcTokenizer((await (await fetchAsset(url)).json()) as CtcTokenizerJson);
   }
 
   /** The alignment tokenizer's normalizer, after NFKC + casefold as the processor applies them. */

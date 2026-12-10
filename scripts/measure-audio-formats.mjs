@@ -5,10 +5,13 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { chromium, webkit } from "@playwright/test";
+import { wavSamples } from "../tests/support/wav.ts";
 
 const FIXTURE = new URL("../tests/fixtures/audio/fr-deux-voix.wav", import.meta.url);
 const PORT = 8795;
 const wav = readFileSync(FIXTURE);
+// les étiquettes « 16 kHz, mono » et le calcul de la loi µ supposent ce format : le vérifier (lève sinon)
+wavSamples(wav);
 const server = createServer((request, response) => {
   if (request.url === "/audio.wav") response.writeHead(200, { "content-type": "audio/wav" }).end(wav);
   else response.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>mesure</title>");
@@ -93,13 +96,20 @@ async function measure() {
   return { seconds: Math.round(seconds * 10) / 10, results };
 }
 
-for (const [name, type] of [["Chromium", chromium], ["WebKit", webkit]]) {
-  const browser = await type.launch(name === "Chromium" ? { args: ["--autoplay-policy=no-user-gesture-required"] } : {});
-  const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${PORT}/`);
-  const { seconds, results } = await page.evaluate(measure);
-  console.log(`\n${name} ${browser.version()} — fichier de ${seconds} s`);
-  for (const result of results) console.log(JSON.stringify(result));
-  await browser.close();
+// une erreur (lancement du navigateur, page.evaluate) ne doit pas laisser le serveur ouvert et le processus en vie
+try {
+  for (const [name, type] of [["Chromium", chromium], ["WebKit", webkit]]) {
+    const browser = await type.launch(name === "Chromium" ? { args: ["--autoplay-policy=no-user-gesture-required"] } : {});
+    try {
+      const page = await browser.newPage();
+      await page.goto(`http://127.0.0.1:${PORT}/`);
+      const { seconds, results } = await page.evaluate(measure);
+      console.log(`\n${name} ${browser.version()} — fichier de ${seconds} s`);
+      for (const result of results) console.log(JSON.stringify(result));
+    } finally {
+      await browser.close();
+    }
+  }
+} finally {
+  server.close();
 }
-server.close();

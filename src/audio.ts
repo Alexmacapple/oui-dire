@@ -33,15 +33,17 @@ export async function decodeAudioFile(data: ArrayBuffer): Promise<Float32Array> 
     throw new UnsupportedAudioError(`décodage impossible : ${(error as Error).message || "format non pris en charge"}`);
   }
   if (buffer.length === 0) throw new UnsupportedAudioError("le fichier ne contient pas de son");
-  // Mélange des canaux en mono (sans copie s'il n'y en a qu'un), puis, si le décodage n'a pas pu se faire à
-  // 16 kHz, même rééchantillonneur que le micro : le moteur entend la même chose.
-  let mono = buffer.getChannelData(0);
-  if (buffer.numberOfChannels > 1) {
-    mono = new Float32Array(buffer.length);
-    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+  // Mélange des canaux en mono dans le premier canal décodé : pas de second tableau de la taille du fichier
+  // (230 Mo pour une heure à 16 kHz). Puis, si le décodage n'a pas pu se faire à 16 kHz, même rééchantillonneur
+  // que le micro : le moteur entend la même chose.
+  const mono = buffer.getChannelData(0);
+  const channels = buffer.numberOfChannels;
+  if (channels > 1) {
+    for (let channel = 1; channel < channels; channel++) {
       const samples = buffer.getChannelData(channel);
-      for (let i = 0; i < samples.length; i++) mono[i] += samples[i] / buffer.numberOfChannels;
+      for (let i = 0; i < mono.length; i++) mono[i] += samples[i];
     }
+    for (let i = 0; i < mono.length; i++) mono[i] /= channels;
   }
   return buffer.sampleRate === SAMPLE_RATE ? mono : makeResampler(buffer.sampleRate)(mono);
 }

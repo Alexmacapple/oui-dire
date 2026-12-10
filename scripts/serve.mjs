@@ -52,7 +52,7 @@ function resolve(pathname) {
     if (!pathname.startsWith(prefix)) continue;
     const file = normalize(join(dir, pathname.slice(prefix.length)));
     if (file !== dir && !file.startsWith(dir + sep)) return null; // hors du dossier servi
-    return existsSync(file) && statSync(file).isDirectory() ? join(file, "index.html") : file;
+    return statSync(file, { throwIfNoEntry: false })?.isDirectory() ? join(file, "index.html") : file;
   }
   return null;
 }
@@ -88,13 +88,17 @@ function handler(isolated) {
     }
     let file = null;
     try { file = resolve(decodeURIComponent(pathname)); } catch { /* URL mal encodée */ }
-    if (!file || !existsSync(file) || !statSync(file).isFile()) {
+    // un seul stat, qui ne lève pas : un fichier disparu entre deux appels (site/ reconstruit) donnait une exception
+    // synchrone dans l'écouteur « request », qui arrêtait tout le serveur ; il donne maintenant un 404
+    let stat;
+    try { stat = file ? statSync(file, { throwIfNoEntry: false }) : undefined; } catch { /* droits, chemin invalide */ }
+    if (!file || !stat?.isFile()) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Introuvable");
       return;
     }
     const headers = {
       "Content-Type": contentType(file),
-      "Content-Length": statSync(file).size,
+      "Content-Length": stat.size,
       "Cache-Control": "no-cache",
     };
     if (isolated) {
@@ -102,8 +106,16 @@ function handler(isolated) {
       headers["Cross-Origin-Embedder-Policy"] = "require-corp";
     }
     if (publishedVersion && pathname === `${APP_PATH}sw.js`) {
-      const body = Buffer.from(readFileSync(file, "utf8").replace(/const VERSION = "[^"]*"/, `const VERSION = ${JSON.stringify(publishedVersion)}`));
-      res.writeHead(200, { ...headers, "Content-Length": body.length }).end(body);
+      let body;
+      try {
+        body = Buffer.from(readFileSync(file, "utf8").replace(/const VERSION = "[^"]*"/, `const VERSION = ${JSON.stringify(publishedVersion)}`));
+      } catch {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Introuvable"); // disparu entre-temps
+        return;
+      }
+      res.writeHead(200, { ...headers, "Content-Length": body.length });
+      if (req.method === "HEAD") res.end(); // comme le cas général : pas de corps pour HEAD
+      else res.end(body);
       return;
     }
     res.writeHead(200, headers);

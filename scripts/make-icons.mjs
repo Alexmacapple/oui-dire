@@ -7,6 +7,8 @@ import { chromium } from "@playwright/test";
 
 const dir = fileURLToPath(new URL("../app/assets/icons/", import.meta.url));
 const svg = readFileSync(`${dir}icone.svg`, "utf8");
+// le recadrage remplace ce viewBox : un dessin qui en change donnerait des PNG sans zoom ni taille, sans erreur
+if (!svg.includes('viewBox="0 0 512 512"')) throw new Error('icone.svg : viewBox="0 0 512 512" attendu, à adapter dans make-icons.mjs');
 
 // zoom : part du dessin gardée autour du centre. L'icône masquable garde tout (Android rogne jusqu'à 20 % par
 // bord, le motif tient dans la zone sûre) ; les autres resserrent le cadre sur la feuille.

@@ -1,6 +1,6 @@
 // Adapté d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/engine.ts au commit
 // 1fae56383b5d5eb9ac553cd78278004aaefd6445. Modifications pour Ouï-dire : le worker n'est plus choisi selon
-// WebGPU (il sert dès qu'il démarre) ; retrait du décodeur de comparaison ; modèle de voix (classe Voice) en moteur CPU seul, chargé avec un manifeste épinglé.
+// WebGPU (il sert dès qu'il démarre) ; retrait du décodeur de comparaison ; modèle de voix (classe Voice) en moteur CPU seul, chargé avec un manifeste épinglé ; délai de démarrage du worker.
 //
 // Le chemin de la page vers le modèle. Il tourne dans un worker, pour que la transcription ne retienne jamais
 // la page (affichage, défilement), sinon sur la page elle-même. Dans les deux cas la page voit le même objet Speech.
@@ -14,6 +14,12 @@ import type { ChunkTranscriber, VoiceEmbedder } from "./types.ts";
 export type { SpeechInfo, VoiceInfo } from "./host.ts";
 /** Où tourne le modèle. */
 export type Where = "worker" | "page";
+
+/**
+ * Délai pour que le worker réponde à son premier appel (son module et ONNX Runtime chargés). Un worker muet, sans
+ * erreur, laisserait sinon l'app sur « Chargement du modèle… » ; passé ce délai, le modèle tourne sur la page.
+ */
+export const WORKER_START_TIMEOUT_MS = 60_000;
 
 /** Où est le modèle, une fois choisi. */
 export interface Models { host: Remote<ModelHost>; where: Where }
@@ -32,13 +38,15 @@ export async function openModels(want: Where | null = null): Promise<Models> {
     const started = worker;
     const failed = new Promise<never>((_, rej) => started.addEventListener("error", (e) => rej(new Error(e.message || "le worker du modèle n'a pas démarré")), { once: true }));
     const host = connect<ModelHost>(worker);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const mute = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`le worker du modèle n'a pas démarré en ${WORKER_START_TIMEOUT_MS / 1000} s`)), WORKER_START_TIMEOUT_MS)));
     // une réponse prouve que le module du worker (et ONNX Runtime avec lui) s'est chargé
-    await Promise.race([host.ping(), failed]);
+    await Promise.race([host.ping(), failed, mute]).finally(() => clearTimeout(timer));
     return { host, where: "worker" };
   } catch (e) {
+    worker?.terminate(); // un worker muet ou en erreur ne doit pas rester chargé
     if (want === "worker") throw e;
     console.info("le modèle tourne sur la page :", (e as Error).message);
-    worker?.terminate();
     return pageHost();
   }
 }

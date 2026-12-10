@@ -12,7 +12,10 @@
 //   l'audio sauvegardé ; et l'arrêt se résout quand même ;
 // - une transcription définitive en échec est réessayée une fois avant de poser failedFrom ;
 // - à l'arrêt, une relecture provisoire en échec ne laisse plus la file en plan : pump() repart jusqu'à la vider ;
-// - les rejets de resume() et close() du contexte audio sont absorbés.
+// - les rejets de resume() et close() du contexte audio sont absorbés ;
+// - la file des énoncés est bornée (MAX_QUEUED_SECONDS) : au-delà, le reste devient de l'arriéré, comme après un
+//   échec ; un appel au moteur sans réponse pendant ENGINE_TIMEOUT_MS fait de même (moteur figé) ;
+// - la reprise sans majuscule d'une phrase coupée d'office se décide au commit, pas à la mise en file.
 //
 // Transcription en direct du micro, sur le modèle du mode direct de simonw/cohere-transcribe-ui :
 // un détecteur d'activité vocale par énergie découpe la parole en énoncés ; l'énoncé ouvert est retranscrit
@@ -63,7 +66,6 @@ interface QueuedUtterance {
   audio: Float32Array;
   start: number;
   partial: string;
-  continuing: boolean | undefined;
   forced?: boolean;
 }
 
@@ -76,6 +78,21 @@ const PARTIAL_DUTY = 0.6;
 const MAX_SEGMENT = 20 * SAMPLE_RATE;
 const SPLIT_SEARCH = [5 * SAMPLE_RATE, 2 * SAMPLE_RATE]; // chercher une coupe calme de 5 s à 2 s avant la fin
 const NOISE_HISTORY = 100;
+/**
+ * Retard maximal du direct, en secondes d'audio en attente de transcription définitive (environ 7,7 Mo de Float32).
+ * Au-delà, la file est vidée et le reste devient de l'arriéré : l'audio est déjà sauvegardé par onAudio, le
+ * rattrapage le transcrira après l'arrêt. Un moteur normal (0,48 fois le temps réel sur iPhone 12) n'en approche pas.
+ */
+export const MAX_QUEUED_SECONDS = 120;
+/**
+ * Délai de garde d'un appel au moteur pendant l'enregistrement. Sans réponse, le moteur est tenu pour figé : le
+ * direct s'arrête et le reste devient de l'arriéré. Plus long que le délai d'arrêt de l'enregistreur
+ * (STOP_TIMEOUT_MS, 120 s), qui reste seul juge à l'arrêt. Un énoncé de 20 s prend environ 10 s sur iPhone 12.
+ */
+export const ENGINE_TIMEOUT_MS = 180_000;
+
+/** Le moteur n'a pas répondu dans le délai de garde. */
+export class EngineTimeoutError extends Error {}
 const MIN_SPEECH_RMS = 0.002; // plancher absolu ; c'est surtout le seuil adaptatif (3 x le bruit) qui décide
 
 const WORKLET = `
@@ -173,6 +190,7 @@ export class LiveSession {
   node?: AudioWorkletNode;
   partials = 0;
   nextPartialAt = 0;
+  engineTimeoutMs = ENGINE_TIMEOUT_MS;
 
   constructor(asr: ChunkTranscriber, { language = null, mode = "verbatim", onUpdate, onLevel, onAudio }: LiveOptions) {
     this.asr = asr; this.language = language; this.mode = mode;
@@ -210,7 +228,7 @@ export class LiveSession {
       inSpeech: !!this.seg,
       segSeconds: this.seg ? this.segLength() / SAMPLE_RATE : 0,
       partials: this.partials,
-      queuedSeconds: ((this.committing?.audio.length ?? 0) + this.queue.reduce((a, u) => a + u.audio.length, 0)) / SAMPLE_RATE,
+      queuedSeconds: this.queuedSamples() / SAMPLE_RATE,
       queued: this.queue.length,
       finals: this.finals.length,
       busy: this.busy,
@@ -265,9 +283,7 @@ export class LiveSession {
     const s = this.seg;
     if (!s) return;
     this.seg = null;
-    if (s.speech >= MIN_SPEECH_FRAMES && this.failedFrom === null) {
-      this.queue.push({ audio: concat(s.frames), start: s.start, partial: this.tentative, continuing: this.continuing });
-    }
+    if (s.speech >= MIN_SPEECH_FRAMES) this.enqueue({ audio: concat(s.frames), start: s.start, partial: this.tentative });
     this.tentative = "";
   }
 
@@ -283,10 +299,46 @@ export class LiveSession {
       if (e < best) { best = e; split = i + win / 2; }
     }
     split = Math.floor(split / FRAME) * FRAME;
-    if (this.failedFrom === null) this.queue.push({ audio: audio.slice(0, split), start: s.start, partial: this.tentative, continuing: this.continuing, forced: true });
+    this.enqueue({ audio: audio.slice(0, split), start: s.start, partial: this.tentative, forced: true });
     const restFrames = s.frames.slice(split / FRAME);
     this.seg = { frames: restFrames, start: s.start + split, speech: restFrames.length, silence: 0, lastPartialAt: 0, id: ++this.segId };
     this.tentative = "";
+  }
+
+  queuedSamples() { return (this.committing?.audio.length ?? 0) + this.queue.reduce((a, u) => a + u.audio.length, 0); }
+
+  /** Met un énoncé en file ; au-delà de MAX_QUEUED_SECONDS en attente, le direct s'arrête et tout devient arriéré. */
+  enqueue(u: QueuedUtterance) {
+    if (this.failedFrom !== null) return; // plus rien ne se transcrit en direct : c'est l'arriéré
+    this.queue.push(u);
+    if (this.queuedSamples() <= MAX_QUEUED_SECONDS * SAMPLE_RATE) return;
+    // le moteur ne suit plus (lent ou figé) : même chemin qu'un échec, depuis le premier énoncé non acquis. Celui en
+    // cours de transcription en fait partie : s'il ne répond jamais, son audio doit rester dans l'arriéré.
+    this.backlog((this.committing ?? this.queue[0]).start);
+    const error = new Error(`la transcription en direct a plus de ${MAX_QUEUED_SECONDS} s de retard`);
+    console.error(error);
+    this.onUpdate({ finals: this.finals, tentative: "", error });
+  }
+
+  /**
+   * Plus rien n'est transcrit en direct à partir de `from` (en échantillons) : la file est vidée, l'audio, déjà
+   * sauvegardé, reste de l'arriéré que le rattrapage transcrira. Le texte acquis s'arrête là, sans trou ni doublon.
+   */
+  backlog(from: number) {
+    this.failedFrom = Math.min(this.failedFrom ?? from, from);
+    this.queue = [];
+    this.tentative = "";
+  }
+
+  /** Un appel au moteur, rejeté par EngineTimeoutError s'il ne répond pas dans le délai de garde. */
+  deadline<T>(call: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new EngineTimeoutError(`le moteur de transcription n'a pas répondu en ${Math.round(this.engineTimeoutMs / 1000)} s`)), this.engineTimeoutMs);
+      // sous Node (tests) : ce minuteur ne garde pas le processus en vie ; sans effet dans le navigateur
+      (timer as { unref?: () => void }).unref?.();
+    });
+    return Promise.race([call, late]).finally(() => clearTimeout(timer));
   }
 
   async pump() {
@@ -302,13 +354,20 @@ export class LiveSession {
           const s = this.seg;
           s.lastPartialAt = this.segLength();
           const t0 = performance.now();
-          const r = await this.asr.transcribeChunk(concat(s.frames), { language: this.language, mode: this.mode, timestamps: false });
+          let r: ChunkResult;
+          try {
+            r = await this.deadline(this.asr.transcribeChunk(concat(s.frames), { language: this.language, mode: this.mode, timestamps: false }));
+          } catch (e) {
+            // une relecture en échec ne perd rien ; une relecture figée bloque tout le moteur : arriéré dès cet énoncé
+            if (e instanceof EngineTimeoutError) this.backlog(s.start);
+            throw e;
+          }
           this.latencyMs = performance.now() - t0;
           this.partials++;
           // le temps propre du modèle (pas l'attente), et la pause qui garde les relectures dans leur part
           const busyMs = ["features", "encoder", "decoder", "align"].reduce((a, k) => a + (r.timing?.[k] || 0), 0) || this.latencyMs;
           this.nextPartialAt = performance.now() + (busyMs * (1 - PARTIAL_DUTY)) / PARTIAL_DUTY;
-          if (this.seg === s) this.tentative = this.continuing ? decapitalize(r.text) : r.text;
+          if (this.seg === s && this.failedFrom === null) this.tentative = this.continuing ? decapitalize(r.text) : r.text;
           this.emit();
         } else break;
       }
@@ -329,24 +388,27 @@ export class LiveSession {
     const t0 = performance.now();
     this.committing = u;
     let r: ChunkResult;
-    const transcribe = () => this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true });
+    const transcribe = () => this.deadline(this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true }));
     try {
-      // un échec passager (mémoire) ne doit pas arrêter le direct pour tout le reste de la séance : un second essai
+      // un échec passager (mémoire) ne doit pas arrêter le direct pour tout le reste de la séance : un second essai ;
+      // pas après un délai dépassé : le second appel attendrait derrière le premier, dans la file exclusive du moteur
       r = await transcribe().catch((e: unknown) => {
         console.error(e);
+        if (e instanceof EngineTimeoutError) throw e;
         return transcribe();
       });
     } catch (e) {
       // l'énoncé n'est pas perdu : son audio est sauvegardé, il reste de l'arriéré à partir de son début
-      this.failedFrom = u.start;
-      this.queue = [];
-      this.tentative = "";
+      this.backlog(u.start);
       throw e;
     } finally {
       this.committing = null;
     }
+    // la file a débordé pendant ce commit : l'arriéré commence à cet énoncé (ou avant), son texte n'est plus validé
+    if (this.failedFrom !== null) return;
     this.latencyMs = performance.now() - t0;
-    const seg = this.segment(r, u.start, u.audio.length, u.continuing);
+    // this.continuing vient du commit précédent, rendu juste avant celui-ci : à la mise en file, il pouvait être en cours
+    const seg = this.segment(r, u.start, u.audio.length, this.continuing);
     if (seg) {
       this.finals.push(seg);
       this.continuing = u.forced && !endsSentence(seg.text);
@@ -383,7 +445,9 @@ export class LiveSession {
     this.stopping = true;
     return new Promise((resolve) => {
       this.resolveStop = resolve;
-      this.pump();
+      // direct déjà arrêté (échec, file pleine) : tout le reste est de l'arriéré, ne pas attendre un appel figé
+      if (this.failedFrom !== null) this.finish();
+      else void this.pump();
     });
   }
 

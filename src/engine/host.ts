@@ -1,7 +1,8 @@
 // Adapté d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/host.ts au commit
 // 1fae56383b5d5eb9ac553cd78278004aaefd6445. Modifications pour Ouï-dire : retrait de la détection WebGPU,
 // du décodeur de comparaison et des mesures d'usage ; ajout du nombre de fils et de l'état d'isolation dans
-// ce que le chargement rapporte ; modèle de voix (loadVoice, embed) sur le modèle d'Earshot, moteur CPU seul.
+// ce que le chargement rapporte ; modèle de voix (loadVoice, embed) sur le modèle d'Earshot, moteur CPU seul ; loadVoice partage un
+// chargement en cours au lieu d'en lancer un second.
 //
 // Le modèle lui-même, exécuté là où ce module est chargé (le worker du modèle, ou la page à défaut de worker).
 // engine.ts est le côté page ; chaque méthode prend et rend des données simples ou des fonctions de rappel,
@@ -47,6 +48,8 @@ export interface VoiceInfo {
 export class ModelHost {
   speech?: Transcriber;
   voice?: VoiceModel;
+  /** le chargement du modèle de voix en cours ou fait : deux appels simultanés partagent le même */
+  voiceLoading?: Promise<VoiceModel>;
 
   /** Répond dès que ce module est chargé : la page sait alors que le worker a démarré. */
   ping(): boolean { return true; }
@@ -62,8 +65,12 @@ export class ModelHost {
   async loadVoice(o: VoiceLoadOptions): Promise<VoiceInfo> {
     const isolated = globalThis.crossOriginIsolated === true;
     const threads = isolated ? Math.max(1, o.threads) : 1;
-    this.voice ??= await VoiceModel.load({ ...o, threads });
-    const v = this.voice;
+    // affecté avant l'attente : un second appel simultané ne crée pas une seconde session ONNX (environ 27 Mo)
+    this.voiceLoading ??= VoiceModel.load({ ...o, threads }).catch((e: unknown) => {
+      this.voiceLoading = undefined; // un échec n'empêche pas un nouvel essai
+      throw e;
+    });
+    const v = (this.voice = await this.voiceLoading);
     return { device: "wasm", threads, isolated, source: v.source, loadMs: v.loadMs, initMs: v.initMs };
   }
 

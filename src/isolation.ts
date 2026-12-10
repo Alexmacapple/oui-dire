@@ -16,8 +16,9 @@ function controlled(registration: ServiceWorkerRegistration): Promise<boolean> {
   if (navigator.serviceWorker.controller) return Promise.resolve(true);
   return new Promise((resolve) => {
     const worker = registration.installing ?? registration.waiting;
-    // Aucun service worker en cours d'installation ni actif : rien ne viendra (navigateur qui les bloque).
-    const patience = worker || registration.active ? CONTROL_TIMEOUT_MS : IDLE_TIMEOUT_MS;
+    // Rien en cours d'installation ni d'activation : rien ne viendra (navigateur qui les bloque, ou rechargement
+    // forcé : le worker déjà activé a fait son clients.claim() et ne prendra pas la main de cette page).
+    const patience = worker || registration.active?.state === "activating" ? CONTROL_TIMEOUT_MS : IDLE_TIMEOUT_MS;
     const timer = setTimeout(() => resolve(false), patience);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       clearTimeout(timer);

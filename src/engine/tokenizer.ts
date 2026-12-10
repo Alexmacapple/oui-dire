@@ -1,6 +1,6 @@
 // Repris d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/tokenizer.ts au commit
-// 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Copie non modifiée,
-// hormis cet en-tête. Voir NOTICE à la racine du dépôt.
+// 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Voir NOTICE à la racine du dépôt.
+// Modification pour Ouï-dire : fetchAsset, qui refuse une réponse d'erreur au lieu de la lire comme du JSON.
 
 // Minimal decode-only tokenizer: "▁" -> space, <0xXX> byte fallback, skip special tokens.
 
@@ -9,6 +9,13 @@ export interface TokenizerJson {
   vocab: string[];
   special: number[];
   ids: Record<string, number>;
+}
+
+/** Lit un fichier du modèle ; une réponse d'erreur (404, portail captif) est une erreur qui nomme le fichier. */
+export async function fetchAsset(url: string): Promise<Response> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`fichier du modèle illisible : ${url} (HTTP ${r.status})`);
+  return r;
 }
 
 export class Tokenizer {
@@ -22,7 +29,7 @@ export class Tokenizer {
   }
 
   static async load(url: string) {
-    return new Tokenizer((await (await fetch(url)).json()) as TokenizerJson);
+    return new Tokenizer((await (await fetchAsset(url)).json()) as TokenizerJson);
   }
 
   id(token: string) {

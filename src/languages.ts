@@ -23,18 +23,21 @@ export const LANGUAGES: Record<string, string> = {
 
 const STORAGE_KEY = "oui-dire:langue";
 
+/** Une langue du modèle, et non une clé héritée du prototype (constructor, toString…). */
+const known = (code: string): boolean => Object.hasOwn(LANGUAGES, code);
+
 /** La langue des prochaines séances : le français tant qu'on n'en a pas choisi une autre. */
 export function chosenLanguage(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored && stored in LANGUAGES ? stored : DEFAULT_LANGUAGE;
+    return stored && known(stored) ? stored : DEFAULT_LANGUAGE;
   } catch {
     return DEFAULT_LANGUAGE; // stockage refusé (navigation privée stricte) : on reste au français
   }
 }
 
 export function chooseLanguage(code: string): void {
-  if (!(code in LANGUAGES)) throw new Error(`langue inconnue du modèle : ${code}`);
+  if (!known(code)) throw new Error(`langue inconnue du modèle : ${code}`);
   try {
     localStorage.setItem(STORAGE_KEY, code);
   } catch {
@@ -43,5 +46,5 @@ export function chooseLanguage(code: string): void {
 }
 
 export function languageName(code: string): string {
-  return LANGUAGES[code] ?? code;
+  return known(code) ? LANGUAGES[code] : code;
 }

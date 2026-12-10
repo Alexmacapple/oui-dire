@@ -62,13 +62,18 @@ export async function fakeMicDone(page: Page): Promise<void> {
 
 /** Refuse et consigne toute requête réseau qui sort du serveur local. Rend la liste des URL tentées.
  * Seuls http(s) et ws(s) sont visés : dans WebKit, les URL blob: (le module du worklet audio) passent aussi
- * par l'interception, avec un nom d'hôte vide, et ne sont pas des requêtes réseau. */
+ * par l'interception, avec un nom d'hôte vide, et ne sont pas des requêtes réseau. context.route ne voit pas
+ * les WebSocket : ils passent par routeWebSocket. */
 export async function forbidOffsiteRequests(context: BrowserContext): Promise<string[]> {
   const attempted: string[] = [];
   const offsite = (url: URL) => /^(https?|wss?):$/.test(url.protocol) && url.hostname !== "127.0.0.1";
   await context.route(offsite, async (route) => {
     attempted.push(route.request().url());
     await route.abort();
+  });
+  await context.routeWebSocket(offsite, async (socket) => {
+    attempted.push(socket.url());
+    await socket.close();
   });
   return attempted;
 }
@@ -80,6 +85,9 @@ const CANARY = "https://temoin.hf.co/garde-reseau";
  * requête témoin hors site, qui doit être la seule consignée. Constaté : dans WebKit, l'interception de
  * Playwright ne voit plus rien dès qu'un service worker contrôle la page. Les tests qui emploient ce garde
  * bloquent donc le service worker (test.use({ serviceWorkers: "block" })), et ce témoin le prouve à chaque fois.
+ * Limites : le témoin part du fil principal, pas du worker du modèle (sa CSP, worker-src 'self', interdit un
+ * worker témoin en blob:) ; et les appelants ne lancent ce contrôle qu'en Chromium. Le titre « aucune requête »
+ * n'est donc prouvé que pour le fil principal, en Chromium.
  */
 export async function expectNoOffsiteRequests(page: Page, attempted: string[]): Promise<void> {
   await page.evaluate((url) => fetch(url).catch(() => undefined), CANARY);
@@ -112,13 +120,20 @@ export async function startRecording(page: Page): Promise<void> {
     .toHaveText("Enregistrement en cours");
 }
 
-/** Tient le bouton d'arrêt appuyé pendant la durée donnée (le geste demande une seconde). */
-export async function holdStop(page: Page, milliseconds = 1300): Promise<void> {
+/**
+ * Tient le bouton d'arrêt appuyé. Sans durée : le geste complet (une seconde), relâché seulement quand la page a
+ * vu le geste aboutir (classe is-holding retirée), même sur une machine chargée. Avec une durée : un appui de
+ * cette durée exacte, pour tester un geste trop court.
+ */
+export async function holdStop(page: Page, milliseconds?: number): Promise<void> {
   const box = await page.locator("#stop").boundingBox();
   if (!box) throw new Error("le bouton d'arrêt n'est pas affiché");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.waitForTimeout(milliseconds);
+  if (milliseconds === undefined) {
+    await page.waitForTimeout(1000); // la durée du geste ; le minuteur de la page peut finir plus tard
+    await expect(page.locator("#stop.is-holding"), "le geste d'arrêt doit aboutir").toHaveCount(0, { timeout: 10_000 });
+  } else await page.waitForTimeout(milliseconds);
   await page.mouse.up();
 }
 
@@ -158,7 +173,9 @@ export async function publishAppVersion(request: APIRequestContext, version: str
 export async function storedSessions(page: Page): Promise<import("../../src/sessions.ts").Session[]> {
   return page.evaluate(() => new Promise((resolve, reject) => {
     const open = indexedDB.open("oui-dire");
-    open.onerror = () => reject(open.error);
+    // base absente : ne pas la créer vide en version 1 (l'app ne créerait plus ses magasins) ; échouer clairement
+    open.onupgradeneeded = () => open.transaction?.abort();
+    open.onerror = () => reject(new Error(`base oui-dire absente (ouvrir l'app d'abord) ou illisible : ${open.error?.message}`));
     open.onsuccess = () => {
       const db = open.result;
       if (!db.objectStoreNames.contains("sessions")) {
@@ -180,7 +197,9 @@ export async function storedSessions(page: Page): Promise<import("../../src/sess
 export async function storedAudioSeconds(page: Page, sessionId: string): Promise<number> {
   return page.evaluate((id) => new Promise<number>((resolve, reject) => {
     const open = indexedDB.open("oui-dire");
-    open.onerror = () => reject(open.error);
+    // base absente : ne pas la créer vide en version 1 (l'app ne créerait plus ses magasins) ; échouer clairement
+    open.onupgradeneeded = () => open.transaction?.abort();
+    open.onerror = () => reject(new Error(`base oui-dire absente (ouvrir l'app d'abord) ou illisible : ${open.error?.message}`));
     open.onsuccess = () => {
       const db = open.result;
       const all = db.transaction("slices").objectStore("slices").getAll(IDBKeyRange.bound([id], [id, []]));
@@ -224,7 +243,9 @@ export async function slowEngine(page: Page, milliseconds: number): Promise<void
 export async function putStoredSession(page: Page, record: Record<string, unknown>): Promise<void> {
   await page.evaluate((value) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open("oui-dire");
-    open.onerror = () => reject(open.error);
+    // base absente : ne pas la créer vide en version 1 (l'app ne créerait plus ses magasins) ; échouer clairement
+    open.onupgradeneeded = () => open.transaction?.abort();
+    open.onerror = () => reject(new Error(`base oui-dire absente (ouvrir l'app d'abord) ou illisible : ${open.error?.message}`));
     open.onsuccess = () => {
       const transaction = open.result.transaction("sessions", "readwrite");
       transaction.objectStore("sessions").put(value);
@@ -265,7 +286,9 @@ export async function outbox(page: Page): Promise<{ copied: string[]; shared: { 
 export async function putStoredSlice(page: Page, sessionId: string, pieceId: string, index: number, seconds: number): Promise<void> {
   await page.evaluate(([session, piece, rank, bytes]) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open("oui-dire");
-    open.onerror = () => reject(open.error);
+    // base absente : ne pas la créer vide en version 1 (l'app ne créerait plus ses magasins) ; échouer clairement
+    open.onupgradeneeded = () => open.transaction?.abort();
+    open.onerror = () => reject(new Error(`base oui-dire absente (ouvrir l'app d'abord) ou illisible : ${open.error?.message}`));
     open.onsuccess = () => {
       const transaction = open.result.transaction("slices", "readwrite");
       transaction.objectStore("slices").put(new ArrayBuffer(bytes as number), [session, piece, rank]);
@@ -282,7 +305,9 @@ export async function putStoredSlice(page: Page, sessionId: string, pieceId: str
 export async function storedSliceCount(page: Page): Promise<number> {
   return page.evaluate(() => new Promise<number>((resolve, reject) => {
     const open = indexedDB.open("oui-dire");
-    open.onerror = () => reject(open.error);
+    // base absente : ne pas la créer vide en version 1 (l'app ne créerait plus ses magasins) ; échouer clairement
+    open.onupgradeneeded = () => open.transaction?.abort();
+    open.onerror = () => reject(new Error(`base oui-dire absente (ouvrir l'app d'abord) ou illisible : ${open.error?.message}`));
     open.onsuccess = () => {
       const count = open.result.transaction("slices").objectStore("slices").count();
       count.onsuccess = () => {

@@ -17,19 +17,26 @@ export type { LiveUpdate } from "./engine/live.ts";
 export { IntegrityError } from "./engine/modelstore.ts";
 export { LiveSession, Speech, Voice };
 
+/** Lit une description du modèle ; une réponse d'erreur (404, portail captif) est une erreur qui nomme le fichier. */
+async function fetchDescription(name: string): Promise<ModelDescription> {
+  const res = await fetch(`${APP_BASE}assets/${name}`);
+  if (!res.ok) throw new Error(`description du modèle illisible : ${name} (HTTP ${res.status})`);
+  return res.json();
+}
+
 /** La langue de transcription par défaut. */
 export const DEFAULT_LANGUAGE = "fr";
 
 /** Ce que cet appareil a du modèle : les octets qui restent à télécharger (0 si tout y est) et sa taille. */
 export async function modelStatus(): Promise<{ missingBytes: number; totalBytes: number }> {
-  const model: ModelDescription = await (await fetch(`${APP_BASE}assets/model.json`)).json();
+  const model = await fetchDescription("model.json");
   const totalBytes = Object.values(model.files).reduce((total, file) => total + file.size, 0);
   return { missingBytes: await modelDownload(modelDir(model), { files: model.files }), totalBytes };
 }
 
 /** Charge le modèle : depuis le stockage de l'appareil s'il y est, sinon par téléchargement vérifié. */
 export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {
-  const model: ModelDescription = await (await fetch(`${APP_BASE}assets/model.json`)).json();
+  const model = await fetchDescription("model.json");
   const models = await openModels();
   return Speech.load(models, {
     base: APP_BASE,
@@ -43,7 +50,7 @@ export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {
 /** Charge le modèle de voix (empreintes des locuteurs, environ 27 Mo), là où tourne déjà le modèle de parole :
  * depuis le stockage de l'appareil s'il y est, sinon par téléchargement vérifié (taille et sha256). */
 export async function loadVoiceModel(speech: Speech, onProgress?: ProgressFn): Promise<Voice> {
-  const model: ModelDescription = await (await fetch(`${APP_BASE}assets/voice-model.json`)).json();
+  const model = await fetchDescription("voice-model.json");
   return Voice.load(speech, {
     dir: modelDir(model),
     manifest: { files: model.files },

@@ -33,7 +33,11 @@ const assets = readdirSync(at("site"), { recursive: true, withFileTypes: true })
   .filter((path) => path !== "sw.js")
   .sort();
 const digest = createHash("sha256");
-for (const path of [...assets, "sw.js"]) digest.update(path).update(readFileSync(at(`site/${path}`)));
+// chemin et longueur avant chaque contenu : deux sites différents ne peuvent pas donner le même flux d'octets
+for (const path of [...assets, "sw.js"]) {
+  const content = readFileSync(at(`site/${path}`));
+  digest.update(`${path}\0${content.length}\0`).update(content);
+}
 const version = digest.digest("hex").slice(0, 12);
 const worker = readFileSync(at("site/sw.js"), "utf8");
 if (!worker.includes('"__VERSION__"') || !worker.includes('["__ASSETS__"]')) throw new Error("app/sw.js : repères de version ou de liste absents");

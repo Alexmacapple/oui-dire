@@ -1,7 +1,8 @@
 // Repris d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/rpc.ts au commit
 // 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Voir NOTICE à la racine du dépôt.
 // Modifications pour Ouï-dire : une erreur de l'autre extrémité (worker mort, message illisible) rejette les
-// appels en attente au lieu de les laisser sans réponse ; un envoi qui échoue ne laisse pas son appel en attente.
+// appels en attente au lieu de les laisser sans réponse, puis tout appel suivant ; un envoi qui échoue ne laisse
+// pas son appel en attente.
 
 // Method calls across postMessage (the page and the model worker). One side serves an object; the other calls its
 // methods and gets promises. Functions among the arguments (or as values of an options object) are passed as
@@ -42,6 +43,8 @@ class Peer {
   waiting = new Map<number, [(v: unknown) => void, (e: Error) => void]>();
   /** callbacks we passed, by id */
   callbacks = new Map<number, (...a: unknown[]) => unknown>();
+  /** l'erreur de la mort de l'autre extrémité : posée, plus rien ne répondra */
+  dead: Error | null = null;
 
   constructor(ep: Endpoint, target?: object) {
     this.ep = ep;
@@ -61,7 +64,10 @@ class Peer {
     // Côté page, un worker qui meurt (mémoire) ou une réponse illisible ne répondra jamais : rejeter ce qui attend,
     // pour que la transcription en échec devienne de l'arriéré au lieu de bloquer l'arrêt.
     const fail = (e: Event) => {
+      if (this.dead) return; // déjà mort : garder la première cause
       const error = new Error(`le moteur de transcription ne répond plus${(e as ErrorEvent).message ? ` : ${(e as ErrorEvent).message}` : ""}`);
+      // un appel fait après la mort serait sinon envoyé dans le vide et attendrait sans fin (logic-101)
+      this.dead = error;
       for (const [, reject] of this.waiting.values()) reject(error);
       this.waiting.clear();
     };
@@ -79,6 +85,7 @@ class Peer {
   request(msg: { t: "call"; method: string; args: unknown[] } | { t: "cb"; cb: number; args: unknown[] }): Promise<unknown> {
     const id = this.next++;
     return new Promise((res, rej) => {
+      if (this.dead) throw this.dead; // même erreur que les appels en cours au moment de la mort
       this.waiting.set(id, [res, rej]);
       try {
         this.ep.postMessage({ ...msg, id });
