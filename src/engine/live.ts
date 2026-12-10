@@ -6,7 +6,10 @@
 // - les relectures provisoires ne demandent plus l'horodatage des mots (moins de calcul sur un téléphone) ;
 // - le rééchantillonneur est exporté, pour que les fichiers importés passent par le même que le micro ;
 // - l'énoncé en cours de transcription définitive est gardé dans `committing` : il compte dans l'audio en attente
-//   (debug().queuedSeconds), et l'enregistreur sait ainsi jusqu'où le texte est acquis.
+//   (debug().queuedSeconds), et l'enregistreur sait ainsi jusqu'où le texte est acquis ;
+// - un échec de la transcription définitive n'est plus avalé : l'énoncé en échec et tout l'audio qui suit ne sont
+//   plus transcrits en direct (failedFrom marque où), ils restent de l'arriéré que le rattrapage transcrira depuis
+//   l'audio sauvegardé ; et l'arrêt se résout quand même.
 //
 // Transcription en direct du micro, sur le modèle du mode direct de simonw/cohere-transcribe-ui :
 // un détecteur d'activité vocale par énergie découpe la parole en énoncés ; l'énoncé ouvert est retranscrit
@@ -147,6 +150,11 @@ export class LiveSession {
   queue: QueuedUtterance[] = [];
   /** l'énoncé sorti de la file dont la transcription définitive est en cours */
   committing: QueuedUtterance | null = null;
+  /**
+   * le début (en échantillons) de l'énoncé dont la transcription définitive a échoué, ou null. Rien n'est plus
+   * validé ensuite : le texte acquis s'arrête là, sans trou ni doublon pour le rattrapage.
+   */
+  failedFrom: number | null = null;
   tentative = "";
   busy = false;
   level = 0;
@@ -254,7 +262,7 @@ export class LiveSession {
     const s = this.seg;
     if (!s) return;
     this.seg = null;
-    if (s.speech >= MIN_SPEECH_FRAMES) {
+    if (s.speech >= MIN_SPEECH_FRAMES && this.failedFrom === null) {
       this.queue.push({ audio: concat(s.frames), start: s.start, partial: this.tentative, continuing: this.continuing });
     }
     this.tentative = "";
@@ -272,7 +280,7 @@ export class LiveSession {
       if (e < best) { best = e; split = i + win / 2; }
     }
     split = Math.floor(split / FRAME) * FRAME;
-    this.queue.push({ audio: audio.slice(0, split), start: s.start, partial: this.tentative, continuing: this.continuing, forced: true });
+    if (this.failedFrom === null) this.queue.push({ audio: audio.slice(0, split), start: s.start, partial: this.tentative, continuing: this.continuing, forced: true });
     const restFrames = s.frames.slice(split / FRAME);
     this.seg = { frames: restFrames, start: s.start + split, speech: restFrames.length, silence: 0, lastPartialAt: 0, id: ++this.segId };
     this.tentative = "";
@@ -283,6 +291,7 @@ export class LiveSession {
     this.busy = true;
     try {
       for (;;) {
+        if (this.failedFrom !== null) break; // plus rien ne se transcrit en direct : c'est l'arriéré
         if (this.queue.length) {
           await this.commit(this.queue.shift()!);
         } else if (this.seg && this.seg.speech >= MIN_SPEECH_FRAMES && this.segLength() - this.seg.lastPartialAt >= PARTIAL_EVERY &&
@@ -306,7 +315,7 @@ export class LiveSession {
     } finally {
       this.busy = false;
     }
-    if (this.stopping && !this.queue.length) this.finish();
+    if (this.stopping && (!this.queue.length || this.failedFrom !== null)) this.finish();
   }
 
   async commit(u: QueuedUtterance) {
@@ -315,6 +324,12 @@ export class LiveSession {
     let r: ChunkResult;
     try {
       r = await this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true });
+    } catch (e) {
+      // l'énoncé n'est pas perdu : son audio est sauvegardé, il reste de l'arriéré à partir de son début
+      this.failedFrom = u.start;
+      this.queue = [];
+      this.tentative = "";
+      throw e;
     } finally {
       this.committing = null;
     }

@@ -1,9 +1,9 @@
 // L'enregistrement d'un morceau de séance : le micro, la transcription au fil de la parole, la sauvegarde par
 // tranches, le verrou qui réserve l'enregistrement à un seul onglet, et l'écran maintenu allumé.
 import { SAMPLE_RATE } from "./audio.ts";
-import { newPiece, newSession } from "./sessions.ts";
+import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
-import { putSession, saveSlice, toPcm16 } from "./store.ts";
+import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
 
@@ -15,11 +15,25 @@ export const RECORDING_LOCK = "oui-dire:enregistrement";
 
 const VIEW_EVERY_MS = 250;
 
+/** Un micro rendu muet (appel, Siri) plus longtemps que ce délai est tenu pour coupé. */
+export const MUTE_CUT_MS = 3000;
+
+/** Ce que l'écran d'enregistrement affiche quand le micro a été coupé par le système. */
+export const MICROPHONE_CUT = "Le micro a été coupé (appel, Siri ou autre app) : l'enregistrement s'est arrêté et ce qui a été capté est sauvegardé. Pour continuer, touchez « Reprendre l'enregistrement ».";
+
 /** Un autre onglet ou une autre fenêtre de l'app enregistre déjà. */
 export class BusyError extends Error {
   constructor() {
     super("un enregistrement est déjà en cours dans un autre onglet");
     this.name = "BusyError";
+  }
+}
+
+/** La séance à reprendre a changé ailleurs (reprise ou arrêt dans un autre onglet) : elle ne se reprend plus d'ici. */
+export class StaleSessionError extends Error {
+  constructor() {
+    super("cette séance a changé dans un autre onglet ou une autre fenêtre de l'app ; rouvrez-la pour voir où elle en est");
+    this.name = "StaleSessionError";
   }
 }
 
@@ -152,8 +166,12 @@ export type RecordingOptions = {
   onView: (view: RecordingView) => void;
 };
 
+/** Le message d'une erreur quelconque, même null ou sans message (certaines erreurs d'IndexedDB). */
+const messageOf = (error: unknown): string => (error as Error | null)?.message ?? String(error);
+
 export class Recording {
-  readonly session: Session;
+  /** la séance enregistrée ; pour une reprise, la fiche relue dans le stockage au démarrage */
+  session: Session;
   readonly piece: Piece;
   private live!: LiveSession;
   private release: () => void = () => {};
@@ -161,7 +179,6 @@ export class Recording {
   private readonly onView: (view: RecordingView) => void;
   private pending: Float32Array[] = [];
   private pendingSamples = 0;
-  private sliceIndex = 0;
   /** les écritures se suivent dans l'ordre : chacune attend la précédente */
   private writes: Promise<void> = Promise.resolve();
   private savedAt: number | null = null;
@@ -170,6 +187,13 @@ export class Recording {
   private lastViewAt = 0;
   private onStopProgress: ((progress: StopProgress) => void) | null = null;
   private stopTotal = 0;
+  /** la séance est enregistrée dans le stockage : les tranches peuvent s'écrire */
+  private ready = false;
+  /** la fin du morceau (arrêt, ou micro coupé), une fois commencée */
+  private ending: Promise<Session> | null = null;
+  private muteTimer: ReturnType<typeof setTimeout> | undefined;
+  /** une écriture ou la transcription a échoué (failure peut ensuite montrer la coupure du micro, qui n'en est pas une) */
+  private failed = false;
 
   private constructor(options: RecordingOptions) {
     const now = Date.now();
@@ -208,33 +232,82 @@ export class Recording {
       throw micError ?? new BusyError();
     }
     recording.release = release;
-    await putSession(structuredClone(recording.session)); // la séance existe dans le stockage dès le démarrage
+    try {
+      if (options.session) {
+        // la vue de l'appelant a pu vieillir : seule la fiche du stockage dit si la séance se reprend encore
+        const fresh = await getSession(options.session.id);
+        if (!fresh || sessionState(fresh) !== "interrupted" || backlogSeconds(fresh) > 0) throw new StaleSessionError();
+        recording.session = structuredClone(fresh);
+        recording.session.pieces.push(recording.piece);
+      }
+      await savePiece(structuredClone(recording.session), recording.piece.id); // la séance existe dans le stockage dès le démarrage
+    } catch (error) {
+      // rien ne doit rester tenu : ni le verrou (sinon BusyError à chaque essai, suppressions bloquées), ni le micro
+      release();
+      void live.stop();
+      throw error;
+    }
+    recording.ready = true;
+    recording.watchMicrophone();
     recording.screen.start();
     recording.emit();
     return recording;
   }
 
-  /** Arrête le micro, transcrit ce qui attend encore (l'arriéré), valide la séance. onProgress suit le rattrapage. */
-  async stop(onProgress?: (progress: StopProgress) => void): Promise<Session> {
-    await this.screen.stop();
-    const finished = this.live.stop(); // clôt l'énoncé ouvert et le met dans la file
-    this.flush(); // l'audio est en sécurité avant le rattrapage, qui peut durer
-    this.stopTotal = this.live.debug().queuedSeconds;
-    this.onStopProgress = onProgress ?? null;
-    this.reportStop();
+  /**
+   * Arrête le micro, transcrit ce qui attend encore (l'arriéré), valide la séance. onProgress suit le rattrapage.
+   * Si le micro a déjà été coupé par le système, rend la fin déjà engagée (le morceau est alors « interrompu »).
+   */
+  stop(onProgress?: (progress: StopProgress) => void): Promise<Session> {
+    this.ending ??= this.end("done", onProgress);
+    return this.ending;
+  }
+
+  /** Clôt le morceau dans l'état donné : l'audio capté est sauvegardé, le texte en attente transcrit, le verrou rendu. */
+  private async end(state: "done" | "interrupted", onProgress?: (progress: StopProgress) => void): Promise<Session> {
+    clearTimeout(this.muteTimer);
     try {
+      await this.screen.stop();
+      const finished = this.live.stop(); // clôt l'énoncé ouvert et le met dans la file
+      this.flush(); // l'audio est en sécurité avant le rattrapage, qui peut durer
+      this.stopTotal = this.live.debug().queuedSeconds;
+      this.onStopProgress = onProgress ?? (() => {});
+      this.reportStop();
       await finished;
-      this.piece.state = "done";
+      await this.writes; // les tranches en route sont écrites ou refusées : savedSeconds ne compte que les écrites
+      this.piece.state = state;
+      // sans échec du moteur, tout l'audio sauvegardé est transcrit ; sinon, la suite reste de l'arriéré à rattraper
       this.syncText();
-      this.piece.transcribedSeconds = this.piece.savedSeconds;
       this.piece.endedAt = Date.now();
       this.save();
       await this.writes;
-      if (this.failure) throw new Error(this.failure);
+      if (this.failed) throw new Error(this.failure ?? "échec");
     } finally {
       this.release();
     }
     return this.session;
+  }
+
+  /** Un appel, Siri ou une autre app peuvent couper le micro : le morceau est alors clos « interrompu », reprenable. */
+  private watchMicrophone(): void {
+    const track = this.live.stream?.getAudioTracks()[0];
+    if (!track) return;
+    const cut = () => {
+      if (this.ending) return;
+      this.failure = MICROPHONE_CUT;
+      this.emit();
+      this.ending = this.end("interrupted");
+      this.ending.catch((error: unknown) => {
+        this.failure = `La sauvegarde a échoué : ${messageOf(error)}`;
+        this.emit();
+      });
+    };
+    track.addEventListener("ended", cut);
+    track.addEventListener("mute", () => {
+      clearTimeout(this.muteTimer);
+      this.muteTimer = setTimeout(cut, MUTE_CUT_MS);
+    });
+    track.addEventListener("unmute", () => clearTimeout(this.muteTimer));
   }
 
   view(): RecordingView {
@@ -259,7 +332,10 @@ export class Recording {
 
   private onLive(tentative: string, error: unknown): void {
     this.tentative = tentative;
-    if (error) this.failure = `La transcription a échoué : ${(error as Error).message ?? error}`;
+    if (error) {
+      this.failed = true;
+      this.failure = `La transcription a échoué : ${messageOf(error)}`;
+    }
     if (this.onStopProgress) {
       this.syncText();
       this.save(); // pendant le rattrapage, le texte acquis est validé au fur et à mesure
@@ -278,34 +354,41 @@ export class Recording {
   }
 
   /** Le texte acquis et la position jusqu'où l'audio est transcrit, reportés dans la fiche du morceau. */
-  private syncText(): void {
-    this.piece.segments = this.live.finals.map(({ start, end, text }) => ({ start, end, text }));
+  private syncText(piece: Piece = this.piece): void {
+    piece.segments = this.live.finals.map(({ start, end, text }) => ({ start, end, text }));
     // tout ce qui précède le premier énoncé en attente est transcrit (ou était du silence) ; le premier en attente
-    // est celui dont la transcription est en cours, sinon la tête de la file, sinon l'énoncé encore ouvert
-    const firstPending = this.live.committing?.start ?? this.live.queue[0]?.start ?? this.live.seg?.start;
+    // est celui dont la transcription a échoué (rien n'est validé après lui), sinon celui dont la transcription est
+    // en cours, sinon la tête de la file, sinon l'énoncé encore ouvert
+    const firstPending = this.live.failedFrom ?? this.live.committing?.start ?? this.live.queue[0]?.start ?? this.live.seg?.start;
     // rien en attente : tout l'audio sauvegardé est acquis
-    this.piece.transcribedSeconds = firstPending === undefined ? this.piece.savedSeconds : Math.min(this.piece.savedSeconds, firstPending / SAMPLE_RATE);
+    piece.transcribedSeconds = firstPending == null ? piece.savedSeconds : Math.min(piece.savedSeconds, firstPending / SAMPLE_RATE);
   }
 
   /** Valide dans le stockage l'audio accumulé depuis la dernière tranche, avec la fiche de la séance. */
   private flush(): void {
-    if (!this.pendingSamples) return;
-    const audio = concat(this.pending, this.pendingSamples);
+    if (!this.pendingSamples || !this.ready) return;
+    const pcm = toPcm16(concat(this.pending, this.pendingSamples));
     this.pending = [];
     this.pendingSamples = 0;
-    const index = this.sliceIndex++;
-    this.piece.savedSeconds += audio.length / SAMPLE_RATE;
-    this.piece.slices = this.sliceIndex;
-    this.piece.endedAt = Date.now();
-    this.syncText();
-    const snapshot = structuredClone(this.session);
-    this.write(() => saveSlice(snapshot, this.piece.id, index, toPcm16(audio)));
+    this.write(async () => {
+      // la tranche n'est comptée dans le morceau qu'une fois écrite : une écriture refusée ne laisse pas un
+      // arriéré fantôme (de l'audio compté mais absent du stockage), et la tranche suivante reprend son rang
+      const snapshot = structuredClone(this.session);
+      const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
+      const index = piece.slices;
+      piece.savedSeconds += pcm.length / SAMPLE_RATE;
+      piece.slices = index + 1;
+      piece.endedAt = Date.now();
+      this.syncText(piece);
+      await saveSlice(snapshot, piece.id, index, pcm);
+      Object.assign(this.piece, { savedSeconds: piece.savedSeconds, slices: piece.slices, endedAt: piece.endedAt });
+      this.syncText();
+    });
   }
 
-  /** Valide la fiche de la séance seule. */
+  /** Valide le morceau dans la fiche de la séance, sans tranche ; la copie est prise au moment d'écrire. */
   private save(): void {
-    const snapshot = structuredClone(this.session);
-    this.write(() => putSession(snapshot));
+    this.write(() => savePiece(structuredClone(this.session), this.piece.id));
   }
 
   private write(action: () => Promise<void>): void {
@@ -314,9 +397,10 @@ export class Recording {
         this.savedAt = Date.now();
       },
       (error: unknown) => {
-        this.failure = (error as Error)?.name === "QuotaExceededError"
+        this.failed = true;
+        this.failure = (error as Error | null)?.name === "QuotaExceededError"
           ? "Plus de place sur ce téléphone : ce qui se dit maintenant n'est plus sauvegardé. Arrêtez l'enregistrement, puis supprimez l'audio d'anciennes séances ou libérez de l'espace."
-          : `La sauvegarde a échoué : ${(error as Error).message ?? error}`;
+          : `La sauvegarde a échoué : ${messageOf(error)}`;
         this.emit();
       },
     );

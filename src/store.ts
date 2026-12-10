@@ -19,11 +19,18 @@ function settled<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-function committed(transaction: IDBTransaction): Promise<void> {
+/**
+ * La fin d'une transaction. Quand une requête échoue (le quota dépassé arrive ainsi), son événement « error »
+ * remonte à la transaction alors que transaction.error vaut encore null : l'erreur est celle de la requête. Le
+ * rejet garde donc son nom (QuotaExceededError). Une promesse ne se rejette qu'une fois : l'abandon qui suit
+ * l'erreur ne change rien.
+ */
+export function committed(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
+    const failure = () => new Error("écriture abandonnée par le navigateur");
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error ?? new Error("écriture abandonnée par le navigateur"));
+    transaction.onerror = (event) => reject((event?.target as IDBRequest | IDBTransaction | null)?.error ?? transaction.error ?? failure());
+    transaction.onabort = () => reject(transaction.error ?? failure());
   });
 }
 
@@ -96,13 +103,51 @@ export async function amendSession(id: string, change: (stored: Session) => void
   return stored ?? null;
 }
 
-/** Écrit une tranche d'audio et la fiche de la séance qui la compte, dans la même transaction. */
-export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
+/**
+ * La fiche à écrire pour celui qui écrit un morceau (l'enregistreur, l'import) : la fiche stockée, où seul ce
+ * morceau est remplacé (ou ajouté). Le reste (noms et identification des locuteurs, autres morceaux) a pu être
+ * changé par un autre onglet depuis que l'écrivain a copié la séance : cela n'est pas défait. Sans fiche stockée
+ * (première écriture), la séance de l'écrivain est écrite telle quelle.
+ */
+export function withPiece(stored: Session | null, mine: Session, pieceId: string): Session {
+  const piece = mine.pieces.find((candidate) => candidate.id === pieceId);
+  if (!stored || !piece) return mine;
+  const at = stored.pieces.findIndex((candidate) => candidate.id === pieceId);
+  if (at === -1) stored.pieces.push(piece);
+  else stored.pieces[at] = piece;
+  return stored;
+}
+
+/** Écrit le morceau pieceId de la séance, et, si elle est donnée, une tranche de son audio, dans la même transaction. */
+async function writePiece(session: Session, pieceId: string, slice?: { index: number; pcm: Int16Array }): Promise<void> {
   const db = await database();
   const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
-  transaction.objectStore(SLICES).put(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), [session.id, pieceId, index]);
-  transaction.objectStore(SESSIONS).put(session);
-  await committed(transaction);
+  const done = committed(transaction);
+  const sessions = transaction.objectStore(SESSIONS);
+  let stored: { schema?: number } | undefined;
+  try {
+    stored = await settled(sessions.get(session.id));
+  } catch (error) {
+    await done; // l'erreur de la transaction, si elle en a une, dit mieux ce qui s'est passé
+    throw error;
+  }
+  // la lecture d'abord, les écritures ensuite : un refus d'écriture (quota) arrive par la transaction, avec son nom
+  if (slice) {
+    const { index, pcm } = slice;
+    transaction.objectStore(SLICES).put(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), [session.id, pieceId, index]);
+  }
+  sessions.put(withPiece(stored ? migrate(stored).session : null, session, pieceId));
+  await done;
+}
+
+/** Écrit une tranche d'audio et le morceau qui la compte, dans la même transaction (voir withPiece). */
+export function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
+  return writePiece(session, pieceId, { index, pcm });
+}
+
+/** Écrit le morceau pieceId de la séance sans toucher au reste de la fiche stockée (voir withPiece). */
+export function savePiece(session: Session, pieceId: string): Promise<void> {
+  return writePiece(session, pieceId);
 }
 
 const pieceRange = (sessionId: string, pieceId: string) => IDBKeyRange.bound([sessionId, pieceId, 0], [sessionId, pieceId, Infinity]);

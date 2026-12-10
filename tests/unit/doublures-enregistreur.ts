@@ -1,0 +1,165 @@
+// Doublures pour tester l'enregistreur (src/recorder.ts) sous Node : un stockage en mémoire à la place
+// d'IndexedDB, et le vrai moteur en direct (src/engine/live.ts) branché sur un faux moteur de transcription, sans
+// micro. installDoubles() détourne les imports de src/store.ts et src/transcription.ts faits depuis src/ vers ce
+// fichier ; les autres imports, y compris ceux de ce fichier, restent les vrais modules.
+import { registerHooks } from "node:module";
+import { LiveSession } from "../../src/engine/live.ts";
+import type { LiveOptions } from "../../src/engine/live.ts";
+import type { ChunkResult, ChunkTranscriber, TranscribeOptions } from "../../src/engine/types.ts";
+import { migrate } from "../../src/sessions.ts";
+import type { Session } from "../../src/sessions.ts";
+
+export const SAMPLE_RATE = 16_000;
+
+/** L'état du faux stockage, que les tests lisent et pilotent. */
+export const storage = {
+  sessions: new Map<string, Session>(),
+  /** clé : séance/morceau/rang ; valeur : nombre d'échantillons */
+  slices: new Map<string, number>(),
+  /** erreurs à lever, dans l'ordre, par les prochaines écritures de tranche (undefined : écriture normale) */
+  sliceFailures: [] as unknown[],
+  /** erreur à lever par la prochaine écriture de fiche sans tranche */
+  pieceFailure: undefined as unknown,
+  sliceCalls: 0,
+  reset(): void {
+    this.sessions.clear();
+    this.slices.clear();
+    this.sliceFailures = [];
+    this.pieceFailure = undefined;
+    this.sliceCalls = 0;
+  },
+};
+
+const copy = <T>(value: T): T => structuredClone(value);
+
+/** La fiche stockée où seul le morceau de l'écrivain est remplacé (même règle que withPiece dans src/store.ts,
+ * recopiée ici pour que ces doublures servent aussi à rejouer les tests sur l'ancien code). */
+function withPiece(stored: Session | null, mine: Session, pieceId: string): Session {
+  const piece = mine.pieces.find((candidate) => candidate.id === pieceId);
+  if (!stored || !piece) return mine;
+  const at = stored.pieces.findIndex((candidate) => candidate.id === pieceId);
+  if (at === -1) stored.pieces.push(piece);
+  else stored.pieces[at] = piece;
+  return stored;
+}
+
+// --- le faux src/store.ts (mêmes noms d'export que le vrai, anciens compris) ---
+
+export async function getSession(id: string): Promise<Session | null> {
+  const stored = storage.sessions.get(id);
+  return stored ? migrate(copy(stored)).session : null;
+}
+
+function pieceFailure(): void {
+  if (storage.pieceFailure === undefined) return;
+  const error = storage.pieceFailure;
+  storage.pieceFailure = undefined;
+  throw error;
+}
+
+/** L'ancienne écriture de l'enregistreur (fiche entière), gardée pour rejouer les tests sur l'ancien code. */
+export async function putSession(session: Session): Promise<void> {
+  pieceFailure();
+  storage.sessions.set(session.id, copy(session));
+}
+
+export async function savePiece(session: Session, pieceId: string): Promise<void> {
+  pieceFailure();
+  storage.sessions.set(session.id, withPiece(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId));
+}
+
+export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
+  storage.sliceCalls++;
+  if (storage.sliceFailures.length) {
+    const error = storage.sliceFailures.shift();
+    if (error !== undefined) throw error;
+  }
+  storage.slices.set(`${session.id}/${pieceId}/${index}`, pcm.length);
+  storage.sessions.set(session.id, withPiece(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId));
+}
+
+export function toPcm16(audio: Float32Array): Int16Array {
+  return new Int16Array(audio.length);
+}
+
+// --- le faux src/transcription.ts ---
+
+/** Une piste de micro dont le test déclenche les événements (ended, mute, unmute). */
+export class FakeTrack extends EventTarget {}
+
+/** Le faux moteur : la transcription définitive (timestamps) passe par commits, que le test peut faire échouer ou retenir. */
+export class FakeEngine implements ChunkTranscriber {
+  /** pour chaque transcription définitive : rendre ce texte, lever cette erreur, ou attendre cette promesse */
+  commits: (string | Error | Promise<ChunkResult>)[] = [];
+  committed = 0;
+  async transcribeChunk(_audio: Float32Array, options?: TranscribeOptions): Promise<ChunkResult> {
+    if (!options?.timestamps) return { text: "" }; // relecture provisoire
+    this.committed++;
+    const next = this.commits.shift() ?? "bonjour";
+    if (next instanceof Error) throw next;
+    if (typeof next !== "string") return next;
+    return { text: next, words: [] };
+  }
+}
+
+/** Les moteurs en direct créés par l'enregistreur, le dernier en fin de liste. */
+export const lives: LiveSession[] = [];
+export const track = new FakeTrack();
+
+export function transcribeStream(speech: ChunkTranscriber, options: Omit<LiveOptions, "language"> & { language?: string }): LiveSession {
+  const live = new LiveSession(speech, { ...options, language: options.language ?? "fr" });
+  live.start = async () => {
+    live.running = true; // pas de micro : le test donne l'audio par live.ingest
+    live.stream = { getAudioTracks: () => [track], getTracks: () => [] } as unknown as MediaStream;
+  };
+  lives.push(live);
+  return live;
+}
+
+// --- le navigateur ---
+
+/** Les verrous Web Locks tenus en ce moment. */
+export const heldLocks = new Set<string>();
+
+function installNavigator(): void {
+  const locks = {
+    request(name: string, _options: unknown, callback: (lock: unknown) => unknown): Promise<unknown> {
+      if (heldLocks.has(name)) return Promise.resolve(callback(null));
+      heldLocks.add(name);
+      return Promise.resolve(callback({ name })).finally(() => heldLocks.delete(name));
+    },
+    async query() {
+      return { held: [...heldLocks].map((name) => ({ name })) };
+    },
+  };
+  Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true });
+  Object.defineProperty(globalThis, "document", {
+    value: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} },
+    configurable: true,
+  });
+}
+
+/** Détourne store.ts et transcription.ts pour les modules de src/, et installe le faux navigateur. */
+export function installDoubles(): void {
+  const self = import.meta.url;
+  registerHooks({
+    resolve(specifier, context, next) {
+      const resolved = next(specifier, context);
+      if (context.parentURL?.includes("/src/") && /\/src\/(store|transcription)\.ts$/.test(resolved.url)) return { ...resolved, url: self };
+      return resolved;
+    },
+  });
+  installNavigator();
+}
+
+/** De l'audio : une voix (sinusoïde) ou du silence, en secondes. */
+export const voice = (seconds: number): Float32Array => Float32Array.from({ length: Math.round(seconds * SAMPLE_RATE) }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / SAMPLE_RATE));
+export const silence = (seconds: number): Float32Array => new Float32Array(Math.round(seconds * SAMPLE_RATE));
+
+/** Donne l'audio au moteur en direct par paquets de 2048 échantillons, comme le worklet du micro. */
+export function feed(live: LiveSession, audio: Float32Array): void {
+  for (let offset = 0; offset < audio.length; offset += 2048) live.ingest(audio.subarray(offset, offset + 2048));
+}
+
+/** Laisse passer les promesses et les minuteries en attente. */
+export const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));

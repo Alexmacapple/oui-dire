@@ -11,7 +11,7 @@ import type { ImportStep } from "./import.ts";
 import { speakersEnabled } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
-import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold } from "./recorder.ts";
+import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
 import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
@@ -51,14 +51,14 @@ const dockHint = element<HTMLParagraphElement>("dock-hint");
 const audio = element<HTMLAudioElement>("player-audio");
 const position = element<HTMLInputElement>("player-position");
 const wakeWarning = element<HTMLParagraphElement>("wake-warning");
-// Pas de rôle alert : si le navigateur refuse le Wake Lock, l'alerte reste affichée tout l'enregistrement, et
-// #failure doit rester la seule alerte de la page. Le message est annoncé une fois, par l'annonceur poli.
-wakeWarning.removeAttribute("role");
+// Pas de rôle alert (voir app/index.html) : si le navigateur refuse le Wake Lock, l'alerte reste affichée tout
+// l'enregistrement, et #failure doit rester la seule alerte de la page. Le message est annoncé une fois, par l'annonceur poli.
 const WAKE_WARNING = "L'écran n'est pas maintenu allumé\u00a0: s'il s'éteint, l'enregistrement s'arrête. Touchez l'écran de temps en temps, ou réglez Luminosité et affichage, Verrouillage automatique sur Jamais.";
 wakeWarning.textContent = WAKE_WARNING;
 
 const HINT_LOADING = "Disponible dès que le modèle est chargé.";
 const HINT_DOWNLOADING = "Disponible dès la fin du téléchargement.";
+const HINT_NO_MODEL = "Indisponible : le modèle n'est pas sur ce téléphone. Les séances restent lisibles.";
 /** posé une fois le modèle chargé : s'il manque ensuite, c'est que le navigateur l'a effacé */
 const MODEL_READY_KEY = "oui-dire:modele-pret";
 const HINT_READY = "Rien ne quitte ce téléphone.";
@@ -71,6 +71,12 @@ let recording: Recording | null = null;
 let starting = false;
 /** le modèle n'est pas sur l'appareil : l'écran de premier lancement s'impose jusqu'à la fin du téléchargement */
 let firstLaunch = false;
+const retry = element<HTMLButtonElement>("retry");
+/** le modèle manque et n'a pas pu être téléchargé, mais des séances existent : elles restent lisibles, l'enregistrement
+ * reste indisponible, et ce message d'échec reste affiché, avec « Réessayer », sur tous les écrans */
+let modelFailure: string | null = null;
+/** l'échec de la fin d'une séance, à montrer sur l'écran de la séance : la navigation qui y mène efface l'alerte */
+let stopFailure: string | null = null;
 let stopping = false;
 let shown: ViewName = "home";
 let audioUrl: string | null = null;
@@ -87,8 +93,14 @@ function megabytes(bytes: number): string {
   return (bytes / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
 }
 
+/** le contenu de l'alerte affichée, pour ne pas la réécrire (et la faire réannoncer) quand il ne change pas */
+let failureShown = "";
+
 /** Affiche l'alerte générale : une phrase, suivie s'il y a lieu des étapes numérotées pour s'en sortir. */
 function showFailure(message: string, steps: string[] = []): void {
+  const key = JSON.stringify([message, steps]);
+  if (!failure.hidden && key === failureShown) return; // l'enregistrement la redemande à chaque rafraîchissement
+  failureShown = key;
   const list = document.createElement("ol");
   list.append(...steps.map((step) => {
     const item = document.createElement("li");
@@ -96,6 +108,7 @@ function showFailure(message: string, steps: string[] = []): void {
     return item;
   }));
   failure.replaceChildren(message, ...(steps.length > 0 ? [list] : []));
+  if (modelFailure) failure.append(retry); // sans modèle, le moyen de le retélécharger reste sous la main
   failure.hidden = false;
 }
 
@@ -148,7 +161,7 @@ function show(view: ViewName, title: string, focus: boolean): void {
     stopConfirm.hidden = true;
     stopAsk.setAttribute("aria-expanded", "false");
   }
-  dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : view === "first" ? HINT_DOWNLOADING : HINT_LOADING;
+  dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : modelFailure ? HINT_NO_MODEL : view === "first" ? HINT_DOWNLOADING : HINT_LOADING;
   document.title = `${title} - Ouï-dire`;
   if (view !== "session") releaseAudio();
   if (changed && focus) {
@@ -486,6 +499,9 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   // De l'audio sauvegardé pas encore transcrit (séance interrompue, fichier importé) : le transcrire d'abord.
   // Une séance interrompue ne propose de reprendre qu'ensuite ; une séance terminée ne se prolonge pas.
   const late = state !== "recording" && backlogSeconds(session) > 0;
+  // L'autre onglet qui transcrivait a pu finir ou être fermé : chaque ouverture de l'écran par l'utilisateur
+  // retente. Pas les rendus qui suivent un rattrapage (focus faux), sinon un verrou encore tenu ferait boucler.
+  if (focus) caughtUpElsewhere.delete(session.id);
   if (late && speech) void runCatchUp(session);
   renderSessionCatchUp(session);
   element("resume").hidden = !(state === "interrupted" && !late && speech !== null);
@@ -746,6 +762,8 @@ function renderRecording(view: RecordingView): void {
   element("final-text").textContent = view.text;
   element("tentative-text").textContent = view.tentative;
   if (view.failure) showFailure(view.failure);
+  // micro coupé par le système : le morceau est déjà clos « interrompu », l'écran d'enregistrement n'a plus lieu d'être
+  if (view.failure === MICROPHONE_CUT && recording && !stopping) queueMicrotask(() => void stopRecording());
 }
 
 function renderCatchUp({ remainingSeconds, totalSeconds }: StopProgress): void {
@@ -816,14 +834,21 @@ async function stopRecording(): Promise<void> {
   announce("Enregistrement arrêté. Fin de la transcription en cours.");
   try {
     await current.stop(renderCatchUp);
-    announce("Séance terminée et sauvegardée.");
+    if (current.view().failure === MICROPHONE_CUT) {
+      justStopped = null; // la séance est interrompue, pas terminée : le message reste sous les yeux, avec la reprise
+      stopFailure = MICROPHONE_CUT;
+    } else {
+      announce("Séance terminée et sauvegardée.");
+      justStopped = current.session.id; // la proposition « terminée et sauvegardée » ne vaut que si c'est vrai
+    }
   } catch (error) {
-    showFailure(`La fin de la séance a échoué : ${(error as Error).message}. Ce qui était déjà sauvegardé est conservé.`);
+    justStopped = null;
+    stopFailure = `La fin de la séance a échoué : ${(error as Error).message}. Ce qui était déjà sauvegardé est conservé.`;
+    showFailure(stopFailure);
   } finally {
     recording = null;
     stopping = false;
   }
-  justStopped = current.session.id;
   navigate(`#seance/${encodeURIComponent(current.session.id)}`);
 }
 
@@ -854,6 +879,10 @@ async function renderRoute(focus: boolean): Promise<void> {
     show("first", "Première ouverture", focus); // nulle part où aller tant que le modèle n'est pas là
     return;
   }
+  // ce que la navigation vient d'effacer et qui doit rester sous les yeux
+  if (stopFailure) showFailure(stopFailure);
+  else if (modelFailure) showFailure(modelFailure);
+  stopFailure = null;
   const route = parseRoute();
   try {
     if (route.view === "session") await renderSession(route.id, focus);
@@ -912,17 +941,26 @@ async function boot(): Promise<void> {
   } catch (error) {
     status.textContent = "Le modèle n'a pas pu être chargé.";
     const reason = error as Error;
-    showFailure(reason.name === "IntegrityError"
+    const message = reason.name === "IntegrityError"
       ? `Un fichier du modèle a été refusé : il ne correspond pas au manifeste (${reason.message}).`
       : reason.name === "QuotaExceededError"
         ? "Le modèle n'a pas pu être enregistré : il n'y a plus assez de place sur ce téléphone. Libérez environ 400 Mo, puis réessayez."
         : firstLaunch
           ? `Le téléchargement du modèle s'est interrompu (${reason.message}). Vérifiez la connexion, puis réessayez : ce qui est déjà téléchargé est gardé.`
-          : `Chargement impossible : ${reason.message}`);
+          : `Chargement impossible : ${reason.message}`;
     element("download-caption").textContent = "Téléchargement interrompu.";
-    element("retry").hidden = !firstLaunch;
+    retry.hidden = !firstLaunch;
     await awake?.stop();
     element("first-awake").hidden = true;
+    // Le modèle manque (effacé, jamais conservé) et le réseau fait défaut : les séances déjà enregistrées sont
+    // intactes et doivent rester lisibles, copiables, partageables. Sans séance, l'écran de premier lancement reste.
+    if (firstLaunch && (await listSessions().catch(() => ({ sessions: [] }))).sessions.length > 0) {
+      modelFailure = message;
+      firstLaunch = false;
+      await renderRoute(true); // l'accueil, l'alerte et « Réessayer » ; le bouton d'enregistrement reste désactivé
+    } else {
+      showFailure(message);
+    }
     return;
   }
   await awake?.stop();
