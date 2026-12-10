@@ -76,6 +76,10 @@ const withAudio = (id: string, state: "interrupted" | "done") => ({
     segments: [{ start: 0, end: 3, text: "Bonjour à tous." }, { start: 3.2, end: 6, text: "Bonjour." }] }],
 });
 
+// page.route doit retenir le modèle de voix : sous WebKit, une requête servie par le service worker lui échappe
+test.describe("modèle de voix retenu", () => {
+  test.use({ serviceWorkers: "block" });
+
 test("pendant l'identification : pas de reprise de cette séance, et une autre séance n'en porte aucune trace", async ({ page }) => {
   test.setTimeout(180_000);
   // Arrange : le calcul reste bloqué au chargement du modèle de voix tant que le test ne le libère pas
@@ -127,6 +131,7 @@ test("pendant l'identification : pas de reprise de cette séance, et une autre s
   await expect(resume).toBeEnabled();
   const other = (await storedSessions(page)).find((session) => session.id === "autre")!;
   expect(other.speakers, "l'autre séance n'a pas été étiquetée").toBe(false);
+});
 });
 
 test("fin de l'identification lancée au clavier : le focus passe au bouton qui remplace « Identifier »", async ({ page }) => {
