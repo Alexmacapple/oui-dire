@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Maquette : enregistrement en cours - Ouï-dire</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="../../app/style.css">
+</head>
+<body>
+  <header class="recording-band on-mark">
+    <div class="recording-band__row" role="status">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+      <span>Enregistrement en cours</span>
+    </div>
+  </header>
+
+  <main>
+    <h1 class="visually-hidden">Séance du jeudi 10 décembre, 10 h 02</h1>
+    <p class="clock figures" role="timer" aria-label="Durée enregistrée : 42 minutes 17 secondes">00:42:17</p>
+    <p class="clock-caption">Écran maintenu allumé · sauvegardé il y a 3 s</p>
+
+    <p class="lag">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      Transcription en retard de 12 s
+    </p>
+
+    <section class="transcript" aria-labelledby="transcript-title" lang="fr">
+      <h2 id="transcript-title" class="visually-hidden">Texte</h2>
+      <p>Sur le deuxième point, je propose qu'on parte de la version de novembre et qu'on ne rouvre pas le débat sur le périmètre.</p>
+      <p>D'accord, mais il faut quand même trancher la question des formulaires, parce que l'équipe attend une réponse depuis trois semaines. <span class="tentative">Si on décide aujourd'hui, la recette peut commencer</span></p>
+    </section>
+  </main>
+
+  <div class="dock">
+    <div class="dock__inner">
+      <button class="record-button record-button--stop" type="button" aria-describedby="stop-hint">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="5" y="5" width="14" height="14" rx="1"/></svg>
+        <span>Maintenir pour arrêter</span>
+      </button>
+      <p class="dock__hint" id="stop-hint">Un appui bref ne fait rien : maintenir une seconde.</p>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,392 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T09:14:53+01:00",
+  "title": "Design System: Ouï-dire",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papier blanc froid",
+        "canonical": "#fbfcfb",
+        "tonalRamp": [
+          "#232923",
+          "#3b4c3b",
+          "#536e53",
+          "#6c906c",
+          "#8da98d",
+          "#afc1af",
+          "#d1d9d1",
+          "#f2f3f2"
+        ]
+      },
+      "paper-shade": {
+        "role": "neutral",
+        "displayName": "Papier ombré",
+        "canonical": "#edf1ee",
+        "tonalRamp": [
+          "#242925",
+          "#3c4b40",
+          "#546d5b",
+          "#6e8d76",
+          "#8ea795",
+          "#b0c0b4",
+          "#d2d8d4",
+          "#f2f3f2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#14201b",
+        "tonalRamp": [
+          "#212b27",
+          "#365146",
+          "#4a7764",
+          "#619b83",
+          "#84b29f",
+          "#a9c7bb",
+          "#cfdbd6",
+          "#f1f3f2"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Encre atténuée",
+        "canonical": "#4a5a53",
+        "tonalRamp": [
+          "#242827",
+          "#3e4944",
+          "#576a62",
+          "#718a7f",
+          "#91a59c",
+          "#b2beb9",
+          "#d3d8d5",
+          "#f2f3f2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Filet",
+        "canonical": "#c5cfc9",
+        "tonalRamp": [
+          "#242826",
+          "#3e4942",
+          "#576a5f",
+          "#728a7b",
+          "#91a499",
+          "#b2beb7",
+          "#d3d8d5",
+          "#f2f3f2"
+        ]
+      },
+      "board": {
+        "role": "primary",
+        "displayName": "Vert bouteille, le carton",
+        "canonical": "#0f4a38",
+        "tonalRamp": [
+          "#18352c",
+          "#1c6b53",
+          "#21a179",
+          "#2ad19e",
+          "#58ddb5",
+          "#8ce4c9",
+          "#c4e6dc",
+          "#f0f5f3"
+        ]
+      },
+      "board-deep": {
+        "role": "primary",
+        "displayName": "Vert profond, carton pressé",
+        "canonical": "#0a3528",
+        "tonalRamp": [
+          "#17352c",
+          "#1a6c54",
+          "#1fa27b",
+          "#28d3a0",
+          "#56dfb6",
+          "#8be5ca",
+          "#c4e7dc",
+          "#f0f5f3"
+        ]
+      },
+      "on-board": {
+        "role": "neutral",
+        "displayName": "Blanc carton",
+        "canonical": "#f3f7f4",
+        "tonalRamp": [
+          "#222b24",
+          "#374f3d",
+          "#4d7457",
+          "#659771",
+          "#87af91",
+          "#abc5b1",
+          "#d0dad3",
+          "#f2f3f2"
+        ]
+      },
+      "on-board-soft": {
+        "role": "neutral",
+        "displayName": "Vert pâle",
+        "canonical": "#bcd3c8",
+        "tonalRamp": [
+          "#222b26",
+          "#375044",
+          "#4d7561",
+          "#64987f",
+          "#86b09c",
+          "#aac6b9",
+          "#d0dad5",
+          "#f1f3f2"
+        ]
+      },
+      "mark": {
+        "role": "secondary",
+        "displayName": "Vermillon, le jour marqué",
+        "canonical": "#c8321e",
+        "tonalRamp": [
+          "#361a16",
+          "#702117",
+          "#a82a19",
+          "#db3721",
+          "#e56251",
+          "#e99387",
+          "#e8c7c2",
+          "#f5f0f0"
+        ]
+      },
+      "mark-deep": {
+        "role": "secondary",
+        "displayName": "Vermillon profond",
+        "canonical": "#9f2514",
+        "tonalRamp": [
+          "#371915",
+          "#722015",
+          "#ab2816",
+          "#df341c",
+          "#e9604d",
+          "#eb9185",
+          "#e9c6c1",
+          "#f5f0ef"
+        ]
+      },
+      "mark-wash": {
+        "role": "secondary",
+        "displayName": "Vermillon lavé",
+        "canonical": "#fbe9e5",
+        "tonalRamp": [
+          "#361c16",
+          "#6f2717",
+          "#a7331a",
+          "#da4322",
+          "#e46c51",
+          "#e89988",
+          "#e8c9c2",
+          "#f5f1f0"
+        ]
+      },
+      "on-mark": {
+        "role": "neutral",
+        "displayName": "Blanc pur",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#434343",
+          "#616161",
+          "#7e7e7e",
+          "#9b9b9b",
+          "#b8b8b8",
+          "#d5d5d5",
+          "#f2f2f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "clock": {
+        "displayName": "Minuteur",
+        "purpose": "Durée écoulée de l'enregistrement, Barlow Condensed 600, chiffres tabulaires."
+      },
+      "leaf-day": {
+        "displayName": "Jour de la feuille",
+        "purpose": "Jour du mois du bloc-date de page."
+      },
+      "figure": {
+        "displayName": "Chiffre",
+        "purpose": "Jour des lignes de séance, taille du téléchargement."
+      },
+      "wordmark": {
+        "displayName": "Nom",
+        "purpose": "« Ouï-dire » dans l'en-tête."
+      },
+      "headline": {
+        "displayName": "Titre de page",
+        "purpose": "h1, police du système."
+      },
+      "title": {
+        "displayName": "Titre de section",
+        "purpose": "h2, bandeau, bouton d'enregistrement."
+      },
+      "body": {
+        "displayName": "Corps",
+        "purpose": "Texte courant, 68 caractères au plus."
+      },
+      "transcript": {
+        "displayName": "Transcription",
+        "purpose": "Texte des séances."
+      },
+      "label": {
+        "displayName": "Méta",
+        "purpose": "Heure, indications, légendes."
+      },
+      "small": {
+        "displayName": "Petit",
+        "purpose": "Étiquettes d'état, mois."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "hold-duration",
+        "value": "1s linear",
+        "purpose": "Durée du remplissage du bouton d'arrêt pendant l'appui maintenu."
+      },
+      {
+        "name": "hold-release",
+        "value": "0.15s ease-out",
+        "purpose": "Retrait du voile quand l'appui est relâché avant la fin."
+      },
+      {
+        "name": "record-blink",
+        "value": "2s steps(1, end) infinite",
+        "purpose": "Clignotement du pictogramme du bandeau, désactivé en mouvement réduit."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale pleine largeur (Partager le texte).",
+      "html": "<button class=\"ds-btn-primary\">Partager le texte</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 24px;border:2px solid #0f4a38;border-radius:3px;font:inherit;font-weight:700;cursor:pointer;background:#0f4a38;color:#f3f7f4;}.ds-btn-primary:active{background:#0a3528;}.ds-btn-primary:focus-visible{outline:3px solid #14201b;outline-offset:2px;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Action ordinaire, papier et trait vert.",
+      "html": "<button class=\"ds-btn-secondary\">Copier</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 24px;border:2px solid #0f4a38;border-radius:3px;font:inherit;font-weight:700;cursor:pointer;background:#fbfcfb;color:#0f4a38;}.ds-btn-secondary:active{background:#edf1ee;}.ds-btn-secondary:focus-visible{outline:3px solid #14201b;outline-offset:2px;}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Bouton de suppression : bordure et texte à l'encre sur papier. Le danger tient au mot « Supprimer » et à la confirmation, pas à la couleur.",
+      "html": "<button class=\"ds-btn-danger\">Supprimer la séance</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 24px;border:2px solid #14201b;border-radius:3px;font:inherit;font-weight:700;cursor:pointer;background:#fbfcfb;color:#14201b;}.ds-btn-danger:focus-visible{outline:3px solid #14201b;outline-offset:2px;}"
+    },
+    {
+      "name": "Record Button (arrêté)",
+      "kind": "button",
+      "refersTo": "record-button",
+      "description": "Démarrer l'enregistrement : vert, rond cerné avec point plein.",
+      "html": "<button class=\"ds-record\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/></svg><span>Démarrer l'enregistrement</span></button>",
+      "css": ".ds-icon{flex:none;width:24px;height:24px;}.ds-record{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;min-height:88px;padding:8px 24px;border:2px solid #0f4a38;border-radius:3px;background:#0f4a38;color:#f3f7f4;font:inherit;font-size:1.25rem;font-weight:700;cursor:pointer;}.ds-record .ds-icon{width:40px;height:40px;}.ds-record:active{background:#0a3528;}.ds-record:focus-visible{outline:3px solid #14201b;outline-offset:2px;}"
+    },
+    {
+      "name": "Record Button (en cours, arrêt)",
+      "kind": "button",
+      "refersTo": "record-button-stop",
+      "description": "Maintenir pour arrêter : papier, cerne vermillon, carré plein ; voile lavé qui progresse pendant l'appui (1,2 s).",
+      "html": "<button class=\"ds-stop\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"1\" fill=\"currentColor\" stroke=\"none\"/></svg><span>Maintenir pour arrêter</span></button>",
+      "css": ".ds-icon{flex:none;width:24px;height:24px;}.ds-stop{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:16px;width:100%;min-height:88px;padding:8px 24px;border:3px solid #c8321e;border-radius:3px;background:#fbfcfb;color:#9f2514;font:inherit;font-size:1.25rem;font-weight:700;cursor:pointer;user-select:none;}.ds-stop .ds-icon{width:40px;height:40px;}.ds-stop>*{position:relative;}.ds-stop::before{content:'';position:absolute;inset:0;background:#fbe9e5;border-right:3px solid #c8321e;transform:translateX(-101%);transition:transform .15s ease-out;}.ds-stop:active::before{transform:translateX(0);transition:transform 1s linear;}.ds-stop:focus-visible{outline:3px solid #14201b;outline-offset:2px;}"
+    },
+    {
+      "name": "Recording Band",
+      "kind": "custom",
+      "refersTo": "recording-band",
+      "description": "Bandeau vermillon plein : texte et pictogramme, le pictogramme clignote par paliers.",
+      "html": "<div class=\"ds-band\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/></svg><span>Enregistrement en cours</span></div>",
+      "css": ".ds-icon{flex:none;width:24px;height:24px;}.ds-band{display:flex;align-items:center;gap:12px;min-height:44px;padding:12px 20px;background:#c8321e;color:#ffffff;font-size:1.25rem;font-weight:700;}.ds-band .ds-icon{animation:ds-blink 2s steps(1,end) infinite;}@keyframes ds-blink{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.ds-band .ds-icon{animation:none}}"
+    },
+    {
+      "name": "Date Block",
+      "kind": "custom",
+      "refersTo": "session-date",
+      "description": "Bloc-date d'une ligne de séance : liseré de 5 px, jour en chiffres fixes.",
+      "html": "<span class=\"ds-date\"><span class=\"ds-date-day\">09</span><span class=\"ds-date-month\">déc.</span></span>",
+      "css": ".ds-date{display:inline-grid;justify-items:center;gap:2px;width:56px;padding:4px 0 8px;border:1px solid #14201b;border-top-width:5px;border-radius:3px;color:#14201b;}.ds-date-day{font-family:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;font-weight:600;font-size:2.75rem;line-height:1;font-variant-numeric:tabular-nums lining-nums;}.ds-date-month{font-size:.8125rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}"
+    },
+    {
+      "name": "State Label",
+      "kind": "chip",
+      "refersTo": "state-interrupted",
+      "description": "Étiquette d'état « Interrompue » : mot et pictogramme, bordure et texte à l'encre, fond papier ombré.",
+      "html": "<span class=\"ds-state\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5\"/></svg>Interrompue</span>",
+      "css": ".ds-state{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 4px;border:1px solid currentColor;border-radius:3px;background:#edf1ee;color:#14201b;font-size:.8125rem;font-weight:700;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "L'éphéméride de bureau",
+    "overview": "Chaque séance est une feuille datée, arrachée d'un bloc de bureau : le jour et la durée se lisent en chiffres géants avant tout le reste. Papier blanc froid, encre presque noire, carton vert bouteille pour l'en-tête et les actions, vermillon réservé à un seul sens, « ça enregistre ». Filets fins, coins presque droits, aucune ombre.\n\nL'app se lit à deux distances : téléphone à plat pendant la réunion, par coups d'œil, l'état de l'enregistrement doit se lire sans doute possible et sans la seule couleur ; en main avant et après, avec la densité assumée d'une liste sans cartes.\n\nThème clair seul : salle de réunion éclairée, téléphone à plat sur la table.",
+    "keyCharacteristics": [
+      "Chiffres en cases fixes (Barlow Condensed demi-gras, chiffres tabulaires) : la mise en page ne saute pas quand le temps avance.",
+      "Vermillon réservé à l'enregistrement et à ce qui a été coupé ou interrompu ; vert bouteille pour le reste de l'action.",
+      "Aucune ombre, aucun dégradé, aucune carte : la profondeur vient des filets et des à-plats.",
+      "Coins à 3 px, filets de 1 px et 2 px ; pictogrammes au trait de 2 px.",
+      "Une seule colonne, 30 rem au plus, action principale dans la zone du pouce.",
+      "Aucune ressource chargée depuis un CDN."
+    ],
+    "rules": [
+      {
+        "name": "La Règle du jour marqué",
+        "body": "Le vermillon plein ne dit qu'une chose : « ça enregistre ». Il est rare à l'écran ; ne jamais s'en servir pour décorer, ni pour une erreur ordinaire.",
+        "section": "colors"
+      },
+      {
+        "name": "La Règle de la double lecture",
+        "body": "Aucun état ne passe par la seule couleur : chaque état porte un mot et un pictogramme, la couleur vient en plus.",
+        "section": "colors"
+      },
+      {
+        "name": "La Règle des chiffres fixes",
+        "body": "Tout nombre qui change ou se compare est en Barlow Condensed tabulaire : la mise en page ne bouge pas d'un pixel quand le temps avance.",
+        "section": "typography"
+      },
+      {
+        "name": "La Règle de la condensée réservée",
+        "body": "Barlow Condensed ne compose que des chiffres et le nom. Tout le reste est dans la police du système.",
+        "section": "typography"
+      },
+      {
+        "name": "La Règle du plat",
+        "body": "Pas de box-shadow, pas de dégradé, pas de flou. Un filet ou un à-plat suffit à distinguer deux zones.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do garder le vermillon plein (#c8321e) pour l'enregistrement en cours : bandeau et cerne du bouton d'arrêt.",
+      "Do doubler chaque état d'un mot et d'un pictogramme ; la couleur n'est qu'un renfort.",
+      "Do composer tout nombre qui change en Barlow Condensed 600 à chiffres tabulaires.",
+      "Do tracer les pictogrammes à la main en SVG, trait de 2 px, extrémités rondes, currentColor.",
+      "Do mettre l'action principale dans le quai du bas, à 48 px de haut au moins (88 px pour l'enregistrement).",
+      "Do distinguer les niveaux par un filet ou un à-plat (1 px, 2 px, liseré de 5 px).",
+      "Do tenir 4,5:1 pour tout texte et 3:1 pour les bordures et pictogrammes porteurs de sens.",
+      "Do héberger toute police et toute ressource dans le dépôt : aucun appel à un CDN.",
+      "Do écrire les libellés à l'infinitif ou à la forme impersonnelle."
+    ],
+    "donts": [
+      "Don't utiliser le vermillon plein pour une erreur ordinaire, un lien ou une décoration.",
+      "Don't introduire un thème sombre : le contexte est une salle éclairée, téléphone à plat.",
+      "Don't ajouter d'ombre, de dégradé, de flou ni de carte autour des séances.",
+      "Don't composer un libellé de bouton ou un titre de phrase en Barlow Condensed.",
+      "Don't arrondir au-delà de 3 px ni passer les boutons en pilule.",
+      "Don't employer une police d'icônes ou une bibliothèque d'icônes.",
+      "Don't reprendre la page par défaut de la catégorie : fond gris, point rouge, forme d'onde.",
+      "Don't laisser l'arrêt de l'enregistrement se déclencher sur un appui bref.",
+      "Don't annoncer une vitesse de transcription : elle n'est pas mesurée sur l'iPhone de référence."
+    ]
+  }
+}

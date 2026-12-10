@@ -1,37 +1,776 @@
-/* Style provisoire de la page de dictée. La direction visuelle est fixée par DESIGN.md (ticket #3). */
+/* Feuille de style de Ouï-dire. Les décisions (palette, échelle, états) sont décrites dans DESIGN.md. */
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/barlow-condensed-600-latin.woff2") format("woff2");
+}
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  color-scheme: light;
+
+  /* papier, encre, carton, jour marqué */
+  --paper: #fbfcfb;
+  --paper-shade: #edf1ee;
+  --ink: #14201b;
+  --ink-soft: #4a5a53;
+  --rule: #c5cfc9;
+  --board: #0f4a38;
+  --board-deep: #0a3528;
+  --on-board: #f3f7f4;
+  --on-board-soft: #bcd3c8;
+  --mark: #c8321e;
+  --mark-deep: #9f2514;
+  --mark-wash: #fbe9e5;
+  --on-mark: #ffffff;
+
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-figures: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+
+  --text-small: 0.8125rem;
+  --text-meta: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-lead: 1.25rem;
+  --text-title: 1.75rem;
+  --text-figure: 2.75rem;
+  --text-clock: clamp(4.5rem, 23.5vw, 6rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --gutter: 1.25rem;
+  --radius: 3px;
+  --hold-duration: 1s;
+
+  font-family: var(--font-text);
+  font-size: 100%;
   line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  accent-color: var(--board);
+  caret-color: var(--board);
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: var(--board);
+  color: var(--on-board);
 }
 
 body {
   margin: 0;
-  padding: 1.5rem;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-body);
 }
 
 main {
-  max-width: 40rem;
+  flex: 1;
+  width: 100%;
+  max-width: 30rem;
   margin: 0 auto;
+  padding: var(--space-5) max(var(--gutter), env(safe-area-inset-right)) var(--space-6) max(var(--gutter), env(safe-area-inset-left));
 }
 
-button {
-  font: inherit;
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+
+h2 {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lead);
+  font-weight: 700;
+}
+
+p {
+  margin: 0 0 var(--space-4);
+  max-width: 68ch;
+}
+
+a {
+  color: var(--board);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.on-board :focus-visible,
+.on-mark :focus-visible {
+  outline-color: var(--on-board);
+}
+
+.figures {
+  font-family: var(--font-figures);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+}
+
+.icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon .solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* En-tête : le carton de l'éphéméride */
+
+.app-header {
+  background: var(--board);
+  color: var(--on-board);
+  padding: calc(var(--space-3) + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) var(--space-3) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.app-header__row {
+  max-width: 27.5rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 2.75rem;
+}
+
+.app-header a {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  font-size: var(--text-meta);
+}
+
+.app-header .wordmark {
+  font-family: var(--font-figures);
+  font-weight: 600;
+  font-size: 1.75rem;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.app-header__state {
+  margin: 0;
+  font-size: var(--text-meta);
+  color: var(--on-board-soft);
+}
+
+/* Bandeau d'enregistrement : le jour marqué. Il porte un texte et un pictogramme, jamais la seule couleur. */
+
+.recording-band {
+  background: var(--mark);
+  color: var(--on-mark);
+  padding: calc(var(--space-3) + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) var(--space-3) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.recording-band__row {
+  max-width: 27.5rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  font-size: var(--text-lead);
+  font-weight: 700;
+}
+
+.recording-band .icon {
+  animation: record-blink 2s steps(1, end) infinite;
+}
+
+@keyframes record-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Bloc-date : la feuille du jour */
+
+.leaf {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid var(--ink);
+}
+
+.leaf__weekday {
+  font-size: var(--text-lead);
+  font-weight: 400;
+}
+
+.leaf__day {
+  font-size: 5.5rem;
+}
+
+.leaf__month {
+  font-size: var(--text-lead);
+  font-weight: 400;
+}
+
+.leaf__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+/* Liste des séances : une ligne par feuille, même anatomie partout */
+
+.list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.session-list a {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+.session-list a:active {
+  background: var(--paper-shade);
+}
+
+.session-date {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-1) 0 var(--space-2);
+  border: 1px solid var(--ink);
+  border-top-width: 5px;
+  border-radius: var(--radius);
+}
+
+.session-date__day {
+  font-size: var(--text-figure);
+}
+
+.session-date__month {
+  font-size: var(--text-small);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.session-meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+
+.session-meta .figures {
+  font-size: 1.375rem;
+}
+
+.session-excerpt {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* États d'une séance : un mot et un pictogramme, la couleur vient en plus */
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2) 1px var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.state .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.state--interrupted {
+  color: var(--ink);
+  background: var(--paper-shade);
+}
+
+/* Boutons */
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   min-height: 3rem;
-  padding: 0.5rem 1.25rem;
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--board);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--board);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-#tentative-text {
-  opacity: 0.6;
+button:active,
+.button:active {
+  background: var(--paper-shade);
 }
 
-#engine {
+button:disabled {
+  border-color: var(--rule);
+  color: var(--ink-soft);
+  background: var(--paper-shade);
+  cursor: default;
+}
+
+.button--primary {
+  background: var(--board);
+  color: var(--on-board);
+}
+
+.button--primary:active {
+  background: var(--board-deep);
+}
+
+.button--quiet {
+  border-color: transparent;
+  padding-inline: var(--space-2);
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.button--danger {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actions > * {
+  flex: 1 1 9rem;
+}
+
+.actions > .button--primary {
+  flex-basis: 100%;
+}
+
+/* Le quai du bas : l'action principale, dans la zone du pouce */
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+  padding: var(--space-4) max(var(--gutter), env(safe-area-inset-right)) calc(var(--space-4) + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.dock__inner {
+  max-width: 27.5rem;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dock__hint {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+/* Bouton d'enregistrement. Arrêté : plein, vert, rond blanc, « Démarrer ». En cours : il devient le bouton d'arrêt,
+   cerné de vermillon, carré plein, « Maintenir pour arrêter », et se remplit pendant l'appui. */
+
+.record-button {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 5.5rem;
+  gap: var(--space-4);
+  font-size: var(--text-lead);
+  background: var(--board);
+  color: var(--on-board);
+  border-color: var(--board);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.record-button:active {
+  background: var(--board-deep);
+}
+
+.record-button .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.record-button > * {
+  position: relative;
+}
+
+.record-button--stop {
+  background: var(--paper);
+  color: var(--mark-deep);
+  border: 3px solid var(--mark);
+}
+
+.record-button--stop:active {
+  background: var(--paper);
+}
+
+.record-button--stop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--mark-wash);
+  border-right: 3px solid var(--mark);
+  transform: translateX(-101%);
+  transition: transform 0.15s ease-out;
+}
+
+.record-button--stop:active::before,
+.record-button--stop.is-holding::before {
+  transform: translateX(0);
+  transition: transform var(--hold-duration) linear;
+}
+
+/* Écran d'enregistrement */
+
+.clock {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-clock);
+  letter-spacing: 0.01em;
+}
+
+.clock-caption {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+.lag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) 0;
+  border-block: 1px solid var(--rule);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+
+.transcript {
+  font-size: 1.1875rem;
+  line-height: 1.55;
+}
+
+.transcript p {
+  margin-bottom: var(--space-3);
+}
+
+#tentative-text,
+.tentative {
+  color: var(--ink-soft);
+}
+
+/* Repère de coupure : rien ne disparaît, la coupure reste écrite dans le texte */
+
+.break {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.break::before,
+.break::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed currentColor;
+}
+
+/* Écran de séance */
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+}
+
+.session-head {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.25rem 1rem;
-  font-size: 0.875rem;
+  gap: var(--space-4);
+  align-items: end;
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid var(--ink);
 }
 
-#engine dd {
+.session-head .leaf {
+  padding: 0;
+  border: 0;
+}
+
+.session-head dl {
   margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-3);
+  font-size: var(--text-meta);
+}
+
+.session-head dt {
+  color: var(--ink-soft);
+}
+
+.session-head dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.session-head dd.figures {
+  font-size: 1.375rem;
+  align-self: center;
+}
+
+/* Lecteur audio : contrôles standard, l'élément audio reste la source */
+
+.player {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.player input[type="range"] {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+.player__time {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.25rem;
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-shade);
+  font-size: var(--text-meta);
+}
+
+.notice p {
+  margin: 0;
+}
+
+#failure {
+  padding: var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-shade);
+  font-weight: 700;
+}
+
+/* Premier lancement */
+
+.steps {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.steps strong {
+  display: block;
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 0.75rem;
+  margin: var(--space-2) 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--paper);
+}
+
+progress::-webkit-progress-value {
+  background: var(--board);
+}
+
+progress::-moz-progress-bar {
+  background: var(--board);
+}
+
+.download-figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.download-figure .figures {
+  font-size: var(--text-figure);
+}
+
+/* Listes de faits (moteur, diagnostic) */
+
+#engine,
+.facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-4) 0;
+  font-size: var(--text-meta);
+}
+
+#engine dt,
+.facts dt {
+  color: var(--ink-soft);
+}
+
+#engine dd,
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+textarea {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-small) / 1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin-top: var(--space-6);
+  font-size: var(--text-small);
+  color: var(--ink-soft);
+}
+
+.credit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recording-band .icon {
+    animation: none;
+  }
 }

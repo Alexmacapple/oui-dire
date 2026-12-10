@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Maquette : séance - Ouï-dire</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="../../app/style.css">
+</head>
+<body>
+  <header class="app-header on-board">
+    <div class="app-header__row">
+      <a class="back" href="accueil.html">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        Séances
+      </a>
+      <a class="wordmark" href="accueil.html">Ouï-dire</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="session-head">
+      <h1 class="leaf">
+        <span class="leaf__weekday">Mercredi</span>
+        <span class="leaf__day figures">09</span>
+        <span class="leaf__month">décembre 2026</span>
+      </h1>
+      <dl>
+        <dt>Début</dt><dd>14 h 02</dd>
+        <dt>Durée</dt><dd class="figures">58:12</dd>
+        <dt>Espace</dt><dd>71 Mo</dd>
+      </dl>
+    </div>
+
+    <div class="notice">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+      <div>
+        <p><strong>Séance interrompue à 14 h 31.</strong> Tout ce qui a été enregistré jusque-là est conservé.</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a class="button button--primary" href="#">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>
+        Partager le texte
+      </a>
+      <a class="button" href="#">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/></svg>
+        Copier
+      </a>
+      <a class="button" href="enregistrement.html">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+        Reprendre
+      </a>
+    </div>
+
+    <h2 id="audio-title">Audio</h2>
+    <div class="player" role="group" aria-labelledby="audio-title">
+      <audio preload="metadata" src="../../app/assets/reference/fr-courte.wav"></audio>
+      <button type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M7 4l13 8-13 8z"/></svg>
+        Lire
+      </button>
+      <input type="range" min="0" max="3492" value="1262" aria-label="Position dans l'audio" aria-valuetext="21 minutes 2 secondes sur 58 minutes 12 secondes">
+      <span class="player__time figures"><span>21:02</span><span>58:12</span></span>
+    </div>
+
+    <section class="transcript" aria-labelledby="text-title" lang="fr">
+      <h2 id="text-title">Texte</h2>
+      <p>Bon, on commence. Premier point, le calendrier de la refonte : la recette démarre le 12 janvier, sous réserve que les maquettes soient validées d'ici la fin de la semaine.</p>
+      <p>Côté contenus, on a repris toutes les pages de premier niveau. Il reste les formulaires, et c'est là que ça coince, parce que personne n'a encore arbitré entre les deux versions.</p>
+      <p class="break">Coupure de 14 h 21 à 14 h 26</p>
+      <p>Donc je reprends : on garde la version courte du formulaire, et on mesure pendant un mois avant de décider d'ajouter quoi que ce soit.</p>
+    </section>
+
+    <h2>Faire de la place</h2>
+    <div class="actions">
+      <button class="button--danger" type="button">Supprimer l'audio (69 Mo)</button>
+      <button class="button--danger" type="button">Supprimer la séance</button>
+    </div>
+    <p class="clock-caption">Supprimer l'audio garde le texte.</p>
+  </main>
+</body>
+</html>

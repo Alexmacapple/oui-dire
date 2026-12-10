@@ -34,6 +34,11 @@ Mode de transcription en direct
   Le découpage en énoncés suit celui de cohere-transcribe-ui de Simon Willison,
   https://github.com/simonw/cohere-transcribe-ui, tel que repris par Earshot.
 
+Police Barlow Condensed
+  Copyright 2017 The Barlow Project Authors, https://github.com/jpt/barlow, licence SIL Open Font
+  License 1.1 (app/assets/fonts/OFL.txt). La graisse 600, sous-ensemble latin, est distribuée avec
+  le site (app/assets/fonts/) pour les chiffres et le nom de l'app.
+
 Service worker d'isolation
   app/sw.js ajoute les en-têtes COOP et COEP à la manière de coi-serviceworker de Guido Zuidhof,
   https://github.com/gzuidhof/coi-serviceworker, licence MIT. Le code est réécrit, l'idée est la sienne.

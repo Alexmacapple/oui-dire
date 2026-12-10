@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Maquette : premier lancement - Ouï-dire</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="../../app/style.css">
+</head>
+<body>
+  <header class="app-header on-board">
+    <div class="app-header__row">
+      <span class="wordmark">Ouï-dire</span>
+      <p class="app-header__state">Première ouverture</p>
+    </div>
+  </header>
+
+  <main>
+    <h1>Avant la première réunion, un téléchargement</h1>
+    <p class="download-figure"><span class="figures">308 Mo</span> <span>une seule fois</span></p>
+    <p>Ouï-dire transcrit la parole sur ce téléphone. Pour cela, elle télécharge son modèle de transcription, puis fonctionne sans réseau.</p>
+
+    <ul class="steps">
+      <li>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0M12 19.5v.5"/></svg>
+        <span><strong>Wi-Fi conseillé</strong>Sur le réseau mobile, il entamerait le forfait.</span>
+      </li>
+      <li>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span><strong>Rien ne quitte ce téléphone</strong>Ni l'audio ni le texte ne sont envoyés où que ce soit.</span>
+      </li>
+      <li>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
+        <span><strong>Garder l'app ouverte</strong>L'écran doit rester allumé jusqu'à la fin du téléchargement.</span>
+      </li>
+    </ul>
+
+    <label for="download">Modèle : 124 Mo sur 308 Mo</label>
+    <progress id="download" max="308" value="124">40 %</progress>
+    <p class="clock-caption">40 % téléchargés.</p>
+  </main>
+
+  <div class="dock">
+    <div class="dock__inner">
+      <button class="record-button" type="button" disabled>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+        <span>Démarrer l'enregistrement</span>
+      </button>
+      <p class="dock__hint">Disponible dès la fin du téléchargement.</p>
+    </div>
+  </div>
+</body>
+</html>
