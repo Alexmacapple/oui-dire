@@ -225,7 +225,7 @@ async function renderHome(focus: boolean): Promise<void> {
   element("today-day").textContent = today.day;
   element("today-month").textContent = today.month;
   show("home", "Séances", focus);
-  const { sessions, unreadable } = await listSessions();
+  const { sessions, unreadable, damaged } = await listSessions();
   await markInterrupted(sessions);
   element("sessions-title").textContent = sessions.length === 0 ? "Aucune séance" : sessions.length === 1 ? "1 séance" : `${sessions.length} séances`;
   element("sessions").replaceChildren(...sessions.map(sessionItem));
@@ -235,10 +235,15 @@ async function renderHome(focus: boolean): Promise<void> {
   occupied.textContent = `Espace occupé : ${space(sessions.reduce((total, session) => total + sessionBytes(session), 0))}`;
   element("storage-notice").hidden = await storagePersisted();
   const warning = element("sessions-unreadable");
-  warning.hidden = unreadable === 0;
-  warning.textContent = unreadable === 0 ? "" : unreadable === 1
+  const newer = unreadable === 0 ? "" : unreadable === 1
     ? "1 séance a été enregistrée par une version plus récente de l'app et n'est pas affichée. Elle est conservée."
     : `${unreadable} séances ont été enregistrées par une version plus récente de l'app et ne sont pas affichées. Elles sont conservées.`;
+  // une fiche abîmée n'est pas « d'une version plus récente » : phrase distincte, dans le même avis
+  const broken = damaged === 0 ? "" : damaged === 1
+    ? "1 séance est abîmée et ne peut pas être lue : elle n'est pas affichée. Elle est conservée."
+    : `${damaged} séances sont abîmées et ne peuvent pas être lues : elles ne sont pas affichées. Elles sont conservées.`;
+  warning.hidden = unreadable === 0 && damaged === 0;
+  warning.textContent = [newer, broken].filter(Boolean).join(" ");
 }
 
 /** Le navigateur a-t-il garanti de ne pas effacer les données de l'app de lui-même ? Demandé une fois par ouverture. */

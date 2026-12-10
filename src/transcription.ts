@@ -59,14 +59,19 @@ export async function loadVoiceModel(speech: Speech, onProgress?: ProgressFn): P
   });
 }
 
-/** Transcrit un audio entier (16 kHz mono, voir decodeAudioFile). onProgress reçoit les secondes déjà transcrites. */
+/**
+ * Transcrit un audio entier (16 kHz mono, voir decodeAudioFile). onProgress reçoit les secondes déjà transcrites.
+ * Si onProgress rend une promesse, le moteur l'attend avant l'énoncé suivant (src/engine/asr.ts, onSegment) : c'est
+ * ainsi que le rattrapage se met en pause. Ce que rend onProgress doit donc être transmis tel quel au moteur.
+ */
 export async function transcribeFile(
   speech: Speech,
   audio: Float32Array,
-  options: { language?: string; onProgress?: (doneSeconds: number, text: string, segments: TimedSegment[]) => void } = {},
+  options: { language?: string; onProgress?: (doneSeconds: number, text: string, segments: TimedSegment[]) => void | Promise<unknown> } = {},
 ): Promise<TimedSegment[]> {
   return speech.transcribe(audio, {
     language: options.language ?? DEFAULT_LANGUAGE,
+    // rend ce que rend onProgress : une promesse suspend le moteur jusqu'à sa fin
     onSegment: (segment, segments) => options.onProgress?.(segment.end, segments.map((s) => s.text).join(" "), segments),
   });
 }

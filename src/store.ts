@@ -92,23 +92,31 @@ async function reconnecting<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Toutes les séances, de la plus récente à la plus ancienne, amenées au format courant (et réécrites s'il a changé). */
-export async function listSessions(): Promise<{ sessions: Session[]; unreadable: number }> {
+/**
+ * Toutes les séances, de la plus récente à la plus ancienne, amenées au format courant (et réécrites s'il a changé).
+ * Une fiche qui ne migre pas est laissée telle quelle et comptée : `unreadable` si elle vient d'une version plus
+ * récente de l'app, `damaged` sinon (fiche abîmée). Elle n'empêche pas d'afficher les autres.
+ */
+export async function listSessions(): Promise<{ sessions: Session[]; unreadable: number; damaged: number }> {
   const stored: { schema?: number }[] = await reconnecting(async () => settled((await database()).transaction(SESSIONS).objectStore(SESSIONS).getAll()));
   const sessions: Session[] = [];
   let unreadable = 0;
+  let damaged = 0;
   for (const record of stored) {
+    let migration: ReturnType<typeof migrate>;
     try {
-      const { session, migrated } = migrate(record);
-      if (migrated) await putSession(session);
-      sessions.push(session);
+      migration = migrate(record);
     } catch (error) {
-      if (!(error instanceof NewerSchemaError)) throw error;
-      unreadable++; // écrite par une version plus récente de l'app : laissée telle quelle
+      if (error instanceof NewerSchemaError) unreadable++;
+      else damaged++;
+      continue;
     }
+    // une écriture refusée (quota, connexion) n'est pas une fiche abîmée : elle remonte comme avant
+    if (migration.migrated) await putSession(migration.session);
+    sessions.push(migration.session);
   }
   sessions.sort((a, b) => b.createdAt - a.createdAt);
-  return { sessions, unreadable };
+  return { sessions, unreadable, damaged };
 }
 
 export function getSession(id: string): Promise<Session | null> {

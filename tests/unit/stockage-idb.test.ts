@@ -257,3 +257,20 @@ test("r1-z04-004 : deleteSession se reconnecte et retire fiche et audio", async 
   assert.equal(idb.slices.size, 0);
   assert.equal(idb.opens, opens + 1);
 });
+
+test("r1-z04-008 : une fiche abîmée est comptée à part, laissée telle quelle, et n'empêche pas d'afficher les autres", async () => {
+  // Arrange : une séance lisible, une d'une version plus récente, une abîmée (format sans migration)
+  idb.sessions.set("ok", structuredClone(newSession("ok", "p1", "fr", T0)));
+  idb.sessions.set("newer", { ...structuredClone(newSession("newer", "p1", "fr", T0)), schema: SCHEMA_VERSION + 1 });
+  const damaged = { ...structuredClone(newSession("damaged", "p1", "fr", T0)), schema: -1 };
+  idb.sessions.set("damaged", structuredClone(damaged));
+
+  // Act
+  const listed = await listSessions();
+
+  // Assert
+  assert.deepEqual(listed.sessions.map((session) => session.id), ["ok"]);
+  assert.equal(listed.unreadable, 1, "seule la fiche d'une version plus récente est « illisible »");
+  assert.equal(listed.damaged, 1);
+  assert.deepEqual(idb.sessions.get("damaged"), damaged, "la fiche abîmée n'est pas réécrite");
+});
