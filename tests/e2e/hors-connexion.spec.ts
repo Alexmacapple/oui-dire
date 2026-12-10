@@ -1,7 +1,7 @@
 // Ticket #6 : fonctionnement hors connexion, mise à jour de l'app sans retélécharger le modèle, installation.
 // L'app est servie sans en-têtes, comme sur GitHub Pages : le service worker l'isole et la garde en cache.
 import { expect, test } from "@playwright/test";
-import { dictate, expectNoOffsiteRequests, forbidOffsiteRequests, MAX_WER, openReady, PLAIN, publishAppVersion, references, serverJournal, useFakeMic } from "../support/app.ts";
+import { dictate, engine, expectReady, expectNoOffsiteRequests, forbidOffsiteRequests, MAX_WER, openReady, PLAIN, publishAppVersion, references, serverJournal, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const AUDIO = "fr-courte.wav";
@@ -22,7 +22,7 @@ test("après un premier chargement, réseau coupé, l'app s'ouvre et transcrit l
 
   // Act : rouvrir l'app sans réseau, puis dicter
   await page.reload();
-  await expect(page.getByRole("status")).toHaveText("Prêt", { timeout: 120_000 });
+  await expectReady(page);
   await useFakeMic(page, AUDIO); // le rechargement a effacé le faux micro
   const text = await dictate(page);
 
@@ -68,12 +68,12 @@ test("une mise à jour de l'app remplace son cache sans retélécharger le modè
   await page.reload();
   await expect.poll(() => appCaches(page).catch(() => []), { timeout: 60_000 }).toEqual(["oui-dire-app-version-suivante"]);
   await page.reload();
-  await expect(page.getByRole("status")).toHaveText("Prêt", { timeout: 120_000 });
+  await expectReady(page);
 
   // Assert : le cache de l'app est celui de la nouvelle version, et aucun fichier du modèle n'a été redemandé
   expect(await appCaches(page)).toEqual(["oui-dire-app-version-suivante"]);
   const served = (await serverJournal(request)).slice(before).map((entry) => entry.path);
   expect(served.filter((path) => path.includes("/models/")), "fichiers du modèle redemandés au serveur").toEqual([]);
   expect(served.some((path) => path.endsWith("/sw.js")), "le nouveau service worker a bien été lu").toBe(true);
-  await expect(page.locator("#engine-source")).not.toHaveText("network");
+  expect((await engine(page)).source, "le modèle vient du stockage de l'appareil").not.toBe("network");
 });

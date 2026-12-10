@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Ouï-dire</title>
-  <meta name="description" content="Transcription de la parole en texte, sur l'appareil et hors connexion.">
+  <title>Séances - Ouï-dire</title>
+  <meta name="description" content="Transcription de réunions sur le téléphone, sur l'appareil et hors connexion.">
   <meta name="theme-color" content="#0f4a38">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icone-192.png">
@@ -16,23 +16,135 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header id="app-header" class="app-header on-board">
+    <div class="app-header__row">
+      <a id="nav-back" class="back" href="#" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        Séances
+      </a>
+      <a class="wordmark" id="nav-home" href="#">Ouï-dire</a>
+      <a id="nav-settings" href="#reglages">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        Réglages
+      </a>
+    </div>
+  </header>
+
+  <header id="recording-band" class="recording-band on-mark" hidden>
+    <div class="recording-band__row">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+      <span>Enregistrement en cours</span>
+    </div>
+  </header>
+
   <main>
-    <h1>Ouï-dire</h1>
-    <p id="status" role="status">Démarrage…</p>
+    <!-- annonces pour les lecteurs d'écran : début et fin d'enregistrement -->
+    <p id="announcer" class="visually-hidden" aria-live="polite"></p>
     <p id="failure" role="alert" hidden></p>
-    <button id="record" type="button" aria-pressed="false" disabled>Démarrer la dictée</button>
-    <section aria-labelledby="transcript-title">
-      <h2 id="transcript-title">Texte</h2>
-      <p id="transcript" lang="fr"><span id="final-text"></span> <span id="tentative-text"></span></p>
+
+    <section id="view-home">
+      <h1 class="visually-hidden" tabindex="-1">Séances</h1>
+      <div class="leaf">
+        <span class="leaf__weekday" id="today-weekday"></span>
+        <span class="leaf__day figures" id="today-day"></span>
+        <span class="leaf__month" id="today-month"></span>
+        <p class="leaf__note" id="status" role="status">Démarrage…</p>
+      </div>
+      <div class="list-heading">
+        <h2 id="sessions-title">Séances</h2>
+      </div>
+      <ul class="session-list" id="sessions" aria-labelledby="sessions-title"></ul>
+      <p class="leaf__note" id="sessions-empty" hidden>Aucune séance pour l'instant. Le bouton ci-dessous en démarre une : une dictée de quelques secondes ou une réunion d'une heure.</p>
+      <p class="leaf__note" id="sessions-unreadable" hidden></p>
     </section>
-    <dl id="engine" hidden>
-      <dt>Moteur</dt><dd id="engine-device"></dd>
-      <dt>Fils</dt><dd id="engine-threads"></dd>
-      <dt>Isolation cross-origin</dt><dd id="engine-isolated"></dd>
-      <dt>Origine du modèle</dt><dd id="engine-source"></dd>
-    </dl>
-    <p class="credit"><a href="diagnostic.html">Diagnostic</a></p>
+
+    <section id="view-recording" hidden>
+      <h1 class="visually-hidden" id="recording-title" tabindex="-1">Séance en cours</h1>
+      <p class="clock figures" id="clock" role="timer">00:00:00</p>
+      <p class="clock-caption" id="clock-caption"></p>
+      <p class="lag" id="lag" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span id="lag-text"></span>
+      </p>
+      <div id="catch-up" hidden>
+        <h2 id="catch-up-title">Fin de la transcription</h2>
+        <progress id="catch-up-progress" aria-labelledby="catch-up-title" aria-describedby="catch-up-text" max="1" value="0"></progress>
+        <p class="clock-caption" id="catch-up-text"></p>
+      </div>
+      <section class="transcript" aria-labelledby="transcript-title">
+        <h2 id="transcript-title" class="visually-hidden">Texte</h2>
+        <p id="transcript"><span id="final-text"></span> <span id="tentative-text"></span></p>
+      </section>
+    </section>
+
+    <section id="view-session" hidden>
+      <div class="session-head">
+        <h1 class="leaf" id="session-title" tabindex="-1">
+          <span class="leaf__weekday" id="session-weekday"></span>
+          <span class="leaf__day figures" id="session-day"></span>
+          <span class="leaf__month" id="session-month"></span>
+        </h1>
+        <dl>
+          <dt>Début</dt><dd id="session-start"></dd>
+          <dt>Durée</dt><dd class="figures" id="session-duration"></dd>
+          <dt>Langue</dt><dd id="session-language"></dd>
+        </dl>
+      </div>
+      <div class="notice" id="session-notice" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+        <div><p id="session-notice-text"></p></div>
+      </div>
+      <div id="session-audio" hidden>
+        <h2 id="audio-title">Audio</h2>
+        <div class="player" role="group" aria-labelledby="audio-title">
+          <audio id="player-audio" preload="none"></audio>
+          <button type="button" id="player-toggle">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" id="player-icon" d="M7 4l13 8-13 8z"/></svg>
+            <span id="player-label">Lire</span>
+          </button>
+          <input type="range" id="player-position" min="0" max="0" step="1" value="0" aria-label="Position dans l'audio">
+          <span class="player__time figures"><span id="player-current">00:00</span><span id="player-total">00:00</span></span>
+        </div>
+      </div>
+      <section class="transcript" aria-labelledby="text-title">
+        <h2 id="text-title">Texte</h2>
+        <div id="session-text"></div>
+        <p class="leaf__note" id="session-text-empty" hidden>Aucune parole n'a été transcrite dans cette séance.</p>
+      </section>
+    </section>
+
+    <section id="view-settings" hidden>
+      <h1 tabindex="-1">Réglages</h1>
+      <label for="language">Langue des prochaines séances</label>
+      <select id="language"></select>
+      <p class="clock-caption">La langue parlée pendant la réunion. Une séance garde la langue choisie à son démarrage.</p>
+      <p class="credit"><a href="diagnostic.html">Diagnostic du moteur</a></p>
+    </section>
   </main>
+
+  <div class="dock" id="dock">
+    <div class="dock__inner">
+      <button class="record-button" id="record" type="button" aria-describedby="dock-hint" disabled>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+        <span>Démarrer l'enregistrement</span>
+      </button>
+      <button class="record-button record-button--stop" id="stop" type="button" aria-describedby="dock-hint" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="5" y="5" width="14" height="14" rx="1"/></svg>
+        <span>Maintenir pour arrêter</span>
+      </button>
+      <p class="dock__hint" id="dock-hint">Disponible dès que le modèle est chargé.</p>
+      <!-- l'autre chemin vers l'arrêt, pour qui ne peut pas maintenir un appui (lecteur d'écran, commande vocale,
+           difficulté motrice) : un bouton discret, puis une confirmation. Deux gestes à deux endroits. -->
+      <button class="button--quiet" id="stop-ask" type="button" aria-expanded="false" aria-controls="stop-confirm" hidden>Arrêter sans maintenir</button>
+      <div class="stop-confirm" id="stop-confirm" role="group" aria-labelledby="stop-confirm-title" hidden>
+        <p id="stop-confirm-title">Arrêter l'enregistrement ?</p>
+        <div class="actions">
+          <button type="button" class="button--primary" id="stop-yes">Oui, arrêter</button>
+          <button type="button" id="stop-no">Continuer</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

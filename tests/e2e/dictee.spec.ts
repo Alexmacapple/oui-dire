@@ -1,6 +1,6 @@
 // Ticket #2 : dictée locale de bout en bout sur le moteur CPU.
 import { expect, test } from "@playwright/test";
-import { expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, PLAIN, references, useFakeMic } from "../support/app.ts";
+import { engine, expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, PLAIN, references, startRecording, stopRecording, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const AUDIO = "fr-une-voix.wav";
@@ -36,27 +36,24 @@ for (const { name, origin, isolated, multithread } of CASES) {
     await useFakeMic(page, AUDIO);
 
     // Act : dicter le fichier de référence
-    await page.getByRole("button", { name: "Démarrer la dictée" }).click();
-    await expect(page.locator("#status, #failure:not([hidden])").last(), "la dictée doit démarrer sans message d'erreur").toHaveText("Dictée en cours");
+    await startRecording(page);
     // le texte apparaît au fil de la parole, avant la fin du fichier
     await expect(page.locator("#transcript")).toHaveText(/\p{L}{3,}/u, { timeout: 30_000 });
     const micStillPlaying = await page.evaluate(() => Promise.race([window.fakeMicDone!.then(() => false), Promise.resolve(true)]));
     await fakeMicDone(page);
     await page.waitForTimeout(1500); // le silence de fin du fichier clôt le dernier énoncé
-    await page.getByRole("button", { name: "Arrêter" }).click();
-    await expect(page.getByRole("status")).toHaveText("Dictée terminée", { timeout: 60_000 });
 
     // Assert : le texte, le moteur, le réseau
-    const text = await page.locator("#final-text").innerText();
+    const text = await stopRecording(page);
     const rate = wer(references[AUDIO].text, text);
-    const threads = Number(await page.locator("#engine-threads").innerText());
+    const { device, threads, isolated: engineIsolated } = await engine(page);
     testInfo.annotations.push({ type: "WER", description: `${(rate * 100).toFixed(1)} %` });
     console.log(`[${testInfo.project.name}] ${name} : WER ${(rate * 100).toFixed(1)} %, ${threads} fil(s)\n  texte : ${text}`);
     expect(micStillPlaying, "du texte devait apparaître avant la fin de l'audio").toBe(true);
     expect(rate, `texte transcrit : ${text}`).toBeLessThanOrEqual(MAX_WER);
 
-    await expect(page.locator("#engine-device")).toHaveText("WebAssembly (CPU)");
-    await expect(page.locator("#engine-isolated")).toHaveText(isolated);
+    expect(device, "le moteur est WebAssembly, sur le processeur").toBe("wasm");
+    expect(engineIsolated).toBe(isolated);
     expect(await page.evaluate(() => crossOriginIsolated)).toBe(multithread);
     if (multithread) expect(threads).toBeGreaterThan(1);
     else expect(threads).toBe(1);
@@ -84,6 +81,6 @@ test("un fichier du modèle altéré est refusé", async ({ page }) => {
   // Assert : le modèle n'est pas chargé et la dictée reste indisponible
   await expect(page.getByRole("alert")).toContainText("ne correspond pas au manifeste", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toContainText("align.onnx");
-  await expect(page.getByRole("status")).toHaveText("Le modèle n'a pas pu être chargé");
-  await expect(page.getByRole("button", { name: "Démarrer la dictée" })).toBeDisabled();
+  await expect(page.locator("#status")).toHaveText("Le modèle n'a pas pu être chargé.");
+  await expect(page.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeDisabled();
 });

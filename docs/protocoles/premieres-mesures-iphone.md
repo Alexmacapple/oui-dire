@@ -48,9 +48,9 @@ Valeurs attendues dans le résumé copié :
 ## Étape 4 : cinq minutes de dictée continue
 
 1. Ouvrir <https://alexmacapple.github.io/oui-dire/>.
-2. Attendre le statut « Prêt », toucher « Démarrer la dictée », autoriser le micro.
+2. Attendre le statut « Prête » sous la date, toucher « Démarrer l'enregistrement », autoriser le micro.
 3. Parler ou lire un texte à voix haute pendant cinq minutes, écran allumé, sans quitter Safari.
-4. Toucher « Arrêter » et attendre « Dictée terminée ».
+4. Maintenir « Maintenir pour arrêter » une seconde, et attendre l'écran de la séance.
 5. Noter : la page a-t-elle planté ou s'est-elle rechargée ? le texte est-il allé jusqu'au bout ? le téléphone
    a-t-il chauffé ? Faire une capture d'écran du texte final.
 
@@ -59,7 +59,9 @@ Valeurs attendues dans le résumé copié :
 L'app ajoutée à l'écran d'accueil a un stockage distinct de Safari : elle retélécharge le modèle une fois.
 
 1. Dans Safari, sur <https://alexmacapple.github.io/oui-dire/>, toucher Partager puis « Sur l'écran d'accueil ».
-2. Ouvrir l'app depuis l'écran d'accueil et toucher le lien « Diagnostic » en bas de page.
+   Vérifier que l'icône de Ouï-dire (une feuille d'éphéméride sur fond vert) apparaît, avec le nom « Ouï-dire » ;
+   en faire une capture d'écran.
+2. Ouvrir l'app depuis l'écran d'accueil, toucher « Réglages » puis « Diagnostic du moteur ».
 3. Refaire l'étape 1 et relever en plus la ligne « Lancée depuis l'écran d'accueil », qui doit valoir « oui ».
 
 ## Ce qu'il faut consigner dans le ticket #5

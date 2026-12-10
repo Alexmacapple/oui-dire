@@ -1,7 +1,18 @@
-// La page de dictée : charge le modèle, écoute le micro, affiche le texte au fil de la parole.
+// L'app : l'accueil et sa liste de séances, l'écran d'enregistrement, l'écran d'une séance, les réglages.
+// Une seule page ; l'écran affiché suit l'ancre de l'adresse (#seance/<id>, #reglages), sauf pendant un
+// enregistrement, où l'écran d'enregistrement s'impose.
+import { SAMPLE_RATE } from "./audio.ts";
+import { clock, dateParts, duration, fullDate, hour, spokenDuration } from "./format.ts";
+import { onHold } from "./hold.ts";
 import { ensureIsolation } from "./isolation.ts";
-import { loadModel, transcribeStream } from "./transcription.ts";
-import type { LiveSession, LiveUpdate, Speech } from "./transcription.ts";
+import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
+import { BusyError, MicrophoneError, Recording } from "./recorder.ts";
+import type { RecordingView, StopProgress } from "./recorder.ts";
+import { sessionBlocks, sessionExcerpt, sessionSeconds, sessionState } from "./sessions.ts";
+import type { Session } from "./sessions.ts";
+import { getSession, listSessions, readPieceAudio, wavFile } from "./store.ts";
+import { loadModel } from "./transcription.ts";
+import type { Speech } from "./transcription.ts";
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -9,14 +20,39 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
+type Route = { view: "home" } | { view: "session"; id: string } | { view: "settings" };
+type ViewName = Route["view"] | "recording";
+
+const VIEWS: Record<ViewName, HTMLElement> = {
+  home: element("view-home"),
+  recording: element("view-recording"),
+  session: element("view-session"),
+  settings: element("view-settings"),
+};
+
 const status = element<HTMLParagraphElement>("status");
 const failure = element<HTMLParagraphElement>("failure");
+const announcer = element<HTMLParagraphElement>("announcer");
 const record = element<HTMLButtonElement>("record");
-const finalText = element<HTMLSpanElement>("final-text");
-const tentativeText = element<HTMLSpanElement>("tentative-text");
+const stop = element<HTMLButtonElement>("stop");
+const stopAsk = element<HTMLButtonElement>("stop-ask");
+const stopConfirm = element<HTMLDivElement>("stop-confirm");
+const dockHint = element<HTMLParagraphElement>("dock-hint");
+const audio = element<HTMLAudioElement>("player-audio");
+const position = element<HTMLInputElement>("player-position");
+
+const HINT_LOADING = "Disponible dès que le modèle est chargé.";
+const HINT_READY = "Rien ne quitte ce téléphone.";
+const HINT_RECORDING = "Un appui bref ne fait rien : maintenir une seconde.";
+/** En dessous, un retard de transcription est le fonctionnement normal : on ne l'affiche pas. */
+const LAG_SHOWN_FROM_SECONDS = 5;
 
 let speech: Speech | null = null;
-let session: LiveSession | null = null;
+let recording: Recording | null = null;
+let starting = false;
+let stopping = false;
+let shown: ViewName = "home";
+let audioUrl: string | null = null;
 
 function megabytes(bytes: number): string {
   return (bytes / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
@@ -27,73 +63,353 @@ function showFailure(message: string): void {
   failure.hidden = false;
 }
 
-function showEngine(loaded: Speech): void {
-  const { info } = loaded;
-  element("engine-device").textContent = info.device === "wasm" ? "WebAssembly (CPU)" : info.device;
-  element("engine-threads").textContent = String(info.threads);
-  element("engine-isolated").textContent = info.isolated ? "oui" : "non";
-  element("engine-source").textContent = info.source;
-  element("engine").hidden = false;
+function announce(message: string): void {
+  announcer.textContent = message;
 }
 
-function render(update: LiveUpdate): void {
-  finalText.textContent = update.finals.map((segment) => segment.text).join(" ");
-  tentativeText.textContent = update.tentative;
-  if (update.error) showFailure(`La transcription a échoué : ${(update.error as Error).message}`);
+function icon(paths: string): SVGSVGElement {
+  const holder = document.createElement("template");
+  holder.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`; // tracés écrits ici, jamais des données
+  return holder.content.firstElementChild as SVGSVGElement;
 }
 
-async function start(loaded: Speech): Promise<void> {
-  failure.hidden = true;
-  finalText.textContent = "";
-  tentativeText.textContent = "";
-  const live = transcribeStream(loaded, { onUpdate: render });
-  try {
-    await live.start(); // dans le geste de l'utilisateur : iOS l'exige pour le micro
-  } catch (error) {
-    showFailure(`Le micro n'a pas pu démarrer : ${(error as Error).message}`);
+function span(className: string, text: string): HTMLSpanElement {
+  const node = document.createElement("span");
+  if (className) node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+function parseRoute(): Route {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (hash === "reglages") return { view: "settings" };
+  if (hash.startsWith("seance/")) return { view: "session", id: hash.slice("seance/".length) };
+  return { view: "home" };
+}
+
+function navigate(hash: string): void {
+  if (location.hash === hash || (hash === "#" && location.hash === "")) void renderRoute(true);
+  else location.hash = hash;
+}
+
+/** Montre un écran et lui seul ; l'en-tête, le bandeau d'enregistrement et le quai suivent. */
+function show(view: ViewName, title: string, focus: boolean): void {
+  const changed = view !== shown;
+  shown = view;
+  for (const [name, section] of Object.entries(VIEWS)) section.hidden = name !== view;
+  const live = view === "recording" && !stopping;
+  element("recording-band").hidden = !live;
+  element("app-header").hidden = live;
+  element("nav-back").hidden = view === "home" || view === "recording";
+  element("nav-settings").hidden = view !== "home";
+  element("dock").hidden = !(view === "home" || live);
+  record.hidden = view !== "home";
+  stop.hidden = !live;
+  stopAsk.hidden = !live;
+  if (!live) {
+    stopConfirm.hidden = true;
+    stopAsk.setAttribute("aria-expanded", "false");
+  }
+  dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : HINT_LOADING;
+  document.title = `${title} - Ouï-dire`;
+  if (view !== "session") releaseAudio();
+  if (changed && focus) {
+    window.scrollTo(0, 0);
+    VIEWS[view].querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+  }
+}
+
+// --- Accueil ---
+
+function sessionItem(session: Session): HTMLLIElement {
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = `#seance/${encodeURIComponent(session.id)}`;
+  const date = dateParts(session.createdAt);
+  const block = span("session-date", "");
+  block.append(span("session-date__day figures", date.day), span("session-date__month", date.shortMonth));
+  const meta = span("session-meta", "");
+  meta.append(span("", hour(session.createdAt)), span("figures", duration(sessionSeconds(session))));
+  const state = sessionState(session);
+  if (state !== "done") {
+    const label = span("state state--interrupted", "");
+    label.append(icon('<path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/>'), state === "interrupted" ? "Interrompue" : "En cours");
+    meta.append(label);
+  }
+  const body = document.createElement("span");
+  const excerpt = span("session-excerpt", sessionExcerpt(session) || "Aucune parole transcrite.");
+  excerpt.lang = session.language;
+  body.append(meta, excerpt);
+  link.append(block, body);
+  item.append(link);
+  return item;
+}
+
+async function renderHome(focus: boolean): Promise<void> {
+  const today = dateParts(Date.now());
+  element("today-weekday").textContent = today.weekday;
+  element("today-day").textContent = today.day;
+  element("today-month").textContent = today.month;
+  show("home", "Séances", focus);
+  const { sessions, unreadable } = await listSessions();
+  element("sessions-title").textContent = sessions.length === 0 ? "Aucune séance" : sessions.length === 1 ? "1 séance" : `${sessions.length} séances`;
+  element("sessions").replaceChildren(...sessions.map(sessionItem));
+  element("sessions-empty").hidden = sessions.length > 0;
+  const warning = element("sessions-unreadable");
+  warning.hidden = unreadable === 0;
+  warning.textContent = unreadable === 0 ? "" : unreadable === 1
+    ? "1 séance a été enregistrée par une version plus récente de l'app et n'est pas affichée. Elle est conservée."
+    : `${unreadable} séances ont été enregistrées par une version plus récente de l'app et ne sont pas affichées. Elles sont conservées.`;
+}
+
+// --- Séance ---
+
+function releaseAudio(): void {
+  audio.pause();
+  if (audioUrl) {
+    URL.revokeObjectURL(audioUrl);
+    audioUrl = null;
+    audio.removeAttribute("src");
+    audio.load();
+  }
+}
+
+async function renderSession(id: string, focus: boolean): Promise<void> {
+  const session = await getSession(id);
+  if (!session) {
+    showFailure("Cette séance n'existe pas, ou plus, sur ce téléphone.");
+    navigate("#");
     return;
   }
-  session = live;
-  record.textContent = "Arrêter";
-  record.setAttribute("aria-pressed", "true");
-  status.textContent = "Dictée en cours";
+  const date = dateParts(session.createdAt);
+  element("session-weekday").textContent = date.weekday;
+  element("session-day").textContent = date.day;
+  element("session-month").textContent = date.month;
+  element("session-start").textContent = hour(session.createdAt);
+  const seconds = sessionSeconds(session);
+  element("session-duration").textContent = duration(seconds);
+  element("session-language").textContent = languageName(session.language);
+
+  const state = sessionState(session);
+  const last = session.pieces.at(-1);
+  element("session-notice").hidden = state !== "interrupted" || !last;
+  if (state === "interrupted" && last) {
+    element("session-notice-text").textContent = `Séance interrompue à ${hour(last.endedAt)}. Tout ce qui a été enregistré jusque-là est conservé.`;
+  }
+
+  const paragraphs = sessionBlocks(session).map((block) => {
+    const paragraph = document.createElement("p");
+    if (block.kind === "break") {
+      paragraph.className = "break";
+      paragraph.textContent = `Coupure de ${hour(block.from)} à ${hour(block.to)}`;
+    } else {
+      paragraph.textContent = block.text;
+      paragraph.lang = session.language;
+    }
+    return paragraph;
+  });
+  element("session-text").replaceChildren(...paragraphs);
+  element("session-text-empty").hidden = paragraphs.some((paragraph) => paragraph.className !== "break");
+
+  const audible = session.pieces.filter((piece) => !piece.audioDeleted && piece.slices > 0);
+  element("session-audio").hidden = audible.length === 0;
+  releaseAudio();
+  audio.dataset.session = session.id;
+  position.max = String(Math.floor(seconds));
+  position.value = "0";
+  element("player-total").textContent = duration(seconds);
+  renderPlayer();
+  show("session", `Séance du ${fullDate(session.createdAt)}`, focus);
 }
 
-async function stop(live: LiveSession): Promise<void> {
-  record.disabled = true;
-  status.textContent = "Fin de la transcription…";
-  await live.stop();
-  session = null;
-  record.disabled = false;
-  record.textContent = "Démarrer la dictée";
-  record.setAttribute("aria-pressed", "false");
-  status.textContent = "Dictée terminée";
+function renderPlayer(): void {
+  const playing = !audio.paused && !audio.ended;
+  element("player-label").textContent = playing ? "Pause" : "Lire";
+  element("player-icon").setAttribute("d", playing ? "M7 4h4v16H7zM13 4h4v16h-4z" : "M7 4l13 8-13 8z");
+  const current = Math.floor(audio.currentTime || Number(position.value));
+  position.value = String(current);
+  element("player-current").textContent = duration(current);
+  position.setAttribute("aria-valuetext", `${spokenDuration(current)} sur ${spokenDuration(Number(position.max))}`);
 }
 
-record.addEventListener("click", () => {
-  if (session) void stop(session);
-  else if (speech) void start(speech);
+/** L'audio d'une séance n'est lu dans le stockage qu'à la première demande de lecture : une heure pèse 115 Mo. */
+async function loadAudio(sessionId: string): Promise<void> {
+  const session = await getSession(sessionId);
+  if (!session) return;
+  const parts: Int16Array[] = [];
+  for (const piece of session.pieces) {
+    if (!piece.audioDeleted) parts.push(await readPieceAudio(session.id, piece.id));
+  }
+  audioUrl = URL.createObjectURL(wavFile(parts, SAMPLE_RATE));
+  audio.src = audioUrl;
+  audio.currentTime = Number(position.value);
+}
+
+element("player-toggle").addEventListener("click", async () => {
+  try {
+    if (!audioUrl && audio.dataset.session) {
+      element("player-label").textContent = "Chargement…";
+      await loadAudio(audio.dataset.session);
+    }
+    if (audio.paused) await audio.play();
+    else audio.pause();
+  } catch (error) {
+    showFailure(`L'audio n'a pas pu être lu : ${(error as Error).message}`);
+  }
+  renderPlayer();
+});
+position.addEventListener("input", () => {
+  if (audioUrl) audio.currentTime = Number(position.value);
+  else renderPlayer();
+});
+for (const type of ["play", "pause", "ended", "timeupdate"] as const) audio.addEventListener(type, renderPlayer);
+
+// --- Réglages ---
+
+const language = element<HTMLSelectElement>("language");
+language.replaceChildren(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
+language.addEventListener("change", () => chooseLanguage(language.value));
+
+function renderSettings(focus: boolean): void {
+  language.value = chosenLanguage();
+  show("settings", "Réglages", focus);
+}
+
+// --- Enregistrement ---
+
+let clockShown = -1;
+
+function renderRecording(view: RecordingView): void {
+  const seconds = Math.floor(view.seconds);
+  if (seconds !== clockShown) {
+    clockShown = seconds;
+    const face = element("clock");
+    face.textContent = clock(seconds);
+    face.setAttribute("aria-label", `Durée enregistrée : ${spokenDuration(seconds)}`);
+    const saved = view.savedAt === null ? "pas encore sauvegardé" : `sauvegardé il y a ${Math.max(0, Math.round((Date.now() - view.savedAt) / 1000))} s`;
+    element("clock-caption").textContent = `${view.screenHeld ? "Écran maintenu allumé" : "L'écran peut s'éteindre"} · ${saved}`;
+  }
+  const late = Math.round(view.lagSeconds);
+  element("lag").hidden = stopping || late < LAG_SHOWN_FROM_SECONDS;
+  element("lag-text").textContent = `Transcription en retard de ${late} s`;
+  element("final-text").textContent = view.text;
+  element("tentative-text").textContent = view.tentative;
+  if (view.failure) showFailure(view.failure);
+}
+
+function renderCatchUp({ remainingSeconds, totalSeconds }: StopProgress): void {
+  const bar = element<HTMLProgressElement>("catch-up-progress");
+  bar.max = Math.max(totalSeconds, 0.001);
+  bar.value = Math.max(0, totalSeconds - remainingSeconds);
+  const left = Math.ceil(remainingSeconds);
+  element("catch-up-text").textContent = left > 0 ? `Il reste ${left} s d'audio à transcrire. L'enregistrement est arrêté et sauvegardé.` : "Dernier passage en cours. L'enregistrement est arrêté et sauvegardé.";
+}
+
+async function startRecording(resumed?: Session): Promise<void> {
+  if (!speech || recording || starting) return;
+  starting = true;
+  failure.hidden = true;
+  clockShown = -1;
+  try {
+    recording = await Recording.start(speech, { session: resumed, language: chosenLanguage(), onView: renderRecording });
+  } catch (error) {
+    if (error instanceof BusyError) showFailure("Un enregistrement est déjà en cours dans un autre onglet ou une autre fenêtre de l'app. Arrêtez-le avant d'en démarrer un ici.");
+    else if (error instanceof MicrophoneError) showFailure(`Le micro n'a pas pu démarrer : ${error.message}`);
+    else showFailure(`L'enregistrement n'a pas pu démarrer : ${(error as Error).message}`);
+    return;
+  } finally {
+    starting = false;
+  }
+  const { session } = recording;
+  element("recording-title").textContent = `Séance du ${fullDate(session.createdAt)}, ${hour(session.createdAt)}`;
+  element("transcript").lang = session.language;
+  element("catch-up").hidden = true;
+  show("recording", "Enregistrement en cours", true);
+  announce("Enregistrement démarré.");
+}
+
+async function stopRecording(): Promise<void> {
+  const current = recording;
+  if (!current || stopping) return;
+  stopping = true;
+  element("catch-up").hidden = false;
+  show("recording", "Fin de la transcription", false);
+  announce("Enregistrement arrêté. Fin de la transcription en cours.");
+  try {
+    await current.stop(renderCatchUp);
+    announce("Séance terminée et sauvegardée.");
+  } catch (error) {
+    showFailure(`La fin de la séance a échoué : ${(error as Error).message}. Ce qui était déjà sauvegardé est conservé.`);
+  } finally {
+    recording = null;
+    stopping = false;
+  }
+  navigate(`#seance/${encodeURIComponent(current.session.id)}`);
+}
+
+record.addEventListener("click", () => void startRecording());
+onHold(stop, () => void stopRecording());
+stopAsk.addEventListener("click", () => {
+  stopConfirm.hidden = false;
+  stopAsk.setAttribute("aria-expanded", "true");
+  element("stop-yes").focus();
+});
+element("stop-yes").addEventListener("click", () => void stopRecording());
+element("stop-no").addEventListener("click", () => {
+  stopConfirm.hidden = true;
+  stopAsk.setAttribute("aria-expanded", "false");
+  stopAsk.focus();
+});
+
+// --- Démarrage ---
+
+async function renderRoute(focus: boolean): Promise<void> {
+  if (recording) return; // l'écran d'enregistrement ne se quitte que par l'arrêt
+  const route = parseRoute();
+  try {
+    if (route.view === "session") await renderSession(route.id, focus);
+    else if (route.view === "settings") renderSettings(focus);
+    else await renderHome(focus);
+  } catch (error) {
+    showFailure(`Les séances n'ont pas pu être lues : ${(error as Error).message}`);
+  }
+}
+
+window.addEventListener("hashchange", () => {
+  if (!recording) failure.hidden = true;
+  void renderRoute(true);
 });
 
 async function boot(): Promise<void> {
   // avant le modèle : si la page doit se recharger pour être isolée, autant ne rien avoir commencé
   if ((await ensureIsolation()) === "reloading") return;
+  await renderRoute(false); // les séances se lisent sans attendre le modèle
   status.textContent = "Chargement du modèle…";
   try {
     speech = await loadModel((got, total) => {
       status.textContent = `Chargement du modèle : ${megabytes(got)} Mo sur ${megabytes(total)} Mo`;
     });
   } catch (error) {
-    status.textContent = "Le modèle n'a pas pu être chargé";
+    status.textContent = "Le modèle n'a pas pu être chargé.";
     const reason = error as Error;
     showFailure(reason.name === "IntegrityError"
       ? `Un fichier du modèle a été refusé : il ne correspond pas au manifeste (${reason.message}).`
       : `Chargement impossible : ${reason.message}`);
     return;
   }
-  showEngine(speech);
-  status.textContent = "Prêt";
+  // l'état du moteur, pour le diagnostic et les tests ; il n'est pas affiché ici (voir diagnostic.html)
+  const { info } = speech;
+  Object.assign(document.documentElement.dataset, {
+    engineDevice: info.device,
+    engineThreads: String(info.threads),
+    engineIsolated: info.isolated ? "oui" : "non",
+    engineSource: info.source,
+  });
+  // poignée de mise au point : le moteur chargé, pour l'inspecter depuis la console
+  Object.assign(globalThis, { ouiDire: { speech } });
+  status.textContent = navigator.serviceWorker?.controller ? "Prête, hors connexion." : "Prête.";
   record.disabled = false;
+  if (!recording) dockHint.textContent = HINT_READY;
 }
 
 void boot();

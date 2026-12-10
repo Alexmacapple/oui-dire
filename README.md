@@ -37,6 +37,18 @@ Le serveur de test (`scripts/serve.mjs`) sert l'app sur deux origines, pour exer
 
 Les tests qui surveillent le réseau bloquent le service worker : dans WebKit, l'interception de Playwright ne voit plus les requêtes d'une page qu'un service worker contrôle. Chacun de ces tests émet une requête témoin hors site et vérifie qu'elle est la seule consignée, pour prouver que le garde voyait bien le réseau.
 
+## Séances et stockage
+
+Une séance est faite de morceaux : un morceau est un enregistrement continu, du démarrage à l'arrêt ou à une coupure. Le modèle de données est dans `src/sessions.ts` (types, état dérivé des morceaux, texte, migrations), le stockage dans `src/store.ts`, l'enregistrement dans `src/recorder.ts`.
+
+Les séances sont dans IndexedDB, base `oui-dire` : une fiche par séance (magasin `sessions`) et l'audio par tranches de 5 secondes (magasin `slices`, clé séance, morceau, rang). Chaque tranche est validée par sa propre transaction, avec la fiche à jour du texte transcrit : une coupure ne perd que la tranche en cours. L'audio est du PCM 16 bits mono à 16 kHz, soit 115 Mo par heure.
+
+Chaque fiche porte une version de schéma (`SCHEMA_VERSION`). Changer le format, c'est ajouter une migration dans `MIGRATIONS` : les fiches anciennes sont converties et réécrites à la lecture ; une fiche d'un format plus récent que l'app est laissée intacte et signalée.
+
+Un seul onglet enregistre à la fois : il tient le verrou Web Locks `oui-dire:enregistrement`. L'écran est maintenu allumé par un Screen Wake Lock, repris à chaque retour au premier plan.
+
+Pour la mise au point, l'app pose le moteur chargé dans `globalThis.ouiDire.speech` ; les tests s'en servent pour le ralentir et fabriquer un arriéré de transcription.
+
 ## Hors connexion et installation
 
 Le service worker (`app/sw.js`) met en cache, à son installation, tout ce que le site contient : la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y écrit la liste des fichiers et une version tirée de leur contenu ; une nouvelle version installe un nouveau cache et supprime l'ancien. Le modèle n'est pas dans ce cache : l'app le garde elle-même (OPFS, puis Cache API), et une mise à jour de l'app n'y touche pas.

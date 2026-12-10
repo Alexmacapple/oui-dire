@@ -315,7 +315,7 @@ Ce qui relève de la maquette, et ce que le code de l'app doit garantir :
 - L'app doit n'arrêter l'enregistrement qu'après un appui maintenu pendant toute la durée `--hold-duration`. Un appui bref, ou un relâchement avant la fin, ne fait rien et le voile se retire.
 - L'appui s'arme sur `pointerdown` et pose la classe `.is-holding` ; ne pas compter sur `:active` seul, que Safari sur iOS n'applique pas toujours sans écouteur tactile.
 - L'appui s'annule, sans arrêter, sur `pointerup` avant la fin, sur `pointercancel`, si le doigt glisse de plus de 10 px ou si un second contact apparaît pendant l'appui. Ces annulations couvrent la paume ou la main qui saisit le téléphone posé sur la table, qu'une simple durée ne protège pas.
-- L'app doit offrir une alternative au clavier et au lecteur d'écran (par exemple une pression longue de la touche Entrée ou Espace, ou une confirmation explicite), puisque le remplissage ne répond qu'à l'appui pointeur (`:active`). Cette alternative n'existe pas encore dans la maquette.
+- L'app offre deux alternatives, absentes de la maquette. Au clavier, tenir Entrée ou Espace une seconde vaut l'appui maintenu. Pour qui ne peut pas maintenir un appui (lecteur d'écran, commande vocale, difficulté motrice), un bouton discret « Arrêter sans maintenir », sous l'indication du quai, ouvre une confirmation (« Oui, arrêter », « Continuer ») : deux gestes à deux endroits, donc pas d'arrêt par effleurement. Un bouton masqué à la vue a été écarté : placé sous le bouton d'arrêt, il ne reçoit pas l'activation d'un lecteur d'écran, qui simule un toucher au centre de l'élément.
 - La durée annoncée dans l'indication du quai doit rester égale à `--hold-duration` : une seconde aujourd'hui.
 
 ### Bandeau d'enregistrement

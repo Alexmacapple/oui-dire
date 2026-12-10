@@ -70,6 +70,12 @@
   color: var(--on-board);
 }
 
+/* Un élément masqué l'est vraiment : sans cette règle, le display d'un bouton l'emporte sur l'attribut hidden. */
+
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -773,4 +779,43 @@ textarea {
   .recording-band .icon {
     animation: none;
   }
+}
+
+/* L'arrêt par confirmation : l'autre chemin vers l'arrêt, pour qui ne peut pas maintenir un appui.
+   Un bouton discret sous l'indication, puis une confirmation : deux gestes à deux endroits. */
+
+#stop-ask {
+  justify-self: center;
+}
+
+.stop-confirm {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stop-confirm p {
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Un écran reçoit le focus sur son titre quand on y arrive : pas de contour sur ce titre, il n'est pas actionnable. */
+
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+select {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+#catch-up progress {
+  width: 100%;
 }

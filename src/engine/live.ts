@@ -4,7 +4,9 @@
 // - l'audio capté n'est plus accumulé en mémoire : il est remis à onAudio() au fil de l'eau, pour qu'une
 //   réunion d'une heure ne tienne pas en RAM ;
 // - les relectures provisoires ne demandent plus l'horodatage des mots (moins de calcul sur un téléphone) ;
-// - le rééchantillonneur est exporté, pour que les fichiers importés passent par le même que le micro.
+// - le rééchantillonneur est exporté, pour que les fichiers importés passent par le même que le micro ;
+// - l'énoncé en cours de transcription définitive est gardé dans `committing` : il compte dans l'audio en attente
+//   (debug().queuedSeconds), et l'enregistreur sait ainsi jusqu'où le texte est acquis.
 //
 // Transcription en direct du micro, sur le modèle du mode direct de simonw/cohere-transcribe-ui :
 // un détecteur d'activité vocale par énergie découpe la parole en énoncés ; l'énoncé ouvert est retranscrit
@@ -143,6 +145,8 @@ export class LiveSession {
   seg: OpenUtterance | null = null;
   /** les énoncés qui attendent leur transcription définitive */
   queue: QueuedUtterance[] = [];
+  /** l'énoncé sorti de la file dont la transcription définitive est en cours */
+  committing: QueuedUtterance | null = null;
   tentative = "";
   busy = false;
   level = 0;
@@ -195,7 +199,7 @@ export class LiveSession {
       inSpeech: !!this.seg,
       segSeconds: this.seg ? this.segLength() / SAMPLE_RATE : 0,
       partials: this.partials,
-      queuedSeconds: this.queue.reduce((a, u) => a + u.audio.length, 0) / SAMPLE_RATE,
+      queuedSeconds: ((this.committing?.audio.length ?? 0) + this.queue.reduce((a, u) => a + u.audio.length, 0)) / SAMPLE_RATE,
       queued: this.queue.length,
       finals: this.finals.length,
       busy: this.busy,
@@ -307,7 +311,13 @@ export class LiveSession {
 
   async commit(u: QueuedUtterance) {
     const t0 = performance.now();
-    const r = await this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true });
+    this.committing = u;
+    let r: ChunkResult;
+    try {
+      r = await this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true });
+    } finally {
+      this.committing = null;
+    }
     this.latencyMs = performance.now() - t0;
     const seg = this.segment(r, u.start, u.audio.length, u.continuing);
     if (seg) {

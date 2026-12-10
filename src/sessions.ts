@@ -1,0 +1,154 @@
+// Le modèle de données des séances, sans stockage ni interface : types, état dérivé, texte, migration.
+// Vocabulaire de la spec : une séance est faite de morceaux ; un morceau est un enregistrement continu entre
+// un démarrage et une coupure ou un arrêt.
+
+/** La version du format des séances stockées. Tout changement de format ajoute une migration ci-dessous. */
+export const SCHEMA_VERSION = 1;
+
+export type PieceState = "recording" | "done" | "interrupted";
+export type SessionState = "recording" | "interrupted" | "done";
+
+/** Un énoncé transcrit, en secondes depuis le début de son morceau. */
+export type TextSegment = { start: number; end: number; text: string };
+
+export type Piece = {
+  id: string;
+  /** dates en millisecondes (Date.now()) ; endedAt est la dernière sauvegarde tant que le morceau n'est pas clos */
+  startedAt: number;
+  endedAt: number;
+  state: PieceState;
+  /** secondes d'audio sauvegardées, et nombre de tranches qui les portent */
+  savedSeconds: number;
+  slices: number;
+  /** l'audio a été supprimé par l'utilisateur : le texte reste */
+  audioDeleted: boolean;
+  /** secondes d'audio dont la transcription est acquise : le reste est l'arriéré à rattraper */
+  transcribedSeconds: number;
+  segments: TextSegment[];
+};
+
+export type Session = {
+  schema: number;
+  id: string;
+  createdAt: number;
+  language: string;
+  /** identification des locuteurs demandée pour cette séance, et les noms qu'on leur a donnés */
+  speakers: boolean;
+  speakerNames: Record<string, string>;
+  pieces: Piece[];
+};
+
+/** L'état d'une séance, dérivé de ses morceaux : en cours si l'un l'est, sinon interrompue si le dernier l'est. */
+export function sessionState(session: Session): SessionState {
+  if (session.pieces.some((piece) => piece.state === "recording")) return "recording";
+  if (session.pieces.at(-1)?.state === "interrupted") return "interrupted";
+  return "done";
+}
+
+/** La durée enregistrée d'une séance, en secondes, tous morceaux confondus. */
+export function sessionSeconds(session: Session): number {
+  return session.pieces.reduce((total, piece) => total + piece.savedSeconds, 0);
+}
+
+/** Les secondes d'audio sauvegardées qui ne sont pas encore transcrites. */
+export function backlogSeconds(session: Session): number {
+  return session.pieces.reduce((total, piece) => total + (piece.audioDeleted ? 0 : Math.max(0, piece.savedSeconds - piece.transcribedSeconds)), 0);
+}
+
+const pieceText = (piece: Piece) => piece.segments.map((segment) => segment.text.trim()).filter(Boolean).join(" ");
+
+/** Le début du texte d'une séance, pour la liste. */
+export function sessionExcerpt(session: Session, length = 160): string {
+  const text = session.pieces.map(pieceText).filter(Boolean).join(" ");
+  return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")}…`;
+}
+
+/** Ce qui se lit d'une séance, dans l'ordre : le texte de chaque morceau, et une coupure entre deux morceaux. */
+export type SessionBlock = { kind: "text"; text: string; pieceId: string } | { kind: "break"; from: number; to: number };
+
+/** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */
+export const PARAGRAPH_PAUSE_SECONDS = 2;
+
+/** Le texte d'un morceau en paragraphes : une heure de réunion ne se lit pas d'un seul bloc. */
+function pieceParagraphs(piece: Piece): string[] {
+  const paragraphs: string[][] = [];
+  let previousEnd = -Infinity;
+  for (const segment of piece.segments) {
+    const text = segment.text.trim();
+    if (!text) continue;
+    if (segment.start - previousEnd >= PARAGRAPH_PAUSE_SECONDS || paragraphs.length === 0) paragraphs.push([]);
+    paragraphs.at(-1)!.push(text);
+    previousEnd = segment.end;
+  }
+  return paragraphs.map((sentences) => sentences.join(" "));
+}
+
+export function sessionBlocks(session: Session): SessionBlock[] {
+  const blocks: SessionBlock[] = [];
+  session.pieces.forEach((piece, index) => {
+    if (index > 0) blocks.push({ kind: "break", from: session.pieces[index - 1].endedAt, to: piece.startedAt });
+    for (const text of pieceParagraphs(piece)) blocks.push({ kind: "text", text, pieceId: piece.id });
+  });
+  return blocks;
+}
+
+/** Le texte brut d'une séance : ses paragraphes, séparés par une ligne vide. describeBreak écrit le repère d'une coupure. */
+export function sessionText(session: Session, describeBreak: (from: number, to: number) => string): string {
+  return sessionBlocks(session).map((block) => (block.kind === "text" ? block.text : describeBreak(block.from, block.to))).join("\n\n");
+}
+
+/** Une séance neuve, avec son premier morceau en cours d'enregistrement. */
+export function newSession(id: string, pieceId: string, language: string, now: number): Session {
+  return { schema: SCHEMA_VERSION, id, createdAt: now, language, speakers: false, speakerNames: {}, pieces: [newPiece(pieceId, now)] };
+}
+
+export function newPiece(id: string, now: number): Piece {
+  return { id, startedAt: now, endedAt: now, state: "recording", savedSeconds: 0, slices: 0, audioDeleted: false, transcribedSeconds: 0, segments: [] };
+}
+
+/** Le format 0 : celui du prototype de dictée, avant les morceaux. Jamais publié ; il sert à éprouver la migration. */
+type SessionV0 = { schema: 0; id: string; createdAt: number; seconds: number; text: string; language?: string };
+
+/** Les migrations, par version de départ : MIGRATIONS[n] transforme une séance au format n en format n + 1. */
+const MIGRATIONS: Record<number, (stored: never) => unknown> = {
+  0: (old: SessionV0): Session => ({
+    schema: 1,
+    id: old.id,
+    createdAt: old.createdAt,
+    language: old.language ?? "fr",
+    speakers: false,
+    speakerNames: {},
+    pieces: [{
+      id: `${old.id}-1`,
+      startedAt: old.createdAt,
+      endedAt: old.createdAt + old.seconds * 1000,
+      state: "done",
+      savedSeconds: old.seconds,
+      slices: 0,
+      audioDeleted: true, // le format 0 ne gardait pas l'audio
+      transcribedSeconds: old.seconds,
+      segments: old.text ? [{ start: 0, end: old.seconds, text: old.text }] : [],
+    }],
+  }),
+};
+
+/** Une séance stockée vient d'une version plus récente de l'app que celle qui tourne : on n'y touche pas. */
+export class NewerSchemaError extends Error {
+  constructor(found: number) {
+    super(`séance au format ${found}, plus récent que le format ${SCHEMA_VERSION} de cette version de l'app`);
+    this.name = "NewerSchemaError";
+  }
+}
+
+/** Amène une séance stockée au format courant. `migrated` dit s'il faut la réécrire. */
+export function migrate(stored: { schema?: number }): { session: Session; migrated: boolean } {
+  let current: { schema?: number } = stored;
+  const from = current.schema ?? 0;
+  if (from > SCHEMA_VERSION) throw new NewerSchemaError(from);
+  for (let version = from; version < SCHEMA_VERSION; version++) {
+    const step = MIGRATIONS[version];
+    if (!step) throw new Error(`aucune migration depuis le format ${version}`);
+    current = step(current as never) as { schema?: number };
+  }
+  return { session: current as Session, migrated: from !== SCHEMA_VERSION };
+}

@@ -1,0 +1,150 @@
+// Le stockage des séances sur l'appareil, dans IndexedDB : une fiche par séance, et l'audio par tranches
+// indépendantes de quelques secondes. Une tranche est validée par sa propre transaction, avec la fiche de la
+// séance : une coupure ne perd que la tranche en cours d'accumulation, rien de ce qui est déjà écrit.
+// L'audio est du PCM 16 bits mono à 16 kHz (32 ko par seconde).
+import { migrate, NewerSchemaError } from "./sessions.ts";
+import type { Session } from "./sessions.ts";
+
+const DB_NAME = "oui-dire";
+const DB_VERSION = 1;
+const SESSIONS = "sessions";
+const SLICES = "slices";
+
+/** Octets d'audio par seconde enregistrée. */
+export const AUDIO_BYTES_PER_SECOND = 32_000;
+
+function settled<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function committed(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error ?? new Error("écriture abandonnée par le navigateur"));
+  });
+}
+
+let opened: Promise<IDBDatabase> | null = null;
+
+function database(): Promise<IDBDatabase> {
+  opened ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SESSIONS)) db.createObjectStore(SESSIONS, { keyPath: "id" });
+      // clé : [séance, morceau, rang de la tranche]
+      if (!db.objectStoreNames.contains(SLICES)) db.createObjectStore(SLICES);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return opened;
+}
+
+/** Toutes les séances, de la plus récente à la plus ancienne, amenées au format courant (et réécrites s'il a changé). */
+export async function listSessions(): Promise<{ sessions: Session[]; unreadable: number }> {
+  const db = await database();
+  const stored: { schema?: number }[] = await settled(db.transaction(SESSIONS).objectStore(SESSIONS).getAll());
+  const sessions: Session[] = [];
+  let unreadable = 0;
+  for (const record of stored) {
+    try {
+      const { session, migrated } = migrate(record);
+      if (migrated) await putSession(session);
+      sessions.push(session);
+    } catch (error) {
+      if (!(error instanceof NewerSchemaError)) throw error;
+      unreadable++; // écrite par une version plus récente de l'app : laissée telle quelle
+    }
+  }
+  sessions.sort((a, b) => b.createdAt - a.createdAt);
+  return { sessions, unreadable };
+}
+
+export async function getSession(id: string): Promise<Session | null> {
+  const db = await database();
+  const stored: { schema?: number } | undefined = await settled(db.transaction(SESSIONS).objectStore(SESSIONS).get(id));
+  return stored ? migrate(stored).session : null;
+}
+
+export async function putSession(session: Session): Promise<void> {
+  const db = await database();
+  const transaction = db.transaction(SESSIONS, "readwrite");
+  transaction.objectStore(SESSIONS).put(session);
+  await committed(transaction);
+}
+
+/** Écrit une tranche d'audio et la fiche de la séance qui la compte, dans la même transaction. */
+export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
+  const db = await database();
+  const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
+  transaction.objectStore(SLICES).put(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), [session.id, pieceId, index]);
+  transaction.objectStore(SESSIONS).put(session);
+  await committed(transaction);
+}
+
+const pieceRange = (sessionId: string, pieceId: string) => IDBKeyRange.bound([sessionId, pieceId, 0], [sessionId, pieceId, Infinity]);
+// un tableau se range après toute chaîne : [séance, []] borne toutes les tranches de la séance
+const sessionRange = (sessionId: string) => IDBKeyRange.bound([sessionId], [sessionId, []]);
+
+/** L'audio sauvegardé d'un morceau, tranches mises bout à bout. */
+export async function readPieceAudio(sessionId: string, pieceId: string): Promise<Int16Array> {
+  const db = await database();
+  const slices: ArrayBuffer[] = await settled(db.transaction(SLICES).objectStore(SLICES).getAll(pieceRange(sessionId, pieceId)));
+  const audio = new Int16Array(slices.reduce((total, slice) => total + slice.byteLength / 2, 0));
+  let offset = 0;
+  for (const slice of slices) {
+    audio.set(new Int16Array(slice), offset);
+    offset += slice.byteLength / 2;
+  }
+  return audio;
+}
+
+/** Supprime l'audio d'une séance (toutes ses tranches) et enregistre la fiche mise à jour. */
+export async function deleteAudio(session: Session): Promise<void> {
+  const db = await database();
+  const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
+  transaction.objectStore(SLICES).delete(sessionRange(session.id));
+  transaction.objectStore(SESSIONS).put(session);
+  await committed(transaction);
+}
+
+/** Supprime une séance, fiche et audio. */
+export async function deleteSession(sessionId: string): Promise<void> {
+  const db = await database();
+  const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
+  transaction.objectStore(SLICES).delete(sessionRange(sessionId));
+  transaction.objectStore(SESSIONS).delete(sessionId);
+  await committed(transaction);
+}
+
+/** Float32 [-1, 1] vers PCM 16 bits. */
+export function toPcm16(audio: Float32Array): Int16Array {
+  const pcm = new Int16Array(audio.length);
+  for (let i = 0; i < audio.length; i++) pcm[i] = Math.max(-1, Math.min(1, audio[i])) * 0x7fff;
+  return pcm;
+}
+
+/** PCM 16 bits vers Float32 [-1, 1], pour le moteur de transcription. */
+export function toFloat32(pcm: Int16Array): Float32Array {
+  const audio = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) audio[i] = pcm[i] / 0x7fff;
+  return audio;
+}
+
+/** Un fichier WAV à partir de morceaux de PCM 16 bits mono, pour la réécoute. */
+export function wavFile(parts: Int16Array[], sampleRate: number): Blob {
+  const bytes = parts.reduce((total, part) => total + part.byteLength, 0);
+  const header = new DataView(new ArrayBuffer(44));
+  const ascii = (offset: number, text: string) => [...text].forEach((char, i) => header.setUint8(offset + i, char.charCodeAt(0)));
+  ascii(0, "RIFF"); header.setUint32(4, 36 + bytes, true); ascii(8, "WAVE"); ascii(12, "fmt ");
+  header.setUint32(16, 16, true); header.setUint16(20, 1, true); header.setUint16(22, 1, true);
+  header.setUint32(24, sampleRate, true); header.setUint32(28, sampleRate * 2, true);
+  header.setUint16(32, 2, true); header.setUint16(34, 16, true); ascii(36, "data"); header.setUint32(40, bytes, true);
+  // copies : un Int16Array vu sur un tampon partagé ne peut pas entrer tel quel dans un Blob
+  return new Blob([header.buffer, ...parts.map((part) => part.slice().buffer)], { type: "audio/wav" });
+}

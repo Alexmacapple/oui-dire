@@ -84,21 +84,55 @@ export async function expectNoOffsiteRequests(page: Page, attempted: string[]): 
   expect(attempted, "seule la requête témoin doit avoir tenté de sortir du poste").toEqual([CANARY]);
 }
 
+/** Attend que le modèle soit chargé : l'accueil dit « Prête. » (ou « Prête, hors connexion. »). */
+export async function expectReady(page: Page): Promise<void> {
+  await expect(page.locator("#status")).toHaveText(/^Prête/, { timeout: 120_000 });
+}
+
 /** Ouvre l'app et attend que le modèle soit chargé. */
 export async function openReady(page: Page, origin: string): Promise<void> {
   await page.goto(origin);
-  await expect(page.getByRole("status")).toHaveText("Prêt", { timeout: 120_000 });
+  await expectReady(page);
 }
 
-/** Dicte le fichier posé par useFakeMic, du démarrage à la fin de la transcription, et rend le texte obtenu. */
+/** L'état du moteur, que l'app expose sur l'élément racine de la page. */
+export async function engine(page: Page): Promise<{ device: string; threads: number; isolated: string; source: string }> {
+  return page.evaluate(() => {
+    const { engineDevice, engineThreads, engineIsolated, engineSource } = document.documentElement.dataset;
+    return { device: engineDevice ?? "", threads: Number(engineThreads), isolated: engineIsolated ?? "", source: engineSource ?? "" };
+  });
+}
+
+/** Démarre un enregistrement et attend le bandeau « Enregistrement en cours » ; un message d'erreur fait échouer. */
+export async function startRecording(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Démarrer l'enregistrement" }).click();
+  await expect(page.locator("#recording-band:not([hidden]), #failure:not([hidden])").first(), "l'enregistrement doit démarrer sans message d'erreur")
+    .toHaveText("Enregistrement en cours");
+}
+
+/** Tient le bouton d'arrêt appuyé pendant la durée donnée (le geste demande une seconde). */
+export async function holdStop(page: Page, milliseconds = 1300): Promise<void> {
+  const box = await page.locator("#stop").boundingBox();
+  if (!box) throw new Error("le bouton d'arrêt n'est pas affiché");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(milliseconds);
+  await page.mouse.up();
+}
+
+/** Arrête l'enregistrement par le geste maintenu et attend l'écran de la séance. Rend le texte de la séance. */
+export async function stopRecording(page: Page): Promise<string> {
+  await holdStop(page);
+  await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
+  return page.locator("#session-text").innerText();
+}
+
+/** Dicte le fichier posé par useFakeMic, du démarrage à la fin de la transcription, et rend le texte de la séance. */
 export async function dictate(page: Page): Promise<string> {
-  await page.getByRole("button", { name: "Démarrer la dictée" }).click();
-  await expect(page.locator("#status, #failure:not([hidden])").last(), "la dictée doit démarrer sans message d'erreur").toHaveText("Dictée en cours");
+  await startRecording(page);
   await fakeMicDone(page);
   await page.waitForTimeout(1500); // le silence de fin du fichier clôt le dernier énoncé
-  await page.getByRole("button", { name: "Arrêter" }).click();
-  await expect(page.getByRole("status")).toHaveText("Dictée terminée", { timeout: 60_000 });
-  return page.locator("#final-text").innerText();
+  return stopRecording(page);
 }
 
 /** Une requête reçue par le serveur local : sur quel port, quelle méthode, quel chemin. */
@@ -116,4 +150,55 @@ export async function serverJournal(request: APIRequestContext): Promise<ServedR
 /** Fait servir sw.js avec une autre version, comme après une mise à jour de l'app ("" : la version construite). */
 export async function publishAppVersion(request: APIRequestContext, version: string): Promise<void> {
   expect((await request.get(`http://127.0.0.1:8791/__test/version-app?v=${encodeURIComponent(version)}`)).ok()).toBe(true);
+}
+
+/** Les fiches de séance telles qu'elles sont dans le stockage de l'appareil (IndexedDB), sans passer par l'app. */
+export async function storedSessions(page: Page): Promise<import("../../src/sessions.ts").Session[]> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("oui-dire");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains("sessions")) {
+        db.close();
+        resolve([]);
+        return;
+      }
+      const all = db.transaction("sessions").objectStore("sessions").getAll();
+      all.onerror = () => reject(all.error);
+      all.onsuccess = () => {
+        db.close();
+        resolve(all.result);
+      };
+    };
+  }));
+}
+
+/** Les secondes d'audio réellement présentes dans le stockage pour une séance (somme de ses tranches). */
+export async function storedAudioSeconds(page: Page, sessionId: string): Promise<number> {
+  return page.evaluate((id) => new Promise<number>((resolve, reject) => {
+    const open = indexedDB.open("oui-dire");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const all = db.transaction("slices").objectStore("slices").getAll(IDBKeyRange.bound([id], [id, []]));
+      all.onerror = () => reject(all.error);
+      all.onsuccess = () => {
+        db.close();
+        resolve(all.result.reduce((bytes: number, slice: ArrayBuffer) => bytes + slice.byteLength, 0) / 32_000);
+      };
+    };
+  }), sessionId);
+}
+
+/** Ralentit le moteur : chaque passage de transcription attend d'abord ce délai. Sert à fabriquer un arriéré. */
+export async function slowEngine(page: Page, milliseconds: number): Promise<void> {
+  await page.evaluate((delay) => {
+    const { speech } = (globalThis as unknown as { ouiDire: { speech: { transcribeChunk: (...args: unknown[]) => Promise<unknown> } } }).ouiDire;
+    const original = speech.transcribeChunk.bind(speech);
+    speech.transcribeChunk = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return original(...args);
+    };
+  }, milliseconds);
 }

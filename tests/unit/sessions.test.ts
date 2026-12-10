@@ -1,0 +1,98 @@
+// Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { backlogSeconds, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionExcerpt, sessionSeconds, sessionState, sessionText } from "../../src/sessions.ts";
+import type { Piece, PieceState, Session } from "../../src/sessions.ts";
+
+const T0 = Date.UTC(2026, 11, 9, 13, 2);
+
+function piece(state: PieceState, overrides: Partial<Piece> = {}): Piece {
+  return { ...newPiece("m", T0), state, ...overrides };
+}
+
+function session(...pieces: Piece[]): Session {
+  return { ...newSession("s", "m", "fr", T0), pieces };
+}
+
+test("une séance neuve est au format courant, en cours, en français", () => {
+  const fresh = newSession("s", "m", "fr", T0);
+  assert.equal(fresh.schema, SCHEMA_VERSION);
+  assert.equal(sessionState(fresh), "recording");
+  assert.equal(fresh.speakers, false);
+});
+
+test("une séance est en cours dès qu'un de ses morceaux l'est", () => {
+  assert.equal(sessionState(session(piece("interrupted"), piece("recording"))), "recording");
+});
+
+test("une séance est interrompue quand son dernier morceau l'est, et terminée sinon", () => {
+  assert.equal(sessionState(session(piece("done"), piece("interrupted"))), "interrupted");
+  assert.equal(sessionState(session(piece("interrupted"), piece("done"))), "done");
+});
+
+test("la durée d'une séance additionne l'audio sauvegardé de ses morceaux", () => {
+  assert.equal(sessionSeconds(session(piece("interrupted", { savedSeconds: 600 }), piece("done", { savedSeconds: 125 }))), 725);
+});
+
+test("l'arriéré est l'audio sauvegardé pas encore transcrit, sauf si l'audio est supprimé", () => {
+  const late = piece("interrupted", { savedSeconds: 60, transcribedSeconds: 45 });
+  assert.equal(backlogSeconds(session(late)), 15);
+  assert.equal(backlogSeconds(session({ ...late, audioDeleted: true })), 0);
+});
+
+test("le texte d'une séance enchaîne ses morceaux avec un repère à chaque coupure", () => {
+  const first = piece("interrupted", { id: "a", startedAt: T0, endedAt: T0 + 60_000, segments: [{ start: 0, end: 3, text: "Bonjour. " }, { start: 4, end: 6, text: "On commence." }] });
+  const second = piece("done", { id: "b", startedAt: T0 + 360_000, endedAt: T0 + 400_000, segments: [{ start: 0, end: 2, text: "Je reprends." }] });
+  assert.deepEqual(sessionBlocks(session(first, second)), [
+    { kind: "text", text: "Bonjour. On commence.", pieceId: "a" },
+    { kind: "break", from: T0 + 60_000, to: T0 + 360_000 },
+    { kind: "text", text: "Je reprends.", pieceId: "b" },
+  ]);
+});
+
+test("un silence de deux secondes ouvre un nouveau paragraphe, un silence plus court non", () => {
+  const spoken = piece("done", { id: "a", segments: [
+    { start: 0, end: 3, text: "Premier point." },
+    { start: 4.5, end: 6, text: "Il est court." },
+    { start: 8, end: 10, text: "Deuxième point." },
+  ] });
+  assert.deepEqual(sessionBlocks(session(spoken)).map((block) => block.kind === "text" && block.text), ["Premier point. Il est court.", "Deuxième point."]);
+});
+
+test("le texte brut sépare les paragraphes d'une ligne vide et écrit le repère des coupures", () => {
+  const first = piece("interrupted", { id: "a", endedAt: T0 + 1000, segments: [{ start: 0, end: 1, text: "Avant." }] });
+  const second = piece("done", { id: "b", startedAt: T0 + 5000, segments: [{ start: 0, end: 1, text: "Après." }] });
+  assert.equal(sessionText(session(first, second), (from, to) => `[coupure de ${(to - from) / 1000} s]`), "Avant.\n\n[coupure de 4 s]\n\nAprès.");
+});
+
+test("la coupure reste visible même si le premier morceau n'a pas de texte", () => {
+  const blocks = sessionBlocks(session(piece("interrupted"), piece("done", { segments: [{ start: 0, end: 1, text: "Suite." }] })));
+  assert.deepEqual(blocks.map((block) => block.kind), ["break", "text"]);
+});
+
+test("l'extrait coupe sur un mot entier et signale la coupe", () => {
+  const long = session(piece("done", { segments: [{ start: 0, end: 9, text: "Premier point, le calendrier de la refonte du site." }] }));
+  assert.equal(sessionExcerpt(long, 30), "Premier point, le calendrier…");
+  assert.equal(sessionExcerpt(long, 200), "Premier point, le calendrier de la refonte du site.");
+});
+
+test("une séance au format courant n'est pas réécrite", () => {
+  const current = session(piece("done"));
+  const { session: same, migrated } = migrate(current);
+  assert.equal(migrated, false);
+  assert.deepEqual(same, current);
+});
+
+test("une séance au format 0 est migrée sans perdre son texte ni sa durée", () => {
+  const { session: migratedSession, migrated } = migrate({ schema: 0, id: "ancienne", createdAt: T0, seconds: 41, text: "Rappeler l'imprimeur." } as { schema: number });
+  assert.equal(migrated, true);
+  assert.equal(migratedSession.schema, SCHEMA_VERSION);
+  assert.equal(sessionState(migratedSession), "done");
+  assert.equal(sessionSeconds(migratedSession), 41);
+  assert.equal(sessionExcerpt(migratedSession), "Rappeler l'imprimeur.");
+  assert.equal(backlogSeconds(migratedSession), 0);
+});
+
+test("une séance d'un format plus récent que l'app est refusée, pas abîmée", () => {
+  assert.throws(() => migrate({ schema: SCHEMA_VERSION + 1 }), NewerSchemaError);
+});
