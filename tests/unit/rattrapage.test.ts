@@ -157,6 +157,26 @@ test("logic-104 : le texte rattrapé est coupé en paragraphes aux pauses de deu
   assert.deepEqual(blocks, ["Bonjour à tous.", "On commence."]);
 });
 
+test("L-01 : un rattrapage qui ne part pas de zéro stocke les temps de la séance, pas ceux du bloc", async () => {
+  // Arrange : 100 s déjà transcrites en direct ; le bloc rattrapé (de 100 s à 130 s) a une pause de 3 s
+  // (mutation : dans shift de src/catchup.ts, ne plus décaler les mots)
+  const session = lateSession(130, 100);
+  fake.engine = async () => [{
+    start: 0, end: 30, text: "Bonjour à tous. On commence.",
+    words: [
+      { text: "Bonjour", start: 1, end: 2 }, { text: "à", start: 2.1, end: 2.3 }, { text: "tous.", start: 2.4, end: 10 },
+      { text: "On", start: 13, end: 13.5 }, { text: "commence.", start: 13.6, end: 15 },
+    ],
+  }];
+
+  // Act
+  await catchUp(speech, session, () => {});
+
+  // Assert : les deux paragraphes commencent à 101 s et 113 s de la séance
+  const segments = fake.sessions.get("s")!.pieces[0].segments.map(({ start, text }) => ({ start, text }));
+  assert.deepEqual(segments, [{ start: 101, text: "Bonjour à tous." }, { start: 113, text: "On commence." }]);
+});
+
 test("logic-104 : sans mots horodatés qui correspondent au texte, le segment est gardé entier", async () => {
   const session = lateSession(30, 0);
   fake.engine = async () => [{ start: 0, end: 30, text: "Bonjour à tous.", words: [{ text: "Bonjour", start: 1, end: 2 }, { text: "tous.", start: 9, end: 10 }] }];

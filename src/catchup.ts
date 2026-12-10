@@ -175,7 +175,13 @@ export async function catchUp(
       for (let start = first; start < stored.length && !gone; ) {
         const end = blockEnd(stored, start, stored.length);
         const offset = start / SAMPLE_RATE;
-        const shift = (segments: TimedSegment[]) => segments.map((segment) => ({ ...segment, start: offset + segment.start, end: offset + segment.end }));
+        // les mots aussi : splitAtPauses découpe le texte stocké d'après leurs temps
+        const shift = (segments: TimedSegment[]) => segments.map((segment) => ({
+          ...segment,
+          start: offset + segment.start,
+          end: offset + segment.end,
+          ...(segment.words && { words: segment.words.map((word) => ({ ...word, start: offset + word.start, end: offset + word.end })) }),
+        }));
         const earlier = found;
         await hold();
         // chaque énoncé rendu est un signe de vie ; un moteur figé sans erreur ne bloque pas le rattrapage sans fin
