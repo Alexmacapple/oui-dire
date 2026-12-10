@@ -825,6 +825,12 @@ function renderSettings(focus: boolean): void {
 // --- Enregistrement ---
 
 let clockShown = -1;
+/** verrou d'écran demandé mais pas encore tenu ni refusé (la demande est asynchrone) */
+let screenPending = false;
+/** annonce de démarrage dite avant l'issue du verrou d'écran : un refus tardif s'y ajoute au lieu de l'écraser */
+let startAnnounced: string | null = null;
+/** le dernier échec affiché pour le compte de l'enregistreur : son alerte disparaît quand il redevient null */
+let recorderFailure: string | null = null;
 
 function renderRecording(view: RecordingView): void {
   const seconds = Math.floor(view.seconds);
@@ -840,14 +846,27 @@ function renderRecording(view: RecordingView): void {
   element("lag").hidden = stopping || late < LAG_SHOWN_FROM_SECONDS;
   element("lag-text").textContent = `Transcription en retard de ${late} s`;
   const lost = !stopping && view.screenLost;
-  if (lost && wakeWarning.hidden && recording) announce(WAKE_WARNING); // au démarrage, startRecording l'annonce
+  // au démarrage, startRecording l'annonce ; un refus arrivé juste après s'ajoute à son annonce
+  if (lost && wakeWarning.hidden && recording) announce(startAnnounced ? `${startAnnounced} ${WAKE_WARNING}` : WAKE_WARNING);
   wakeWarning.hidden = !lost;
+  screenPending = !view.screenHeld && !view.screenLost;
+  if (!screenPending) startAnnounced = null;
   const muted = !stopping && view.microphoneMuted;
   if (muted && mutedWarning.hidden && recording) announce(MICROPHONE_MUTED); // une fois, par l'annonceur poli
   mutedWarning.hidden = !muted;
   element("final-text").textContent = view.text;
   element("tentative-text").textContent = view.tentative;
-  if (view.failure) showFailure(view.failure);
+  if (view.failure) {
+    showFailure(view.failure);
+    recorderFailure = view.failure;
+  } else if (recorderFailure !== null) {
+    // l'échec est levé (écriture refusée puis rattrapée) : retirer l'alerte qu'il avait posée, pas une autre
+    if (!failure.hidden && failureShown === JSON.stringify([recorderFailure, []])) {
+      failure.hidden = true;
+      if (recording && !stopping) announce("La sauvegarde a repris.");
+    }
+    recorderFailure = null;
+  }
   // morceau déjà clos « interrompu » (micro coupé, plus de place) : l'écran d'enregistrement n'a plus lieu d'être
   if (view.interrupted && recording && !stopping) queueMicrotask(() => void stopRecording());
 }
@@ -917,7 +936,9 @@ async function startRecording(resumed?: Session): Promise<void> {
   show("recording", "Enregistrement en cours", true);
   // les alertes déjà affichées pendant le démarrage n'ont pas été annoncées (recording valait encore null) : les dire ici
   const warnings = [wakeWarning.hidden ? "" : WAKE_WARNING, mutedWarning.hidden ? "" : MICROPHONE_MUTED].filter(Boolean);
-  announce(["Enregistrement démarré.", ...warnings].join(" "));
+  const started = ["Enregistrement démarré.", ...warnings].join(" ");
+  announce(started);
+  startAnnounced = screenPending ? started : null;
 }
 
 async function stopRecording(): Promise<void> {

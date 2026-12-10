@@ -59,12 +59,18 @@ test("B-002 : la page de diagnostic porte la même CSP que l'app", async ({ page
 });
 
 test("BP-03 : affichée dans le cadre d'un autre site, l'app ne démarre pas et propose de s'ouvrir directement", async ({ page }) => {
-  // Arrange : une page d'un autre site qui affiche l'app dans une iframe
-  const host = "http://site-tiers.invalid/";
-  await page.route(host, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><title>Tiers</title><iframe src="${ISOLATED}" width="390" height="700"></iframe>` }));
+  // Arrange : une page d'un autre site (localhost n'est pas le même site que 127.0.0.1) qui affiche l'app dans une
+  // iframe. Ce site est lui aussi en boucle locale : sous Chromium, la protection Local Network Access refuse à une
+  // page publique, a fortiori non sécurisée (ancien site-tiers.invalid), d'encadrer 127.0.0.1, et l'iframe restait
+  // vide (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS) sans que l'app soit jamais chargée. En production, le site
+  // tiers et GitHub Pages sont tous deux publics : même relation qu'ici. La page vient vraiment du serveur (un 404
+  // suffit) pour que le navigateur lui attribue l'adresse de boucle locale, puis reçoit son contenu.
+  const host = "http://localhost:8792/site-tiers";
 
   // Act
   await page.goto(host);
+  await page.setContent(`<!doctype html><title>Tiers</title><iframe src="${ISOLATED}" width="390" height="700"></iframe>`);
+  expect(new URL(page.url()).origin).toBe("http://localhost:8792");
 
   // Assert : un lien pour ouvrir l'app hors du cadre, et rien de l'app
   const frame = page.frameLocator("iframe");

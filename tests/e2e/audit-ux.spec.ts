@@ -109,6 +109,24 @@ test("EN-2 : Wake Lock refusé, l'alerte s'affiche", async ({ page }) => {
   await expect(page.locator("#wake-warning")).toHaveText(WAKE_WARNING);
 });
 
+test("EN-2 : Wake Lock refusé après l'annonce du démarrage, l'alerte s'y ajoute sans l'écraser", async ({ page }) => {
+  // Arrange : le refus arrive après la fin de startRecording (cas de Chromium headless, sans permission d'écran)
+  await recordWith(page, () => {
+    Object.defineProperty(Navigator.prototype, "wakeLock", {
+      configurable: true,
+      get: () => ({
+        request: () => new Promise((_, reject) => setTimeout(() => reject(new DOMException("refusé", "NotAllowedError")), 300)),
+      }),
+    });
+  });
+
+  // Assert : l'alerte est visible, et l'annonceur dit toujours le démarrage, suivi de l'alerte
+  // (mutation : dans renderRecording de src/main.ts, remplacer
+  //  « announce(startAnnounced ? `${startAnnounced} ${WAKE_WARNING}` : WAKE_WARNING) » par « announce(WAKE_WARNING) »)
+  await expect(page.locator("#wake-warning")).toBeVisible();
+  await expect(page.locator("#announcer")).toHaveText(new RegExp(`^Enregistrement démarré\\. ${WAKE_WARNING.source}`));
+});
+
 test("EN-2 : verrou relâché par le système, l'alerte s'affiche, puis disparaît quand il est repris", async ({ page }) => {
   // Arrange : un faux verrou d'écran, relâchable comme le fait le système, et une visibilité de page pilotable
   await recordWith(page, () => {
@@ -298,4 +316,31 @@ test("r1-z03-003 : un micro déjà muet au démarrage est annoncé avec le déma
   await expect(page.locator("#mic-muted-warning")).toBeVisible();
   await expect(page.locator("#announcer")).toContainText("Enregistrement démarré.");
   await expect(page.locator("#announcer")).toContainText("Le micro ne capte plus rien");
+});
+
+test("r1-z04-003 : un micro déjà coupé au démarrage finit comme une coupure ordinaire : séance interrompue, cause dite, reprise proposée", async ({ page }) => {
+  // Arrange : la piste du faux micro est déjà terminée quand l'app la reçoit (appel en cours, par exemple)
+  await openReady(page, ISOLATED);
+  await useFakeMic(page, "fr-courte.wav");
+  await page.evaluate(() => {
+    const original = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = async function (...args) {
+      const stream = await original.apply(this, args);
+      stream.getAudioTracks()[0].stop(); // readyState « ended » : aucun événement ne viendra
+      return stream;
+    };
+  });
+
+  // Act
+  await page.getByRole("button", { name: "Démarrer l'enregistrement" }).click();
+
+  // Assert : l'écran d'enregistrement ne reste pas affiché ; la séance est interrompue, la coupure est dite
+  // (mutation : dans src/main.ts, renderRecording, remplacer
+  //  « if (view.interrupted && recording && !stopping) » par « if (false) »)
+  await expect(page.locator("#view-session")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#recording-band")).toBeHidden();
+  await expect(page.getByRole("alert")).toContainText("Le micro a été coupé");
+  await expect(page.locator("#session-notice-text")).toContainText("Séance interrompue");
+  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
+  expect((await storedSessions(page)).map((session) => session.pieces.at(-1)!.state)).toEqual(["interrupted"]);
 });

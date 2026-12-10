@@ -3,7 +3,7 @@
 // Mutation qui doit faire échouer ce test : dans src/main.ts, retirer « && !catchUpFailed.has(session.id) » de
 // renderSession et « || catchUpFailed.has(session.id) » de runCatchUp (le moteur est alors rappelé en boucle).
 import { expect, test } from "@playwright/test";
-import { ISOLATED, openReady, putStoredSession, putStoredSlice, storedSessions, useFakeMic } from "../support/app.ts";
+import { fakeMicDone, ISOLATED, openReady, putStoredSession, putStoredSlice, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 10, hours, minutes).getTime();
 
@@ -113,4 +113,54 @@ test("r1-z03-006 : la fin d'un rattrapage laisse ouverte la confirmation de supp
   await expect(page.locator("#delete-confirm")).toBeVisible();
   await expect(page.locator("#delete-warning")).toBeHidden();
   await expect(page.locator("#delete-confirm-title")).toBeFocused();
+});
+
+test("r1-z03-002 : un enregistrement démarré pendant un rattrapage le met en pause ; il reprend après l'arrêt", async ({ page }) => {
+  // Arrange : une séance dont deux morceaux ont chacun 5 s d'audio à transcrire. Le rattrapage passe par
+  // speech.transcribe (un appel par morceau), le direct par transcribeChunk : on ne compte que le rattrapage.
+  await openReady(page, ISOLATED);
+  const twoPieces = {
+    ...lateInterrupted(),
+    pieces: [
+      { id: "a", startedAt: at(11, 0), endedAt: at(11, 1), state: "done", savedSeconds: 5, slices: 1, audioDeleted: false, transcribedSeconds: 0, segments: [] },
+      { id: "b", startedAt: at(11, 2), endedAt: at(11, 3), state: "interrupted", savedSeconds: 5, slices: 1, audioDeleted: false, transcribedSeconds: 0, segments: [] },
+    ],
+  };
+  await putStoredSession(page, twoPieces);
+  await putStoredSlice(page, "arriere", "a", 0, 5);
+  await putStoredSlice(page, "arriere", "b", 0, 5);
+  await page.evaluate(() => {
+    type Engine = { transcribe: (...args: unknown[]) => Promise<unknown> };
+    const { speech } = (globalThis as unknown as { ouiDire: { speech: Engine } }).ouiDire;
+    const real = speech.transcribe.bind(speech);
+    const state: { calls: number; open?: () => void } = { calls: 0 };
+    const opened = new Promise<void>((resolve) => (state.open = resolve));
+    (window as unknown as { catchUpEngine: typeof state }).catchUpEngine = state;
+    speech.transcribe = async (...args) => {
+      state.calls++;
+      if (state.calls === 1) await opened; // le premier morceau attend que l'enregistrement ait démarré
+      return real(...args);
+    };
+  });
+  const calls = () => page.evaluate(() => (window as unknown as { catchUpEngine: { calls: number } }).catchUpEngine.calls);
+  await page.evaluate(() => (location.hash = "#seance/arriere"));
+  await expect.poll(calls).toBe(1);
+
+  // Act : retour à l'accueil, un enregistrement démarre, puis le premier morceau du rattrapage se libère
+  await page.evaluate(() => (location.hash = "#"));
+  await useFakeMic(page, "fr-courte.wav");
+  await startRecording(page);
+  await page.evaluate(() => (window as unknown as { catchUpEngine: { open: () => void } }).catchUpEngine.open());
+
+  // Assert : pendant l'enregistrement, le second morceau n'est pas passé au moteur
+  // (mutation : dans runCatchUp de src/main.ts, remplacer « }, engineBusy); » par « }); »)
+  await page.waitForTimeout(5000);
+  expect(await calls(), "le rattrapage a repris le moteur pendant l'enregistrement").toBe(1);
+  await fakeMicDone(page);
+  await page.waitForTimeout(1500);
+  await stopRecording(page);
+
+  // Assert : l'enregistrement fini, le rattrapage reprend et va au bout
+  await expect.poll(calls, { timeout: 60_000 }).toBe(2);
+  await expect.poll(async () => (await storedSessions(page)).find((session) => session.id === "arriere")?.pieces.map((piece) => piece.transcribedSeconds), { timeout: 60_000 }).toEqual([5, 5]);
 });
