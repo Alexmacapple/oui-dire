@@ -13,7 +13,7 @@ import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, hasAudio, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
+import { audioBytes, backlogSeconds, hasAudio, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { hideSpeakers, identifySpeakers, renameSpeaker, showSpeakers } from "./speakers.ts";
@@ -500,6 +500,7 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
     return;
   }
   await markInterrupted([session]);
+  const sameSession = shownSession?.id === session.id;
   shownSession = session;
   const date = dateParts(session.createdAt);
   element("session-weekday").textContent = date.weekday;
@@ -543,7 +544,7 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("session-audio").hidden = !hasAudio(session);
   element("speakers-status").textContent = "";
   renderSpeakers(session);
-  await renderManage(session);
+  await renderManage(session, !focus && sameSession);
   releaseAudio();
   audio.dataset.session = session.id;
   position.max = String(Math.floor(seconds));
@@ -590,9 +591,22 @@ function closeDeletion(): void {
   element("delete-session").setAttribute("aria-expanded", "false");
 }
 
-/** Aucune suppression pendant un enregistrement, où qu'il tourne : dans cet onglet ou dans un autre. */
-async function renderManage(session: Session): Promise<void> {
-  closeDeletion();
+/** L'avertissement de la confirmation : l'audio qui reste à transcrire serait perdu avec l'audio supprimé. */
+function renderDeletionWarning(session: Session, kind: Deletion): void {
+  const late = Math.round(backlogSeconds(session));
+  const warning = element("delete-warning");
+  warning.hidden = !(kind === "audio" && late > 0);
+  warning.textContent = `Attention : ${spokenDuration(late)} d'audio ne sont pas encore transcrites. Sans cet audio, leur texte ne pourra plus être obtenu.`;
+}
+
+/**
+ * Aucune suppression pendant un enregistrement, où qu'il tourne : dans cet onglet ou dans un autre.
+ * keepDeletion : un rendu de la même séance qui ne vient pas de l'utilisateur (fin d'un rattrapage) laisse ouverte la
+ * confirmation en cours, et le focus dessus, en mettant son avertissement à jour (r1-z03-006).
+ */
+async function renderManage(session: Session, keepDeletion = false): Promise<void> {
+  if (keepDeletion && pendingDeletion) renderDeletionWarning(session, pendingDeletion);
+  else closeDeletion();
   const audio = audioBytes(session);
   element("session-space").textContent = audio > 0
     ? `Cette séance occupe ${space(sessionBytes(session))}, dont ${space(audio)} d'audio.`
@@ -602,6 +616,7 @@ async function renderManage(session: Session): Promise<void> {
   element<HTMLButtonElement>("delete-audio").hidden = audio === 0;
   element<HTMLButtonElement>("delete-audio").disabled = locked;
   element<HTMLButtonElement>("delete-session").disabled = locked;
+  if (locked) closeDeletion();
 }
 
 async function askDeletion(kind: Deletion): Promise<void> {
@@ -616,10 +631,7 @@ async function askDeletion(kind: Deletion): Promise<void> {
   title.textContent = kind === "audio"
     ? "Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible."
     : "Supprimer cette séance, son texte et son audio ? Rien ne permettra de les retrouver.";
-  const late = Math.round(backlogSeconds(session));
-  const warning = element("delete-warning");
-  warning.hidden = !(kind === "audio" && late > 0);
-  warning.textContent = `Attention : ${spokenDuration(late)} d'audio ne sont pas encore transcrites. Sans cet audio, leur texte ne pourra plus être obtenu.`;
+  renderDeletionWarning(session, kind);
   element("delete-confirm").hidden = false;
   element("delete-audio").setAttribute("aria-expanded", String(kind === "audio"));
   element("delete-session").setAttribute("aria-expanded", String(kind === "session"));
@@ -675,8 +687,11 @@ function renderSessionCatchUp(session: Session): void {
   bar.hidden = !progress;
   element("catch-up-retry").hidden = failed === undefined || !speech;
   if (failed !== undefined) {
-    const after = sessionState(session) === "interrupted" ? " La reprise de l'enregistrement sera proposée une fois cet audio transcrit." : "";
-    element("session-catch-up-text").textContent = `La transcription de l'audio sauvegardé a échoué : ${failed}. L'audio est conservé. Touchez «\u00a0Réessayer le rattrapage\u00a0» pour relancer.${after}`;
+    // une sortie à chaque fois (T-02) : rouvrir l'app relance un moteur neuf ; une nouvelle séance enregistre tout de suite
+    const after = sessionState(session) === "interrupted"
+      ? " La reprise de l'enregistrement sera proposée une fois cet audio transcrit ; pour enregistrer tout de suite, démarrez une nouvelle séance depuis l'accueil."
+      : "";
+    element("session-catch-up-text").textContent = `La transcription de l'audio sauvegardé a échoué : ${failed}. L'audio est conservé. Touchez «\u00a0Réessayer le rattrapage\u00a0» pour relancer ; si l'échec se répète, fermez complètement l'app, puis rouvrez-la.${after}`;
     return;
   }
   if (!progress) {
@@ -690,6 +705,17 @@ function renderSessionCatchUp(session: Session): void {
   element("session-catch-up-text").textContent = `Il reste ${spokenDuration(left)} d'audio à transcrire.${after}`;
 }
 
+/**
+ * Tant qu'un enregistrement démarre ou tourne dans cet onglet, le moteur sert le direct : un rattrapage commencé
+ * avant attend sa fin (r1-z03-002). Rend undefined si le moteur est libre.
+ */
+function engineBusy(): Promise<void> | undefined {
+  if (!recording && !starting) return undefined;
+  return (async () => {
+    while (recording || starting) await new Promise((resolve) => setTimeout(resolve, 1000));
+  })();
+}
+
 /** Transcrit l'arriéré d'une séance interrompue, en montrant la progression si son écran est affiché. */
 async function runCatchUp(session: Session): Promise<void> {
   if (!speech || recording || catchingUp.has(session.id) || caughtUpElsewhere.has(session.id) || catchUpFailed.has(session.id)) return;
@@ -701,7 +727,7 @@ async function runCatchUp(session: Session): Promise<void> {
       if (!displayed()) return;
       renderSessionCatchUp(session);
       renderSessionText(session); // le texte acquis se lit sans attendre la fin
-    });
+    }, engineBusy);
     if (!mine) caughtUpElsewhere.add(session.id);
   } catch (error) {
     // pas de relance automatique : le rendu qui suit montre l'échec et le bouton « Réessayer le rattrapage »
@@ -869,8 +895,9 @@ async function startRecording(resumed?: Session): Promise<void> {
       showFailure(message, steps);
     }
     else if (error instanceof StaleSessionError) {
-      // la vue affichée était périmée : relire la séance, pour que l'écran (et « Reprendre ») dise où elle en est
-      showFailure("Cette séance a changé dans un autre onglet ou une autre fenêtre de l'app. Son écran vient d'être mis à jour.");
+      // la vue affichée était périmée : relire la séance, pour que l'écran (et « Reprendre ») dise où elle en est,
+      // et dire la vraie raison du refus : changée ailleurs, ou de l'audio encore à transcrire (T-03)
+      showFailure(resumeRefusal(resumed ? await getSession(resumed.id).catch(() => null) : null));
       if (shown === "session") void renderRoute(false);
     }
     else showFailure(`L'enregistrement n'a pas pu démarrer : ${(error as Error).message}`);
@@ -883,7 +910,9 @@ async function startRecording(resumed?: Session): Promise<void> {
   element("transcript").lang = session.language;
   element("catch-up").hidden = true;
   show("recording", "Enregistrement en cours", true);
-  announce(wakeWarning.hidden ? "Enregistrement démarré." : `Enregistrement démarré. ${WAKE_WARNING}`);
+  // les alertes déjà affichées pendant le démarrage n'ont pas été annoncées (recording valait encore null) : les dire ici
+  const warnings = [wakeWarning.hidden ? "" : WAKE_WARNING, mutedWarning.hidden ? "" : MICROPHONE_MUTED].filter(Boolean);
+  announce(["Enregistrement démarré.", ...warnings].join(" "));
 }
 
 async function stopRecording(): Promise<void> {
@@ -1034,6 +1063,7 @@ async function boot(): Promise<void> {
       // le modèle est sur l'appareil mais ne se charge pas : l'alerte et « Réessayer » restent à chaque écran
       modelFailure = message;
       modelFailureHint = HINT_MODEL_FAILED;
+      retry.textContent = "Recharger l'app"; // rien à télécharger : le bouton recharge la page (r1-z03-013)
       retry.hidden = false;
       await renderRoute(false);
     } else {
@@ -1068,4 +1098,28 @@ async function boot(): Promise<void> {
   void catchUpInterrupted();
 }
 
+/** La phrase dite quand une nouvelle version de l'app est installée et attend (P-03). */
+const UPDATE_READY = "Une mise à jour est prête\u00a0: fermez et rouvrez l'app pour l'installer.";
+
+/**
+ * Une nouvelle version installée attend la fermeture de l'app (app/sw.js, pas de skipWaiting en mise à jour) :
+ * le dire dans une ligne discrète, jamais recharger. Recharger couperait un enregistrement, et ne suffirait pas :
+ * la page rechargée reste servie par l'ancienne version tant qu'une page de l'app est ouverte.
+ */
+async function watchUpdate(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+  const registration = await navigator.serviceWorker.ready.catch(() => null);
+  if (!registration) return;
+  const notice = element("update-notice");
+  // seulement une version qui en remplacera une autre : à la première installation, rien n'attend
+  const check = () => {
+    if (registration.waiting && navigator.serviceWorker.controller && notice.textContent !== UPDATE_READY) notice.textContent = UPDATE_READY;
+  };
+  check();
+  // une installation déjà en cours à l'ouverture (le navigateur vérifie sw.js en chargeant la page) ou à venir
+  registration.installing?.addEventListener("statechange", check);
+  registration.addEventListener("updatefound", () => registration.installing?.addEventListener("statechange", check));
+}
+
 void boot();
+void watchUpdate();

@@ -1,7 +1,7 @@
 // Ticket #6 : fonctionnement hors connexion, mise à jour de l'app sans retélécharger le modèle, installation.
 // L'app est servie sans en-têtes, comme sur GitHub Pages : le service worker l'isole et la garde en cache.
 import { expect, test } from "@playwright/test";
-import { dictate, engine, expectReady, expectNoOffsiteRequests, forbidOffsiteRequests, MAX_WER, openReady, PLAIN, publishAppVersion, references, serverJournal, useFakeMic } from "../support/app.ts";
+import { dictate, engine, expectReady, expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, MAX_WER, openReady, PLAIN, publishAppVersion, putStoredSession, references, serverJournal, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const AUDIO = "fr-courte.wav";
@@ -82,11 +82,50 @@ test("une mise à jour publiée pendant que l'app est ouverte attend : la page r
   expect((await appCaches(page)).sort(), "le cache de la version ouverte est gardé").toEqual([installed, "oui-dire-app-version-suivante"].sort());
 });
 
+test("P-03 : une mise à jour en attente est signalée pendant un enregistrement, sans recharger ni l'interrompre", async ({ page, request }) => {
+  // Arrange : l'app ouverte, un enregistrement en cours ; tout chargement de page et tout changement de contrôleur sont comptés
+  await openReady(page, PLAIN);
+  const notice = page.locator("#update-notice");
+  await expect(notice, "rien n'attend encore : la ligne est absente").toBeHidden();
+  let loads = 0;
+  page.on("load", () => loads++);
+  await page.evaluate(() => {
+    const w = window as unknown as { controllerChanges: number };
+    w.controllerChanges = 0;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { w.controllerChanges++; });
+  });
+  await useFakeMic(page, AUDIO);
+  await startRecording(page);
+
+  // Act : une nouvelle version est publiée et découverte pendant l'enregistrement
+  await publishAppVersion(request, "version-suivante");
+  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+  await expect.poll(() => waitingState(page), { timeout: 60_000 }).toBe("installed");
+
+  // Assert : la phrase est dite, dans une zone de statut, et l'enregistrement continue sur la même page
+  // (mutation qui doit faire échouer ce test : dans src/main.ts, remplacer « void watchUpdate(); » par « ; »)
+  await expect(notice).toHaveText("Une mise à jour est prête\u00a0: fermez et rouvrez l'app pour l'installer.");
+  await expect(notice).toHaveRole("status");
+  await expect(page.locator("#recording-band")).toBeVisible();
+  expect(loads, "la page a été rechargée").toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { controllerChanges: number }).controllerChanges), "la page a changé de service worker").toBe(0);
+  await fakeMicDone(page);
+  await page.waitForTimeout(1500);
+  expect(await stopRecording(page), "la séance enregistrée pendant la mise à jour garde son texte").not.toBe("");
+});
+
 test("une mise à jour de l'app prend la main au lancement suivant, sans retélécharger le modèle", async ({ page, request }) => {
   // Arrange : l'app installée, le modèle stocké
   await openReady(page, PLAIN);
   const [installed] = await appCaches(page);
   expect(installed).toMatch(APP_CACHE);
+  // T-06 : une séance existe avant la mise à jour ; elle doit la traverser intacte
+  const meeting = {
+    schema: 1, id: "avant-maj", createdAt: Date.UTC(2026, 11, 10, 9, 0), language: "fr", speakers: false, speakerNames: {},
+    pieces: [{ id: "a", startedAt: Date.UTC(2026, 11, 10, 9, 0), endedAt: Date.UTC(2026, 11, 10, 9, 1), state: "done", savedSeconds: 60, slices: 0,
+      audioDeleted: true, transcribedSeconds: 60, segments: [{ start: 0, end: 3, text: "Texte d'avant la mise à jour." }] }],
+  };
+  await putStoredSession(page, meeting);
   const before = (await serverJournal(request)).length;
 
   // Act : une nouvelle version est publiée, l'app est rouverte (le navigateur lit sw.js), puis fermée et relancée
@@ -107,4 +146,6 @@ test("une mise à jour de l'app prend la main au lancement suivant, sans retél�
   expect(served.filter((path) => path.includes("/models/")), "fichiers du modèle redemandés au serveur").toEqual([]);
   expect(served.some((path) => path.endsWith("/sw.js")), "le nouveau service worker a bien été lu").toBe(true);
   expect((await engine(next)).source, "le modèle vient du stockage de l'appareil").not.toBe("network");
+  expect(await storedSessions(next), "la séance d'avant la mise à jour est intacte").toEqual([meeting]);
+  await expect(next.locator("#sessions"), "et la nouvelle version l'affiche").toContainText("Texte d'avant la mise à jour.");
 });

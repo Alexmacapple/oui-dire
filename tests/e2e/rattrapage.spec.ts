@@ -3,7 +3,7 @@
 // Mutation qui doit faire échouer ce test : dans src/main.ts, retirer « && !catchUpFailed.has(session.id) » de
 // renderSession et « || catchUpFailed.has(session.id) » de runCatchUp (le moteur est alors rappelé en boucle).
 import { expect, test } from "@playwright/test";
-import { ISOLATED, openReady, putStoredSession, putStoredSlice, storedSessions } from "../support/app.ts";
+import { ISOLATED, openReady, putStoredSession, putStoredSlice, storedSessions, useFakeMic } from "../support/app.ts";
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 10, hours, minutes).getTime();
 
@@ -41,6 +41,9 @@ test("M5 : un rattrapage en échec ne se relance pas seul ; « Réessayer le rat
   const retry = page.getByRole("button", { name: "Réessayer le rattrapage" });
   await expect(retry).toBeVisible();
   await expect(page.locator("#session-catch-up-text")).toContainText("a échoué : panne simulée du moteur. L'audio est conservé.");
+  // T-02 : un échec durable garde une sortie, dite à l'écran (mutation : retirer ces deux phrases de renderSessionCatchUp)
+  await expect(page.locator("#session-catch-up-text")).toContainText("si l'échec se répète, fermez complètement l'app, puis rouvrez-la");
+  await expect(page.locator("#session-catch-up-text")).toContainText("démarrez une nouvelle séance depuis l'accueil");
   await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
   const afterFailure = await calls();
   await page.waitForTimeout(3000);
@@ -56,4 +59,58 @@ test("M5 : un rattrapage en échec ne se relance pas seul ; « Réessayer le rat
   expect(await calls()).toBe(afterFailure + 1);
   const [stored] = await storedSessions(page);
   expect(stored.pieces[0].transcribedSeconds).toBe(5);
+});
+
+test("T-03 : une reprise refusée parce qu'il reste de l'audio à transcrire le dit, sans parler d'un autre onglet", async ({ page }) => {
+  // Arrange : une séance interrompue, tout transcrit : « Reprendre » est proposé
+  await openReady(page, ISOLATED);
+  const caughtUp = { ...lateInterrupted(), pieces: [{ ...(lateInterrupted().pieces as object[])[0], transcribedSeconds: 5 }] };
+  await putStoredSession(page, caughtUp);
+  await putStoredSlice(page, "arriere", "a", 0, 5);
+  await page.evaluate(() => (location.hash = "#seance/arriere"));
+  const resume = page.getByRole("button", { name: "Reprendre l'enregistrement" });
+  await expect(resume).toBeVisible();
+  // la fiche du stockage change sous l'écran affiché : 5 s redeviennent à transcrire (vue périmée)
+  await putStoredSession(page, lateInterrupted());
+  await useFakeMic(page, "fr-courte.wav");
+
+  // Act
+  await resume.click();
+
+  // Assert : la vraie raison du refus (mutation : dans src/main.ts, remettre le message fixe « a changé dans un autre onglet »)
+  await expect(page.getByRole("alert")).toContainText("Il reste de l'audio à transcrire dans cette séance");
+  await expect(page.getByRole("alert")).not.toContainText("autre onglet");
+});
+
+test("r1-z03-006 : la fin d'un rattrapage laisse ouverte la confirmation de suppression, et le focus dessus", async ({ page }) => {
+  // Arrange : le rattrapage attend un feu vert du test avant de transcrire
+  await openReady(page, ISOLATED);
+  await putStoredSession(page, lateInterrupted());
+  await putStoredSlice(page, "arriere", "a", 0, 5);
+  await page.evaluate(() => {
+    type Engine = { transcribe: (...args: unknown[]) => Promise<unknown> };
+    const { speech } = (globalThis as unknown as { ouiDire: { speech: Engine } }).ouiDire;
+    const real = speech.transcribe.bind(speech);
+    const gate: { open?: () => void } = {};
+    const opened = new Promise<void>((resolve) => (gate.open = resolve));
+    (window as unknown as { catchUpGate: typeof gate }).catchUpGate = gate;
+    speech.transcribe = async (...args) => {
+      await opened;
+      return real(...args);
+    };
+  });
+  await page.evaluate(() => (location.hash = "#seance/arriere"));
+  await expect(page.locator("#session-catch-up")).toBeVisible();
+  await page.getByRole("button", { name: "Supprimer l'audio" }).click();
+  await expect(page.locator("#delete-warning")).toBeVisible(); // 5 s pas encore transcrites
+
+  // Act : le rattrapage finit pendant que la confirmation est ouverte
+  await page.evaluate(() => (window as unknown as { catchUpGate: { open: () => void } }).catchUpGate.open());
+  await expect(page.locator("#session-catch-up")).toBeHidden({ timeout: 60_000 });
+
+  // Assert : la confirmation reste, son avertissement est à jour, le focus n'est pas tombé sur la page
+  // (mutation : dans renderSession de src/main.ts, appeler renderManage(session) sans second argument)
+  await expect(page.locator("#delete-confirm")).toBeVisible();
+  await expect(page.locator("#delete-warning")).toBeHidden();
+  await expect(page.locator("#delete-confirm-title")).toBeFocused();
 });

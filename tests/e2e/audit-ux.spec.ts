@@ -265,3 +265,37 @@ test("PL-1 : modèle déjà sur l'appareil, aucun verrou d'écran n'est demandé
   await expect(page.locator("#view-first")).toBeHidden();
   expect(await wakeLog()).toEqual({ requests: 0, releasedByApp: 0, held: 0, seen: [] });
 });
+
+test("A11Y : la barre d'enregistrement est une zone de repère nommée, à l'accueil comme pendant l'enregistrement", async ({ page }) => {
+  // accesslint (site publié) : #dock était hors de toute zone de repère ; il devient une région « Enregistrement »
+  // (mutation qui doit faire échouer ce test : dans app/index.html, remettre <div class="dock" id="dock">)
+  await openReady(page, ISOLATED);
+  const dock = page.getByRole("region", { name: "Enregistrement" });
+  await expect(dock.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeVisible();
+  await useFakeMic(page, "fr-courte.wav");
+  await startRecording(page);
+  await expect(dock.getByRole("button", { name: "Maintenir pour arrêter" })).toBeVisible();
+});
+
+test("r1-z03-003 : un micro déjà muet au démarrage est annoncé avec le démarrage, pas seulement affiché", async ({ page }) => {
+  // Arrange : la piste du faux micro est muette dès sa création (appel en cours, par exemple)
+  await openReady(page, ISOLATED);
+  await useFakeMic(page, "fr-courte.wav");
+  await page.evaluate(() => {
+    const original = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = async function (...args) {
+      const stream = await original.apply(this, args);
+      Object.defineProperty(stream.getAudioTracks()[0], "muted", { configurable: true, get: () => true });
+      return stream;
+    };
+  });
+
+  // Act
+  await startRecording(page);
+
+  // Assert : l'alerte est visible et l'annonceur la dit (mutation : dans startRecording de src/main.ts, retirer
+  // « mutedWarning.hidden ? "" : MICROPHONE_MUTED » de la liste des alertes annoncées)
+  await expect(page.locator("#mic-muted-warning")).toBeVisible();
+  await expect(page.locator("#announcer")).toContainText("Enregistrement démarré.");
+  await expect(page.locator("#announcer")).toContainText("Le micro ne capte plus rien");
+});

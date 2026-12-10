@@ -673,6 +673,20 @@ button:disabled {
   font-weight: 700;
 }
 
+/* Une nouvelle version de l'app attend la fermeture : une ligne discrète, absente tant qu'elle est vide. */
+.update-notice {
+  max-width: 68ch;
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--board);
+  color: var(--ink-soft);
+  font-size: var(--text-meta);
+}
+
+.update-notice:empty {
+  display: none;
+}
+
 /* Message en étapes : la première phrase en gras, les étapes en liste numérotée, le reste en graisse normale.
    Un message d'un seul texte, sans élément enfant, reste entièrement en gras. */
 

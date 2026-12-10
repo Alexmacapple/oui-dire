@@ -238,6 +238,16 @@ export function speakerSampleText({ excerpt, paragraphs }: SpeakerSample): strin
   return `${count}\u00a0: «\u00a0${excerpt}\u00a0»`;
 }
 
+/** Pourquoi la reprise d'une séance a été refusée, d'après sa fiche relue dans le stockage (null : supprimée). */
+export function resumeRefusal(fresh: Session | null): string {
+  if (!fresh) return "Cette séance n'existe plus sur ce téléphone : elle a été supprimée dans un autre onglet ou une autre fenêtre de l'app.";
+  // l'enregistreur refuse aussi une séance interrompue qui garde de l'arriéré : il se transcrit d'abord (T-03)
+  if (sessionState(fresh) === "interrupted" && backlogSeconds(fresh) > 0) {
+    return "Il reste de l'audio à transcrire dans cette séance : la reprise de l'enregistrement sera proposée une fois sa transcription finie. Son écran vient d'être mis à jour.";
+  }
+  return "Cette séance a changé dans un autre onglet ou une autre fenêtre de l'app. Son écran vient d'être mis à jour.";
+}
+
 /** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */
 export const PARAGRAPH_PAUSE_SECONDS = 2;
 

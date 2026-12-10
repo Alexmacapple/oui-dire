@@ -1,7 +1,7 @@
 // Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
+import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, resumeRefusal, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
 import type { Piece, PieceState, Session } from "../../src/sessions.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 13, 2);
@@ -174,4 +174,14 @@ test("le texte brut nomme chaque locuteur, par son numéro puis par le nom qu'on
   assert.equal(sessionText(spoken, noBreak), "Bonjour à tous. On commence. Bonjour. Premier point.");
   assert.equal(speakerName(spoken, 2), "Locuteur 2");
   assert.deepEqual(sessionSpeakers(spoken), [1, 2]);
+});
+
+test("T-03 : une reprise refusée parce qu'il reste de l'audio à transcrire le dit, sans parler d'un autre onglet", () => {
+  const late = session(piece("interrupted", { savedSeconds: 60, transcribedSeconds: 20, slices: 12 }));
+  assert.match(resumeRefusal(late), /reste de l'audio à transcrire/);
+  assert.doesNotMatch(resumeRefusal(late), /onglet/);
+  // la séance a vraiment changé ailleurs : finie, reprise ou supprimée
+  assert.match(resumeRefusal(session(piece("done"))), /autre onglet/);
+  assert.match(resumeRefusal(session(piece("recording"))), /autre onglet/);
+  assert.match(resumeRefusal(null), /n'existe plus/);
 });

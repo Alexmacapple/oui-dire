@@ -5,7 +5,9 @@ import { registerHooks } from "node:module";
 import { migrate } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 
-type Segment = { start: number; end: number; text: string };
+type Segment = { start: number; end: number; text: string; words?: { text: string; start: number; end: number }[] };
+/** comme le vrai moteur, qui attend la promesse rendue avant de transcrire la suite (src/engine/asr.ts, onSegment) */
+type Progress = (doneSeconds: number, text: string, segments: Segment[]) => void | Promise<unknown>;
 
 export const fake = {
   sessions: new Map<string, Session>(),
@@ -18,6 +20,8 @@ export const fake = {
   /** appelé entre la lecture de la copie et le test du verrou, pour simuler un autre onglet */
   beforeLockCheck: undefined as (() => void) | undefined,
   putCalls: 0,
+  /** remplace le faux moteur : un moteur figé, ou des mots horodatés */
+  engine: undefined as ((audio: Float32Array, onProgress: Progress) => Promise<Segment[]>) | undefined,
   reset(): void {
     this.sessions.clear();
     this.audio.clear();
@@ -25,6 +29,7 @@ export const fake = {
     this.recording = false;
     this.beforeLockCheck = undefined;
     this.putCalls = 0;
+    this.engine = undefined;
   },
 };
 
@@ -69,9 +74,10 @@ export function toFloat32(pcm: Int16Array): Float32Array {
 export async function transcribeFile(
   _speech: unknown,
   audio: Float32Array,
-  options: { onProgress?: (doneSeconds: number, text: string, segments: Segment[]) => void } = {},
+  options: { onProgress?: Progress } = {},
 ): Promise<Segment[]> {
   fake.transcribed.push(audio.length);
+  if (fake.engine) return fake.engine(audio, (...args) => options.onProgress?.(...args));
   const seconds = audio.length / 16_000;
   const segments: Segment[] = [];
   for (let start = 0; start < seconds; start += 10) {
