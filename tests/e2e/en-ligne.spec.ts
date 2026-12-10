@@ -1,0 +1,35 @@
+// Test de fumée contre le site publié : le seul test qui sort du poste. Il télécharge le vrai modèle depuis
+// Hugging Face (308 Mo) et transcrit l'extrait de référence. Lancé à part : npm run test:en-ligne.
+import { expect, test } from "@playwright/test";
+import { MAX_WER, references } from "../support/app.ts";
+import { wer } from "../support/wer.ts";
+
+const SITE = process.env.OUI_DIRE_SITE ?? "https://alexmacapple.github.io/oui-dire/";
+
+test("le site publié se charge, télécharge le modèle depuis Hugging Face et transcrit l'extrait de référence @en-ligne", async ({ page }, testInfo) => {
+  test.setTimeout(20 * 60_000);
+  const modelRequests: string[] = [];
+  page.on("request", (request) => { if (/huggingface\.co|hf\.co/.test(new URL(request.url()).hostname)) modelRequests.push(request.url()); });
+
+  // la page d'accueil répond, et le service worker l'isole (GitHub Pages n'envoie pas COOP ni COEP)
+  const response = await page.goto(SITE);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: "Ouï-dire" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 30_000 }).toBe(true);
+
+  // la page de diagnostic charge le modèle depuis Hugging Face
+  await page.goto(`${SITE}diagnostic.html`);
+  await expect(page.getByRole("status")).toHaveText("Prêt pour la mesure", { timeout: 15 * 60_000 });
+  await expect(page.locator("#diag-source")).toContainText("Hugging Face");
+  await expect(page.locator("#diag-engine")).toHaveText("WebAssembly (CPU)");
+  await expect(page.locator("#diag-isolated")).toHaveText("oui");
+  expect(modelRequests.length, "le modèle doit venir de Hugging Face").toBeGreaterThanOrEqual(6);
+
+  // l'extrait de référence est transcrit
+  await page.getByRole("button", { name: "Lancer la mesure" }).click();
+  await expect(page.getByRole("status")).toHaveText("Mesure terminée", { timeout: 5 * 60_000 });
+  const text = await page.locator("#diag-text").innerText();
+  const rate = wer(references["fr-courte.wav"].text, text);
+  console.log(`[${testInfo.project.name}] en ligne (${SITE}) : WER ${(rate * 100).toFixed(1)} %, ${await page.locator("#diag-threads").innerText()} fil(s), ${await page.locator("#diag-time").innerText()}\n  texte : ${text}`);
+  expect(rate, `texte transcrit : ${text}`).toBeLessThanOrEqual(MAX_WER);
+});

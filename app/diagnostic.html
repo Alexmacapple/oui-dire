@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Diagnostic - Ouï-dire</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Diagnostic</h1>
+    <p>Cette page mesure le moteur de transcription sur cet appareil. Rien n'est envoyé : l'extrait de référence est embarqué dans l'app et transcrit sur place.</p>
+    <p id="status" role="status">Démarrage…</p>
+    <p id="failure" role="alert" hidden></p>
+    <button id="measure" type="button" disabled>Lancer la mesure</button>
+
+    <h2>Appareil et navigateur</h2>
+    <dl class="facts">
+      <dt>Agent utilisateur</dt><dd id="diag-user-agent"></dd>
+      <dt>Cœurs annoncés</dt><dd id="diag-cores"></dd>
+      <dt><code>crossOriginIsolated</code></dt><dd id="diag-isolated"></dd>
+      <dt>Service worker actif</dt><dd id="diag-service-worker"></dd>
+      <dt>Lancée depuis l'écran d'accueil</dt><dd id="diag-standalone"></dd>
+      <dt>Screen Wake Lock disponible</dt><dd id="diag-wake-lock"></dd>
+    </dl>
+
+    <h2>Moteur</h2>
+    <dl class="facts">
+      <dt>Moteur</dt><dd id="diag-engine"></dd>
+      <dt>Fils utilisés</dt><dd id="diag-threads"></dd>
+      <dt>Fils demandés</dt><dd id="diag-threads-requested"></dd>
+      <dt>Le modèle tourne dans</dt><dd id="diag-where"></dd>
+      <dt>Origine du modèle</dt><dd id="diag-source"></dd>
+      <dt>Obtention des fichiers</dt><dd id="diag-load"></dd>
+      <dt>Création des sessions</dt><dd id="diag-init"></dd>
+    </dl>
+
+    <h2>Mesure sur l'extrait de référence</h2>
+    <dl class="facts">
+      <dt>Durée de l'extrait</dt><dd id="diag-clip"></dd>
+      <dt>Temps de transcription</dt><dd id="diag-time"></dd>
+      <dt>Rapport temps / durée de parole</dt><dd id="diag-ratio"></dd>
+      <dt>Texte transcrit</dt><dd id="diag-text" lang="fr"></dd>
+    </dl>
+    <p>Un rapport inférieur à 1 signifie que la transcription va plus vite que la parole. Relancer la mesure deux ou trois fois : la première inclut la mise en route du moteur.</p>
+
+    <h2>Résultats à coller dans le ticket</h2>
+    <label for="diag-summary">Résumé des valeurs relevées</label>
+    <textarea id="diag-summary" rows="12" readonly></textarea>
+    <button id="copy" type="button">Copier les résultats</button>
+
+    <p class="credit">Extrait de référence : jeu de données FLEURS (Google), licence CC BY 4.0, extrait français n° 1652, converti en PCM 16 bits avec silences ajoutés. <a href="./">Retour à Ouï-dire</a></p>
+  </main>
+  <script type="module" src="js/diagnostic.js"></script>
+</body>
+</html>

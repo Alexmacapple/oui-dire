@@ -1,9 +1,16 @@
 // Ticket #2 : dictée locale de bout en bout sur le moteur CPU.
 import { expect, test } from "@playwright/test";
-import { fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, PLAIN, references, useFakeMic } from "../support/app.ts";
+import { expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, PLAIN, references, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const AUDIO = "fr-une-voix.wav";
+
+// Le service worker est bloqué dans tout ce fichier, pour deux raisons :
+// - ces tests mesurent le réseau, et l'interception de Playwright est aveugle dans WebKit quand un service
+//   worker contrôle la page (voir expectNoOffsiteRequests) ;
+// - sans en-têtes du serveur, c'est lui qui isole la page : le cas « sans isolation » est celui où il manque.
+// L'isolation par le service worker a ses propres tests : tests/e2e/isolation.spec.ts.
+test.use({ serviceWorkers: "block" });
 
 const CASES = [
   { name: "avec isolation cross-origin, à plusieurs fils", origin: ISOLATED, isolated: "oui", multithread: true },
@@ -58,7 +65,7 @@ for (const { name, origin, isolated, multithread } of CASES) {
     expect(requested.filter((url) => /webgpu|jsep|asyncify|jspi/i.test(url)), "aucun fichier WebGPU ne doit être demandé").toEqual([]);
     expect(requested.some((url) => url.endsWith("vendor/ort/ort-wasm-simd-threaded.wasm")), "le module WebAssembly vient du site").toBe(true);
     expect(requested.filter((url) => url.includes("/models/nano-q4/")).length, "le modèle vient du miroir local").toBe(6);
-    expect(offsite, "aucune requête hors du serveur local").toEqual([]);
+    await expectNoOffsiteRequests(page, offsite);
   });
 }
 

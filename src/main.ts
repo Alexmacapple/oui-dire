@@ -1,4 +1,5 @@
 // La page de dictée : charge le modèle, écoute le micro, affiche le texte au fil de la parole.
+import { ensureIsolation } from "./isolation.ts";
 import { loadModel, transcribeStream } from "./transcription.ts";
 import type { LiveSession, LiveUpdate, Speech } from "./transcription.ts";
 
@@ -75,6 +76,8 @@ record.addEventListener("click", () => {
 });
 
 async function boot(): Promise<void> {
+  // avant le modèle : si la page doit se recharger pour être isolée, autant ne rien avoir commencé
+  if ((await ensureIsolation()) === "reloading") return;
   status.textContent = "Chargement du modèle…";
   try {
     speech = await loadModel((got, total) => {

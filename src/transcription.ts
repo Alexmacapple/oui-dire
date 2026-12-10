@@ -6,8 +6,10 @@ import { openModels, Speech } from "./engine/engine.ts";
 import { LiveSession } from "./engine/live.ts";
 import type { LiveOptions } from "./engine/live.ts";
 import type { ProgressFn } from "./engine/modelstore.ts";
+import type { TimedSegment } from "./engine/asr.ts";
 
 export type { SpeechInfo } from "./engine/engine.ts";
+export type { TimedSegment } from "./engine/asr.ts";
 export type { LiveUpdate } from "./engine/live.ts";
 export { IntegrityError } from "./engine/modelstore.ts";
 export { LiveSession, Speech };
@@ -25,6 +27,18 @@ export async function loadModel(onProgress?: ProgressFn): Promise<Speech> {
     manifest: { files: model.files },
     threads: requestedThreads(),
     onProgress,
+  });
+}
+
+/** Transcrit un audio entier (16 kHz mono, voir decodeAudioFile). onProgress reçoit les secondes déjà transcrites. */
+export async function transcribeFile(
+  speech: Speech,
+  audio: Float32Array,
+  options: { language?: string; onProgress?: (doneSeconds: number, text: string) => void } = {},
+): Promise<TimedSegment[]> {
+  return speech.transcribe(audio, {
+    language: options.language ?? DEFAULT_LANGUAGE,
+    onSegment: (segment, segments) => options.onProgress?.(segment.end, segments.map((s) => s.text).join(" ")),
   });
 }
 

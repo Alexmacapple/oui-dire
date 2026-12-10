@@ -3,7 +3,8 @@
 // - retrait de l'écoute d'un onglet, de la lecture d'un extrait (startFromAudio) et du choix du micro ;
 // - l'audio capté n'est plus accumulé en mémoire : il est remis à onAudio() au fil de l'eau, pour qu'une
 //   réunion d'une heure ne tienne pas en RAM ;
-// - les relectures provisoires ne demandent plus l'horodatage des mots (moins de calcul sur un téléphone).
+// - les relectures provisoires ne demandent plus l'horodatage des mots (moins de calcul sur un téléphone) ;
+// - le rééchantillonneur est exporté, pour que les fichiers importés passent par le même que le micro.
 //
 // Transcription en direct du micro, sur le modèle du mode direct de simonw/cohere-transcribe-ui :
 // un détecteur d'activité vocale par énergie découpe la parole en énoncés ; l'énoncé ouvert est retranscrit
@@ -90,7 +91,7 @@ registerProcessor("capture", Capture);
 `;
 
 /** Rééchantillonneur à état (filtre en boîte) du débit de l'appareil vers 16 kHz. */
-function makeResampler(fromRate: number) {
+export function makeResampler(fromRate: number) {
   const r = fromRate / SAMPLE_RATE;
   let rest = new Float32Array(0);
   return (input: Float32Array) => {

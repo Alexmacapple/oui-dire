@@ -68,6 +68,19 @@ export async function forbidOffsiteRequests(context: BrowserContext): Promise<st
   return attempted;
 }
 
+const CANARY = "https://temoin.invalid/garde-reseau";
+
+/**
+ * Vérifie qu'aucune requête n'est sortie du poste, et que le garde n'était pas aveugle : la page émet une
+ * requête témoin hors site, qui doit être la seule consignée. Constaté : dans WebKit, l'interception de
+ * Playwright ne voit plus rien dès qu'un service worker contrôle la page. Les tests qui emploient ce garde
+ * bloquent donc le service worker (test.use({ serviceWorkers: "block" })), et ce témoin le prouve à chaque fois.
+ */
+export async function expectNoOffsiteRequests(page: Page, attempted: string[]): Promise<void> {
+  await page.evaluate((url) => fetch(url).catch(() => undefined), CANARY);
+  expect(attempted, "seule la requête témoin doit avoir tenté de sortir du poste").toEqual([CANARY]);
+}
+
 /** Ouvre l'app et attend que le modèle soit chargé. */
 export async function openReady(page: Page, origin: string): Promise<void> {
   await page.goto(origin);

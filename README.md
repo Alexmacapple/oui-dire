@@ -33,7 +33,23 @@ Pendant la suite, les tests lisent le modèle depuis le miroir local et refusent
 Le serveur de test (`scripts/serve.mjs`) sert l'app sur deux origines, pour exercer les deux modes du moteur :
 
 - `http://127.0.0.1:8791/oui-dire/` avec les en-têtes COOP et COEP : page isolée, plusieurs fils ;
-- `http://127.0.0.1:8792/oui-dire/` sans ces en-têtes, comme GitHub Pages : un seul fil.
+- `http://127.0.0.1:8792/oui-dire/` sans ces en-têtes, comme GitHub Pages : le service worker de l'app (`app/sw.js`) les ajoute et recharge la page une fois, qui devient isolée. Si le service worker est refusé, l'app tourne à un seul fil.
+
+Les tests qui surveillent le réseau bloquent le service worker : dans WebKit, l'interception de Playwright ne voit plus les requêtes d'une page qu'un service worker contrôle. Chacun de ces tests émet une requête témoin hors site et vérifie qu'elle est la seule consignée, pour prouver que le garde voyait bien le réseau.
+
+## Site publié et test de fumée
+
+Chaque push sur `main` publie le site sur <https://alexmacapple.github.io/oui-dire/> par le workflow `.github/workflows/pages.yml` : vérification des types, tests unitaires, build, publication de `site/`. Les tests de bout en bout ne tournent pas dans le workflow.
+
+Un seul test sort du poste : il ouvre le site publié, télécharge le vrai modèle depuis Hugging Face (308 Mo) et transcrit l'extrait de référence. Il se lance à part :
+
+```bash
+npm run test:en-ligne
+```
+
+## Page de diagnostic
+
+`diagnostic.html` (<https://alexmacapple.github.io/oui-dire/diagnostic.html>) affiche l'état du moteur sur l'appareil (isolation cross-origin, nombre de fils, cœurs annoncés) et mesure le temps de transcription d'un extrait français de 10,5 s embarqué dans l'app. Un bouton copie les résultats, à coller dans le ticket de mesure sur l'iPhone de référence.
 
 ## Développer
 

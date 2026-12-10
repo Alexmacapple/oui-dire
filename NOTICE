@@ -34,6 +34,12 @@ Mode de transcription en direct
   Le découpage en énoncés suit celui de cohere-transcribe-ui de Simon Willison,
   https://github.com/simonw/cohere-transcribe-ui, tel que repris par Earshot.
 
-Fichiers audio des tests
-  Extraits du jeu de données FLEURS de Google, licence CC BY 4.0.
-  Voir tests/fixtures/audio/LICENCES.md. Ils ne sont pas distribués avec le site.
+Service worker d'isolation
+  app/sw.js ajoute les en-têtes COOP et COEP à la manière de coi-serviceworker de Guido Zuidhof,
+  https://github.com/gzuidhof/coi-serviceworker, licence MIT. Le code est réécrit, l'idée est la sienne.
+
+Fichiers audio de référence
+  Extraits du jeu de données FLEURS de Google (Conneau et al., 2022), licence CC BY 4.0,
+  https://huggingface.co/datasets/google/fleurs. Voir tests/fixtures/audio/LICENCES.md pour les
+  identifiants et les modifications. L'extrait français n° 1652 (app/assets/reference/fr-courte.wav)
+  est distribué avec le site : la page de diagnostic le transcrit. Les autres ne servent qu'aux tests.
