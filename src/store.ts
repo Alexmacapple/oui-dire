@@ -35,6 +35,14 @@ export function committed(transaction: IDBTransaction): Promise<void> {
 }
 
 let opened: Promise<IDBDatabase> | null = null;
+let connection: IDBDatabase | null = null;
+
+/** Oublie la connexion : la prochaine opération en ouvre une nouvelle. */
+function forget(db: IDBDatabase | null = connection): void {
+  if (db !== connection) return;
+  connection = null;
+  opened = null;
+}
 
 function database(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
@@ -45,10 +53,43 @@ function database(): Promise<IDBDatabase> {
       // clé : [séance, morceau, rang de la tranche]
       if (!db.objectStoreNames.contains(SLICES)) db.createObjectStore(SLICES);
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      connection = db;
+      // Safari peut fermer la connexion (page revenue de l'arrière-plan) : la suivante en rouvre une
+      db.onclose = () => forget(db);
+      db.onversionchange = () => {
+        db.close();
+        forget(db);
+      };
+      resolve(db);
+    };
+    request.onerror = () => {
+      opened = null; // une ouverture ratée se retente à l'opération suivante
+      reject(request.error);
+    };
   });
   return opened;
+}
+
+/** Les erreurs d'une connexion fermée ou perdue (Safari : « Connection to Indexed Database server lost »). */
+export const CONNECTION_LOST = new Set(["InvalidStateError", "UnknownError"]);
+
+/** Fait l'opération ; si la connexion était perdue, la refait une fois sur une connexion neuve (elle est idempotente). */
+async function reconnecting<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!CONNECTION_LOST.has((error as Error | null)?.name ?? "")) throw error;
+    const lost = connection;
+    forget();
+    try {
+      lost?.close();
+    } catch {
+      // déjà fermée
+    }
+    return run();
+  }
 }
 
 /** Toutes les séances, de la plus récente à la plus ancienne, amenées au format courant (et réécrites s'il a changé). */
@@ -71,10 +112,12 @@ export async function listSessions(): Promise<{ sessions: Session[]; unreadable:
   return { sessions, unreadable };
 }
 
-export async function getSession(id: string): Promise<Session | null> {
-  const db = await database();
-  const stored: { schema?: number } | undefined = await settled(db.transaction(SESSIONS).objectStore(SESSIONS).get(id));
-  return stored ? migrate(stored).session : null;
+export function getSession(id: string): Promise<Session | null> {
+  return reconnecting(async () => {
+    const db = await database();
+    const stored: { schema?: number } | undefined = await settled(db.transaction(SESSIONS).objectStore(SESSIONS).get(id));
+    return stored ? migrate(stored).session : null;
+  });
 }
 
 export async function putSession(session: Session): Promise<void> {
@@ -131,23 +174,32 @@ async function writePiece(session: Session, pieceId: string, slice?: { index: nu
     await done; // l'erreur de la transaction, si elle en a une, dit mieux ce qui s'est passé
     throw error;
   }
+  // la fiche d'abord : si la migration lève (fiche d'une version plus récente), rien n'est écrit, pas même la tranche
+  let record: Session;
+  try {
+    record = withPiece(stored ? migrate(stored).session : null, session, pieceId);
+  } catch (error) {
+    transaction.abort();
+    await done.catch(() => {});
+    throw error;
+  }
   // la lecture d'abord, les écritures ensuite : un refus d'écriture (quota) arrive par la transaction, avec son nom
   if (slice) {
     const { index, pcm } = slice;
     transaction.objectStore(SLICES).put(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), [session.id, pieceId, index]);
   }
-  sessions.put(withPiece(stored ? migrate(stored).session : null, session, pieceId));
+  sessions.put(record);
   await done;
 }
 
 /** Écrit une tranche d'audio et le morceau qui la compte, dans la même transaction (voir withPiece). */
 export function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
-  return writePiece(session, pieceId, { index, pcm });
+  return reconnecting(() => writePiece(session, pieceId, { index, pcm }));
 }
 
 /** Écrit le morceau pieceId de la séance sans toucher au reste de la fiche stockée (voir withPiece). */
 export function savePiece(session: Session, pieceId: string): Promise<void> {
-  return writePiece(session, pieceId);
+  return reconnecting(() => writePiece(session, pieceId));
 }
 
 const pieceRange = (sessionId: string, pieceId: string) => IDBKeyRange.bound([sessionId, pieceId, 0], [sessionId, pieceId, Infinity]);

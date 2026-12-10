@@ -15,11 +15,34 @@ export const RECORDING_LOCK = "oui-dire:enregistrement";
 
 const VIEW_EVERY_MS = 250;
 
-/** Un micro rendu muet (appel, Siri) plus longtemps que ce délai est tenu pour coupé. */
-export const MUTE_CUT_MS = 3000;
+/**
+ * L'audio refusé par le stockage est gardé en mémoire et retenté en tête de la tranche suivante, jusqu'à cette
+ * durée (environ 9,6 Mo) ; au-delà, le morceau est clos « interrompu » plutôt que de perdre de l'audio.
+ */
+export const MAX_UNSAVED_SECONDS = 300;
+
+/** À l'arrêt, si le moteur ne rend plus rien pendant ce délai, le morceau est clos en laissant le reste à rattraper. */
+export const STOP_TIMEOUT_MS = 120_000;
+
+/** Plus de ce délai sans audio du micro (sans événement de piste) : l'écran le signale comme un micro muet. */
+export const STALL_ALERT_MS = 3000;
+
+/** Plus de ce délai sans audio, micro non signalé muet : le morceau est clos « interrompu », comme un micro coupé. */
+export const STALL_CUT_MS = 15_000;
+
+const WATCH_EVERY_MS = 1000;
 
 /** Ce que l'écran d'enregistrement affiche quand le micro a été coupé par le système. */
 export const MICROPHONE_CUT = "Le micro a été coupé (appel, Siri ou autre app) : l'enregistrement s'est arrêté et ce qui a été capté est sauvegardé. Pour continuer, touchez « Reprendre l'enregistrement ».";
+
+/** Ajouté à la cause d'un échec antérieur quand le micro est ensuite coupé : rien n'y affirme une sauvegarde. */
+const MICROPHONE_CUT_AFTER_FAILURE = "Puis le micro a été coupé (appel, Siri ou autre app) : l'enregistrement s'est arrêté.";
+
+/** La transcription en direct a échoué (deux fois sur le même énoncé) : rien n'est perdu, le rattrapage suivra. */
+export const LIVE_STOPPED = "La transcription en direct s'est arrêtée : l'audio continue d'être sauvegardé, le texte manquant sera rattrapé après l'arrêt.";
+
+/** Le moteur n'a rien rendu pendant STOP_TIMEOUT_MS à l'arrêt. */
+const ENGINE_SILENT = "La transcription ne répond plus : l'audio est sauvegardé, le texte manquant sera rattrapé à l'ouverture de la séance.";
 
 /** Un autre onglet ou une autre fenêtre de l'app enregistre déjà. */
 export class BusyError extends Error {
@@ -61,6 +84,10 @@ export type RecordingView = {
   screenLost: boolean;
   /** la sauvegarde ou la transcription a échoué */
   failure: string | null;
+  /** le morceau a été clos sans arrêt demandé (micro coupé, audio non sauvegardable) : l'écran d'enregistrement n'a plus lieu d'être */
+  interrupted: boolean;
+  /** le micro est rendu muet par le système (appel, Siri) : l'enregistrement continue */
+  microphoneMuted: boolean;
 };
 
 export type StopProgress = { remainingSeconds: number; totalSeconds: number };
@@ -127,7 +154,8 @@ export class ScreenHold {
     }
     try {
       const sentinel = await navigator.wakeLock.request("screen");
-      if (!this.wanted) {
+      // plus voulu, ou une autre demande concurrente (démarrage et retour au premier plan) a déjà abouti
+      if (!this.wanted || this.sentinel) {
         await sentinel.release().catch(() => {});
         return;
       }
@@ -155,6 +183,13 @@ const concat = (parts: Float32Array[], length: number): Float32Array => {
     out.set(part, offset);
     offset += part.length;
   }
+  return out;
+};
+
+const joinPcm = (head: Int16Array, tail: Int16Array): Int16Array => {
+  const out = new Int16Array(head.length + tail.length);
+  out.set(head);
+  out.set(tail, head.length);
   return out;
 };
 
@@ -191,9 +226,23 @@ export class Recording {
   private ready = false;
   /** la fin du morceau (arrêt, ou micro coupé), une fois commencée */
   private ending: Promise<Session> | null = null;
-  private muteTimer: ReturnType<typeof setTimeout> | undefined;
-  /** une écriture ou la transcription a échoué (failure peut ensuite montrer la coupure du micro, qui n'en est pas une) */
+  /** une écriture a échoué, ou le moteur ne répond plus à l'arrêt : l'arrêt rejette avec failure */
   private failed = false;
+  /** le morceau a été clos sans arrêt demandé */
+  private interrupted = false;
+  /** la piste du micro est signalée muette (mute) */
+  private trackMuted = false;
+  /** plus aucun audio n'arrive depuis STALL_ALERT_MS, sans événement de piste */
+  private stalled = false;
+  private lastAudioAt = 0;
+  private lastTickAt = 0;
+  private watchdog: ReturnType<typeof setInterval> | undefined;
+  /** l'audio refusé par le stockage, à réécrire en tête de la tranche suivante (le temps du texte reste celui de l'audio stocké) */
+  private unsaved: Int16Array | null = null;
+  /** le morceau est clos et le verrou rendu : le moteur, s'il répond encore, n'écrit plus rien */
+  private closed = false;
+  /** suit le rattrapage de l'arrêt ; peut être donné après coup (arrêt demandé après une coupure du micro) */
+  private progress: ((progress: StopProgress) => void) | null = null;
 
   private constructor(options: RecordingOptions) {
     const now = Date.now();
@@ -223,13 +272,18 @@ export class Recording {
       onAudio: (pcm) => recording.onAudio(pcm),
     });
     recording.live = live;
-    const lock = holdRecordingLock();
+    // une demande de verrou rejetée (rare) ne doit pas laisser le micro ouvert : attendre aussi le micro, puis le rendre
+    let lockError: unknown = null;
+    const lock = holdRecordingLock().catch((error: unknown) => {
+      lockError = error;
+      return null;
+    });
     const mic = live.start().then(() => null, (error: unknown) => new MicrophoneError(error));
     const [release, micError] = await Promise.all([lock, mic]);
     if (!release || micError) {
       release?.();
       void live.stop();
-      throw micError ?? new BusyError();
+      throw micError ?? lockError ?? new BusyError();
     }
     recording.release = release;
     try {
@@ -248,33 +302,48 @@ export class Recording {
       throw error;
     }
     recording.ready = true;
+    recording.screen.start(); // avant watchMicrophone : un micro déjà coupé clôt aussitôt, écran rendu compris
     recording.watchMicrophone();
-    recording.screen.start();
+    recording.watchAudio();
     recording.emit();
     return recording;
   }
 
   /**
-   * Arrête le micro, transcrit ce qui attend encore (l'arriéré), valide la séance. onProgress suit le rattrapage.
-   * Si le micro a déjà été coupé par le système, rend la fin déjà engagée (le morceau est alors « interrompu »).
+   * Arrête le micro, transcrit ce qui attend encore (l'arriéré), valide la séance. onProgress suit le rattrapage,
+   * y compris quand la fin est déjà engagée (micro coupé) : le morceau est alors « interrompu ».
    */
   stop(onProgress?: (progress: StopProgress) => void): Promise<Session> {
-    this.ending ??= this.end("done", onProgress);
+    if (onProgress) {
+      this.progress = onProgress;
+      if (this.onStopProgress) this.reportStop(); // fin déjà engagée : la progression part d'ici
+    }
+    this.ending ??= this.end("done");
     return this.ending;
   }
 
   /** Clôt le morceau dans l'état donné : l'audio capté est sauvegardé, le texte en attente transcrit, le verrou rendu. */
-  private async end(state: "done" | "interrupted", onProgress?: (progress: StopProgress) => void): Promise<Session> {
-    clearTimeout(this.muteTimer);
+  private async end(state: "done" | "interrupted"): Promise<Session> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    clearInterval(this.watchdog);
     try {
-      await this.screen.stop();
+      // l'écran reste allumé pendant la fin de la transcription : il n'est rendu qu'à la fin (finally)
       const finished = this.live.stop(); // clôt l'énoncé ouvert et le met dans la file
       this.flush(); // l'audio est en sécurité avant le rattrapage, qui peut durer
       this.stopTotal = this.live.debug().queuedSeconds;
-      this.onStopProgress = onProgress ?? (() => {});
+      this.onStopProgress = (progress) => this.progress?.(progress);
       this.reportStop();
-      await finished;
+      // un moteur qui ne rend plus rien (worker mort) ne doit pas garder le verrou : le reste devient de l'arriéré
+      const silent = new Promise<"silent">((resolve) => (timer = setTimeout(() => resolve("silent"), STOP_TIMEOUT_MS)));
+      if ((await Promise.race([finished, silent])) === "silent") {
+        this.failure = this.failed && this.failure ? `${this.failure} ${ENGINE_SILENT}` : ENGINE_SILENT;
+        this.failed = true;
+      }
       await this.writes; // les tranches en route sont écrites ou refusées : savedSeconds ne compte que les écrites
+      if (this.unsaved) {
+        this.flush(); // dernier essai pour l'audio refusé en route
+        await this.writes;
+      }
       this.piece.state = state;
       // sans échec du moteur, tout l'audio sauvegardé est transcrit ; sinon, la suite reste de l'arriéré à rattraper
       this.syncText();
@@ -283,31 +352,83 @@ export class Recording {
       await this.writes;
       if (this.failed) throw new Error(this.failure ?? "échec");
     } finally {
+      clearTimeout(timer);
+      await this.screen.stop();
+      this.closed = true;
+      this.onStopProgress = null;
       this.release();
     }
     return this.session;
   }
 
-  /** Un appel, Siri ou une autre app peuvent couper le micro : le morceau est alors clos « interrompu », reprenable. */
+  /** Clôt le morceau « interrompu », reprenable, sans arrêt demandé. */
+  private interrupt(): void {
+    if (this.ending) return;
+    this.interrupted = true;
+    this.ending = this.end("interrupted");
+    this.ending.catch((error: unknown) => {
+      // l'arrêt rejette avec failure : ne pas la répéter sous un autre préfixe
+      const message = messageOf(error);
+      if (message !== this.failure) this.failure = `La sauvegarde a échoué : ${message}`;
+      this.emit();
+    });
+  }
+
+  /**
+   * Un appel, Siri ou une autre app peuvent couper le micro (« ended ») : le morceau est alors clos « interrompu »,
+   * reprenable. Un micro rendu muet ne clôt rien : l'enregistrement continue (la chronologie reste celle de l'audio
+   * sauvegardé, même silencieux) et l'écran le signale jusqu'au retour du son.
+   */
+  /** Le micro est coupé : le morceau est clos « interrompu », reprenable. */
+  private cut(): void {
+    if (this.ending) return;
+    // un échec antérieur garde sa cause : la coupure s'y ajoute, sans affirmer une sauvegarde qui a échoué
+    this.failure = this.failed ? `${this.failure ?? "La sauvegarde a échoué."} ${MICROPHONE_CUT_AFTER_FAILURE}` : MICROPHONE_CUT;
+    this.interrupt();
+    this.emit();
+  }
+
   private watchMicrophone(): void {
     const track = this.live.stream?.getAudioTracks()[0];
     if (!track) return;
-    const cut = () => {
-      if (this.ending) return;
-      this.failure = MICROPHONE_CUT;
+    const cut = () => this.cut();
+    const muted = (value: boolean) => {
+      this.trackMuted = value;
       this.emit();
-      this.ending = this.end("interrupted");
-      this.ending.catch((error: unknown) => {
-        this.failure = `La sauvegarde a échoué : ${messageOf(error)}`;
-        this.emit();
-      });
     };
     track.addEventListener("ended", cut);
-    track.addEventListener("mute", () => {
-      clearTimeout(this.muteTimer);
-      this.muteTimer = setTimeout(cut, MUTE_CUT_MS);
-    });
-    track.addEventListener("unmute", () => clearTimeout(this.muteTimer));
+    track.addEventListener("mute", () => muted(true));
+    track.addEventListener("unmute", () => muted(false));
+    // déjà coupé ou muet pendant le démarrage (relecture de la fiche, première écriture) : aucun événement ne viendra
+    if (track.readyState === "ended") cut();
+    else if (track.muted) muted(true);
+  }
+
+  /**
+   * Chien de garde à l'horloge : iOS peut arrêter la capture sans « mute » ni « ended » (contexte audio interrompu).
+   * Sans audio depuis STALL_ALERT_MS, l'écran le signale ; depuis STALL_CUT_MS, le morceau est clos comme un micro
+   * coupé, sauf si la piste est signalée muette (un appel en cours ne clôt pas : décision du micro muet).
+   */
+  private watchAudio(): void {
+    this.lastAudioAt = this.lastTickAt = Date.now();
+    this.watchdog = setInterval(() => {
+      const now = Date.now();
+      // la page était gelée (arrière-plan) : l'audio en file arrive peut-être juste après, recompter d'ici
+      if (now - this.lastTickAt > 3 * WATCH_EVERY_MS) this.lastAudioAt = now;
+      this.lastTickAt = now;
+      const silentFor = now - this.lastAudioAt;
+      if (silentFor > STALL_CUT_MS && !this.trackMuted) {
+        this.cut();
+        return;
+      }
+      const stalled = silentFor > STALL_ALERT_MS;
+      if (stalled !== this.stalled) {
+        this.stalled = stalled;
+        this.emit();
+      }
+    }, WATCH_EVERY_MS);
+    // sous Node (tests) : ce minuteur ne garde pas le processus en vie ; sans effet dans le navigateur
+    (this.watchdog as { unref?: () => void }).unref?.();
   }
 
   view(): RecordingView {
@@ -320,10 +441,17 @@ export class Recording {
       screenHeld: this.screen.held,
       screenLost: this.screen.lost,
       failure: this.failure,
+      interrupted: this.interrupted,
+      microphoneMuted: this.trackMuted || this.stalled,
     };
   }
 
   private onAudio(pcm: Float32Array): void {
+    this.lastAudioAt = Date.now();
+    if (this.stalled) {
+      this.stalled = false;
+      this.emit();
+    }
     this.pending.push(pcm);
     this.pendingSamples += pcm.length;
     if (this.pendingSamples >= SLICE_SECONDS * SAMPLE_RATE) this.flush();
@@ -331,11 +459,11 @@ export class Recording {
   }
 
   private onLive(tentative: string, error: unknown): void {
+    if (this.closed) return; // moteur tardif après un arrêt sur délai de garde : la fiche n'est plus à cet enregistreur
     this.tentative = tentative;
-    if (error) {
-      this.failed = true;
-      this.failure = `La transcription a échoué : ${messageOf(error)}`;
-    }
+    // une relecture provisoire en échec ne perd rien (failedFrom reste null) ; une transcription définitive en échec
+    // laisse l'audio sauvegardé en arriéré, rattrapé après l'arrêt : l'arrêt n'a pas à échouer
+    if (error && this.live.failedFrom !== null && !this.failure) this.failure = LIVE_STOPPED;
     if (this.onStopProgress) {
       this.syncText();
       this.save(); // pendant le rattrapage, le texte acquis est validé au fur et à mesure
@@ -366,21 +494,35 @@ export class Recording {
 
   /** Valide dans le stockage l'audio accumulé depuis la dernière tranche, avec la fiche de la séance. */
   private flush(): void {
-    if (!this.pendingSamples || !this.ready) return;
+    if ((!this.pendingSamples && !this.unsaved) || !this.ready) return;
     const pcm = toPcm16(concat(this.pending, this.pendingSamples));
     this.pending = [];
     this.pendingSamples = 0;
     this.write(async () => {
+      // l'audio refusé par l'écriture précédente passe en tête : le stockage garde tout l'audio écouté, dans l'ordre,
+      // et la position t du texte reste la position t de l'audio stocké
+      const audio = this.unsaved ? joinPcm(this.unsaved, pcm) : pcm;
+      this.unsaved = null;
       // la tranche n'est comptée dans le morceau qu'une fois écrite : une écriture refusée ne laisse pas un
       // arriéré fantôme (de l'audio compté mais absent du stockage), et la tranche suivante reprend son rang
       const snapshot = structuredClone(this.session);
       const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
       const index = piece.slices;
-      piece.savedSeconds += pcm.length / SAMPLE_RATE;
+      piece.savedSeconds += audio.length / SAMPLE_RATE;
       piece.slices = index + 1;
       piece.endedAt = Date.now();
       this.syncText(piece);
-      await saveSlice(snapshot, piece.id, index, pcm);
+      try {
+        await saveSlice(snapshot, piece.id, index, audio);
+      } catch (error) {
+        this.unsaved = audio; // gardé pour la tranche suivante
+        // le texte, lui, peut encore passer sans l'audio (quelques Ko) : il ne reste pas seulement en mémoire
+        this.syncText();
+        this.write(() => savePiece(structuredClone(this.session), this.piece.id), false); // pas une tranche : savedAt ne bouge pas
+        // trop d'audio en mémoire : clore plutôt que perdre de l'audio ou décaler les temps
+        if (audio.length > MAX_UNSAVED_SECONDS * SAMPLE_RATE) this.interrupt();
+        throw error;
+      }
       Object.assign(this.piece, { savedSeconds: piece.savedSeconds, slices: piece.slices, endedAt: piece.endedAt });
       this.syncText();
     });
@@ -391,16 +533,22 @@ export class Recording {
     this.write(() => savePiece(structuredClone(this.session), this.piece.id));
   }
 
-  private write(action: () => Promise<void>): void {
+  /** slice : l'écriture valide de l'audio (savedAt, « sauvegardé il y a N s », la suit) */
+  private write(action: () => Promise<void>, slice = true): void {
     this.writes = this.writes.then(action).then(
       () => {
-        this.savedAt = Date.now();
+        if (slice) this.savedAt = Date.now();
       },
       (error: unknown) => {
         this.failed = true;
-        this.failure = (error as Error | null)?.name === "QuotaExceededError"
+        const name = (error as Error | null)?.name;
+        const message = name === "QuotaExceededError"
           ? "Plus de place sur ce téléphone : ce qui se dit maintenant n'est plus sauvegardé. Arrêtez l'enregistrement, puis supprimez l'audio d'anciennes séances ou libérez de l'espace."
-          : `La sauvegarde a échoué : ${messageOf(error)}`;
+          : name === "UnknownError" || name === "InvalidStateError" // connexion au stockage perdue, même après une reconnexion
+            ? "La sauvegarde a échoué : le stockage du téléphone ne répond plus. Arrêtez l'enregistrement, puis fermez et rouvrez l'app."
+            : `La sauvegarde a échoué : ${messageOf(error)}`;
+        // la même cause, déjà dite (éventuellement suivie de la coupure du micro), n'est pas réécrite
+        if (!this.failure?.startsWith(message)) this.failure = message;
         this.emit();
       },
     );

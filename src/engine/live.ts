@@ -9,7 +9,10 @@
 //   (debug().queuedSeconds), et l'enregistreur sait ainsi jusqu'où le texte est acquis ;
 // - un échec de la transcription définitive n'est plus avalé : l'énoncé en échec et tout l'audio qui suit ne sont
 //   plus transcrits en direct (failedFrom marque où), ils restent de l'arriéré que le rattrapage transcrira depuis
-//   l'audio sauvegardé ; et l'arrêt se résout quand même.
+//   l'audio sauvegardé ; et l'arrêt se résout quand même ;
+// - une transcription définitive en échec est réessayée une fois avant de poser failedFrom ;
+// - à l'arrêt, une relecture provisoire en échec ne laisse plus la file en plan : pump() repart jusqu'à la vider ;
+// - les rejets de resume() et close() du contexte audio sont absorbés.
 //
 // Transcription en direct du micro, sur le modèle du mode direct de simonw/cohere-transcribe-ui :
 // un détecteur d'activité vocale par énergie découpe la parole en énoncés ; l'énoncé ouvert est retranscrit
@@ -179,7 +182,7 @@ export class LiveSession {
   /** À appeler de façon synchrone depuis un geste de l'utilisateur (iOS garde suspendu un AudioContext tardif). */
   async start() {
     this.ctx = new AudioContext();
-    this.ctx.resume();
+    this.ctx.resume().catch(() => {}); // nudge() relance si besoin
     const ctx = this.ctx;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
@@ -315,15 +318,24 @@ export class LiveSession {
     } finally {
       this.busy = false;
     }
-    if (this.stopping && (!this.queue.length || this.failedFrom !== null)) this.finish();
+    if (this.stopping) {
+      // une relecture provisoire en échec a pu interrompre la boucle avec des énoncés en file : repartir
+      if (this.queue.length && this.failedFrom === null) void this.pump();
+      else this.finish();
+    }
   }
 
   async commit(u: QueuedUtterance) {
     const t0 = performance.now();
     this.committing = u;
     let r: ChunkResult;
+    const transcribe = () => this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true });
     try {
-      r = await this.asr.transcribeChunk(u.audio, { language: this.language, mode: this.mode, timestamps: true });
+      // un échec passager (mémoire) ne doit pas arrêter le direct pour tout le reste de la séance : un second essai
+      r = await transcribe().catch((e: unknown) => {
+        console.error(e);
+        return transcribe();
+      });
     } catch (e) {
       // l'énoncé n'est pas perdu : son audio est sauvegardé, il reste de l'arriéré à partir de son début
       this.failedFrom = u.start;
@@ -366,7 +378,7 @@ export class LiveSession {
     this.running = false;
     this.node?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
-    this.ctx?.close();
+    this.ctx?.close().catch(() => {}); // déjà fermé : rien à faire
     if (this.seg) this.endSegment();
     this.stopping = true;
     return new Promise((resolve) => {

@@ -1,6 +1,7 @@
 // Repris d'Earshot (Robert Wittams, licence Apache-2.0), fichier src/rpc.ts au commit
-// 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Copie non modifiée,
-// hormis cet en-tête. Voir NOTICE à la racine du dépôt.
+// 1fae56383b5d5eb9ac553cd78278004aaefd6445 de github.com/rjwittams/earshot. Voir NOTICE à la racine du dépôt.
+// Modifications pour Ouï-dire : une erreur de l'autre extrémité (worker mort, message illisible) rejette les
+// appels en attente au lieu de les laisser sans réponse ; un envoi qui échoue ne laisse pas son appel en attente.
 
 // Method calls across postMessage (the page and the model worker). One side serves an object; the other calls its
 // methods and gets promises. Functions among the arguments (or as values of an options object) are passed as
@@ -11,7 +12,7 @@
 /** Anything that posts and receives messages: a Worker, a worker's global scope, a MessagePort. */
 export interface Endpoint {
   postMessage(msg: unknown): void;
-  addEventListener(type: "message", fn: (e: MessageEvent) => void): void;
+  addEventListener(type: "message" | "error" | "messageerror", fn: (e: MessageEvent) => void): void;
 }
 
 /** T's methods, each returning a promise. */
@@ -57,6 +58,17 @@ class Peer {
         this.answer(m.id, () => fn.apply(target, m.args.map((a) => this.decode(a))));
       }
     });
+    // Côté page, un worker qui meurt (mémoire) ou une réponse illisible ne répondra jamais : rejeter ce qui attend,
+    // pour que la transcription en échec devienne de l'arriéré au lieu de bloquer l'arrêt.
+    const fail = (e: Event) => {
+      const error = new Error(`le moteur de transcription ne répond plus${(e as ErrorEvent).message ? ` : ${(e as ErrorEvent).message}` : ""}`);
+      for (const [, reject] of this.waiting.values()) reject(error);
+      this.waiting.clear();
+    };
+    if (!target) {
+      ep.addEventListener("error", fail);
+      ep.addEventListener("messageerror", fail);
+    }
   }
 
   async answer(id: number, run: () => unknown) {
@@ -68,7 +80,12 @@ class Peer {
     const id = this.next++;
     return new Promise((res, rej) => {
       this.waiting.set(id, [res, rej]);
-      this.ep.postMessage({ ...msg, id });
+      try {
+        this.ep.postMessage({ ...msg, id });
+      } catch (e) {
+        this.waiting.delete(id); // rien ne répondra à un message qui n'est pas parti
+        throw e;
+      }
     });
   }
 
