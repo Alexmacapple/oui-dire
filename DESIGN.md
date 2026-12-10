@@ -322,7 +322,7 @@ Ce qui relève de la maquette, et ce que le code de l'app doit garantir :
 Fond vermillon plein, texte blanc pur de 1,25 rem en 700, pictogramme du rond à gauche, 2,75 rem de haut au moins, zone sûre du haut respectée. Il remplace l'en-tête vert pendant l'enregistrement : le haut de l'écran change de couleur et de mot. Le pictogramme clignote par paliers sur 2 s (supprimé en mouvement réduit) ; le texte ne clignote jamais.
 
 ### En-tête
-Carton vert, nom « Ouï-dire » en Barlow 600 à gauche (lien vers l'accueil), état ou retour à droite en 0,9375 rem (« Prête, hors connexion »). Sur l'écran d'une séance, le lien « Séances » avec chevron remplace l'état.
+Carton vert, nom « Ouï-dire » en Barlow 600 (lien vers l'accueil) et, en face, un seul lien de navigation de 2,75 rem de haut avec pictogramme : « Réglages et mentions » sur l'accueil, « Séances » avec chevron sur l'écran d'une séance. Au premier lancement, où il n'y a nulle part où aller, la place porte l'état (« Première ouverture »). Aucun lien de navigation ne vit en bas de page : le quai collant le recouvrirait.
 
 ### Bloc-date et liste des séances
 - **Bloc-date de la liste :** 3,5 rem de large, bordure d'encre de 1 px, liseré supérieur de 5 px, coins à 3 px ; le jour en Barlow 2,75 rem, le mois en capitales espacées de 0,8125 rem.
