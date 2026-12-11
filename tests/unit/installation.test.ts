@@ -2,7 +2,7 @@
 // (src/install.ts). Mutations qui doivent faire échouer ces tests : voir le commentaire de chaque test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectPlatform, installGuide, installGuideEnabled, startScreen, tabUsed } from "../../src/install.ts";
+import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "../../src/install.ts";
 import type { InstallContext } from "../../src/install.ts";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -90,4 +90,21 @@ test("#17 : sur le poste de développement, le guide est coupé par défaut (tes
   assert.equal(installGuideEnabled(true, "?installation=0"), false);
   assert.equal(installGuideEnabled(true, "?installation=1"), true);
   assert.equal(installGuideEnabled(true, "?models=hub&installation=1"), true);
+});
+
+// Issue #19 : « Prête, hors connexion » seulement si l'app ET le modèle restent disponibles sans réseau.
+// mutation : readyStatus ne regarde plus que le service worker, ou traite un état illisible comme conservé
+test("#19 : modèle non conservé, l'app prête ne promet pas de s'ouvrir hors connexion", () => {
+  assert.equal(readyStatus(true, false), "Prête pour cette séance. Connexion nécessaire au prochain démarrage.");
+  assert.equal(readyStatus(false, false), "Prête pour cette séance. Connexion nécessaire au prochain démarrage.");
+});
+
+test("#19 : app et modèle disponibles sans réseau, « Prête, hors connexion »", () => {
+  assert.equal(readyStatus(true, true), "Prête, hors connexion.");
+});
+
+test("#19 : sans service worker, ou si l'état du modèle est illisible, rien n'est promis", () => {
+  assert.equal(readyStatus(false, true), "Prête.");
+  assert.equal(readyStatus(true, null), "Prête.");
+  assert.equal(readyStatus(false, null), "Prête.");
 });

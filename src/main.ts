@@ -9,7 +9,7 @@ import { onHold } from "./hold.ts";
 import { importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
 import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
-import { detectPlatform, installGuide, installGuideEnabled, startScreen, tabUsed } from "./install.ts";
+import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "./install.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError } from "./recorder.ts";
@@ -1186,8 +1186,9 @@ async function boot(): Promise<void> {
   }
   await awake?.stop();
   localStorage.setItem(MODEL_READY_KEY, "1");
-  // le modèle a servi, mais est-il resté sur l'appareil ? Sinon il faudra le retélécharger : le dire
-  element("model-notice").hidden = (await modelStatus().catch(() => ({ missingBytes: 0 }))).missingBytes === 0;
+  // le modèle a servi, mais est-il resté sur l'appareil ? Sinon il faudra le retélécharger : le dire (null : illisible)
+  const modelKept = await modelStatus().then(({ missingBytes }) => missingBytes === 0, () => null);
+  element("model-notice").hidden = modelKept !== false;
   if (firstLaunch) {
     firstLaunch = false;
     announce("Téléchargement terminé. L'app est prête.");
@@ -1203,7 +1204,7 @@ async function boot(): Promise<void> {
   });
   // poignée de mise au point et de test : le moteur chargé, exposé seulement sur le poste de développement
   if (devHost) Object.assign(globalThis, { ouiDire: { speech } });
-  status.textContent = navigator.serviceWorker?.controller ? "Prête, hors connexion." : "Prête.";
+  status.textContent = readyStatus(Boolean(navigator.serviceWorker?.controller), modelKept);
   record.disabled = false;
   importButton.disabled = false;
   if (!recording) dockHint.textContent = HINT_READY;

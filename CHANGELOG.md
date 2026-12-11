@@ -2,6 +2,12 @@
 
 Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail technique est dans l'historique Git et dans [le bilan de la v1](docs/bilan-v1.md).
 
+## Non publié
+
+### Corrections
+
+- Quand le modèle n'a pas pu être conservé, l'accueil n'annonce plus « Prête, hors connexion » à côté de l'avertissement contraire : il indique « Prête pour cette séance. Connexion nécessaire au prochain démarrage. » Si l'état du modèle ne peut pas être vérifié, il indique seulement « Prête. » ([#19](https://github.com/Alexmacapple/oui-dire/issues/19))
+
 ## 1.0 - 10 décembre 2026
 
 Première version publiée sur <https://alexmacapple.github.io/oui-dire/>.

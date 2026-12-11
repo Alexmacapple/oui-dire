@@ -1,7 +1,7 @@
 // Ticket #12 : premier lancement, données effacées, micro refusé, stockage en échec, page « À propos ».
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, ISOLATED, openReady, startRecording, storedSessions, useFakeMic } from "../support/app.ts";
+import { dictate, expectReady, ISOLATED, openReady, PLAIN, startRecording, storedSessions, useFakeMic } from "../support/app.ts";
 
 type Sighting = { label: string; bar: number; caption: string; firstVisible: boolean; homeVisible: boolean; header: boolean; cleared: boolean; recordDisabled: boolean };
 
@@ -211,6 +211,30 @@ test("modèle impossible à conserver : l'app le signale et dit la conséquence"
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("Le modèle n'a pas pu être conservé sur ce téléphone");
   await expect(notice).toContainText("elle devra le télécharger de nouveau à la prochaine ouverture et ne s'ouvrira pas hors connexion");
+});
+
+// Issue #19 : servie par le service worker (comme sur GitHub Pages), l'app annonçait « Prête, hors connexion » tout
+// en avertissant qu'elle ne s'ouvrirait pas hors connexion. Mutation qui doit faire échouer ce test : main.ts
+// revient à `status.textContent = navigator.serviceWorker?.controller ? "Prête, hors connexion." : "Prête."`.
+test("modèle impossible à conserver, page servie par le service worker : un seul état, sans promesse hors connexion", async ({ page }) => {
+  // Arrange : le stockage du modèle refusé, l'app servie sans en-têtes, donc par son service worker
+  await page.addInitScript(() => {
+    StorageManager.prototype.getDirectory = async () => {
+      throw new DOMException("Storage refused", "SecurityError");
+    };
+    CacheStorage.prototype.open = async () => {
+      throw new DOMException("Storage refused", "SecurityError");
+    };
+  });
+
+  // Act
+  await openReady(page, PLAIN);
+
+  // Assert : le cas signalé (page contrôlée), puis un état cohérent avec l'avertissement
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null), "la page doit être servie par le service worker").toBe(true);
+  await expect(page.locator("#model-notice")).toBeVisible();
+  await expect(page.locator("#status")).toHaveText("Prête pour cette séance. Connexion nécessaire au prochain démarrage.");
+  await expect(page.locator("#view-home")).not.toContainText("Prête, hors connexion");
 });
 
 test("la page « À propos » porte les mentions de licence et l'engagement", async ({ page }) => {

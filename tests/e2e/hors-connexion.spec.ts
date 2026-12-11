@@ -23,6 +23,9 @@ test("après un premier chargement, réseau coupé, l'app s'ouvre et transcrit l
   // Act : rouvrir l'app sans réseau, puis dicter
   await page.reload();
   await expectReady(page);
+  // #19 : app et modèle bien là sans réseau, l'indication reste (mutation : readyStatus rend toujours « Prête. »)
+  await expect(page.locator("#status")).toHaveText("Prête, hors connexion.");
+  await expect(page.locator("#model-notice")).toBeHidden();
   await useFakeMic(page, AUDIO); // le rechargement a effacé le faux micro
   const text = await dictate(page);
 
