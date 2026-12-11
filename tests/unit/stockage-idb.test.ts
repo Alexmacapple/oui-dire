@@ -163,7 +163,7 @@ test("r1-z04-012 : une fiche stockée illisible (schéma plus récent) n'est pas
 
 test("M3 (E) : une connexion perdue est rouverte et l'écriture refaite une fois", async () => {
   // Arrange : une connexion ouverte, puis perdue (Safari, retour de l'arrière-plan)
-  await savePiece(newSession("s", "p1", "fr", T0), "p1");
+  await savePiece(newSession("s", "p1", "fr", T0), "p1", { create: true });
   const opens = idb.opens;
   idb.connections.at(-1)!.close();
 
@@ -176,7 +176,7 @@ test("M3 (E) : une connexion perdue est rouverte et l'écriture refaite une fois
 });
 
 test("M3 (E) : une perte signalée par Safari (UnknownError) est retentée une fois, pas plus", async () => {
-  await savePiece(newSession("s", "p1", "fr", T0), "p1");
+  await savePiece(newSession("s", "p1", "fr", T0), "p1", { create: true });
   idb.transactionFailure = Object.assign(new Error("Connection to Indexed Database server lost. Refresh the page to try again"), { name: "UnknownError" });
 
   await saveSlice(newSession("s", "p1", "fr", T0), "p1", 0, new Int16Array(4));
@@ -190,7 +190,7 @@ test("M3 (E) : une perte signalée par Safari (UnknownError) est retentée une f
 });
 
 test("M3 (E) : une connexion fermée par le navigateur (onclose) n'est plus utilisée", async () => {
-  await savePiece(newSession("s", "p1", "fr", T0), "p1");
+  await savePiece(newSession("s", "p1", "fr", T0), "p1", { create: true });
   const db = idb.connections.at(-1)!;
   const opens = idb.opens;
   db.onclose?.();
@@ -205,7 +205,7 @@ const lost = () => Object.assign(new Error("Connection to Indexed Database serve
 
 /** Une séance d'un morceau avec deux tranches de 2 échantillons, déjà stockée ; la connexion est ensuite perdue. */
 async function storedThenLost(): Promise<number> {
-  await saveSlice(newSession("s", "p1", "fr", T0), "p1", 0, Int16Array.from([1, 2]));
+  await saveSlice(newSession("s", "p1", "fr", T0), "p1", 0, Int16Array.from([1, 2]), { create: true });
   await saveSlice(newSession("s", "p1", "fr", T0), "p1", 1, Int16Array.from([3, 4]));
   idb.transactionFailure = lost();
   return idb.opens;
@@ -287,4 +287,165 @@ test("#23 : la lecture des séances sans écriture ne réécrit pas une séance 
   // Assert : la séance est lue au format courant, la fiche stockée est intacte
   assert.deepEqual(listed.sessions.map((session) => session.id), ["ancienne"]);
   assert.deepEqual(idb.sessions.get("ancienne"), old);
+});
+
+// #25 : les écritures tardives d'un enregistreur dont l'arrêt a été abandonné (stockage bloqué) aboutissent quand le
+// stockage se débloque. L'audio et son décompte doivent passer, sans recréer une séance supprimée ni faire régresser
+// un morceau que la réouverture (« interrompu ») ou le rattrapage (texte) ont avancé entre-temps.
+
+/** Le morceau de l'enregistreur au moment de son écriture tardive : 6 s sauvegardées en 2 tranches, encore « en cours ». */
+function lateWriter(): Session {
+  const mine = newSession("s", "p1", "fr", T0);
+  Object.assign(mine.pieces[0], { state: "recording", savedSeconds: 6, slices: 2, endedAt: T0 + 6000, transcribedSeconds: 6, segments: [], trace: [{ t: T0 + 6000, kind: "stop" }] });
+  return mine;
+}
+
+/** La fiche stockée où le morceau p1 a été avancé par un autre que l'enregistreur. */
+function storedPiece(change: Partial<Session["pieces"][number]>): void {
+  const stored = newSession("s", "p1", "fr", T0);
+  Object.assign(stored.pieces[0], { savedSeconds: 5, slices: 1, endedAt: T0 + 5000 }, change);
+  idb.sessions.set("s", structuredClone(stored));
+  idb.slices.set("s/p1/0", new Int16Array(4).buffer);
+}
+
+const caughtUp = [{ start: 0, end: 5, text: "texte rattrapé" }];
+
+// mutation : writePiece écrit la séance de l'écrivain quand la fiche stockée est absente
+test("#25 : séance absente et écriture non initiale : ni fiche ni tranche ne sont écrites", async () => {
+  // Arrange : la séance a été supprimée (aucune fiche, aucune tranche)
+
+  // Act : une tranche tardive, puis une fiche tardive
+  const slice = await saveSlice(lateWriter(), "p1", 1, new Int16Array(4));
+  const piece = await savePiece(lateWriter(), "p1");
+  await new Promise((resolve) => setTimeout(resolve, 10)); // une transaction se serait validée entre-temps
+
+  // Assert
+  assert.equal(idb.sessions.has("s"), false, "la séance supprimée a été recréée");
+  assert.equal(idb.slices.size, 0, "une tranche d'une séance supprimée a été écrite");
+  assert.deepEqual([slice, piece], [false, false], "l'écrivain doit savoir que rien n'a été écrit");
+});
+
+// mutation : l'indicateur de création n'est pas suivi (la séance absente n'est jamais créée)
+test("#25 : séance absente et écriture initiale : la séance est créée, fiche et tranche", async () => {
+  // Act : l'écriture initiale d'un enregistrement (fiche seule), puis celle d'un import (première tranche)
+  const recorded = await savePiece(newSession("s", "p1", "fr", T0), "p1", { create: true });
+  const imported = newSession("i", "p1", "fr", T0);
+  Object.assign(imported.pieces[0], { state: "done", savedSeconds: 30, slices: 1 });
+  const first = await saveSlice(imported, "p1", 0, Int16Array.from([7, 8]), { create: true });
+
+  // Assert
+  assert.equal((idb.sessions.get("s") as Session).pieces[0].state, "recording");
+  assert.equal((idb.sessions.get("i") as Session).pieces[0].savedSeconds, 30);
+  assert.deepEqual([...new Int16Array(idb.slices.get("i/p1/0")!)], [7, 8]);
+  assert.deepEqual([recorded, first], [true, true]);
+});
+
+for (const state of ["interrupted", "done"] as const) {
+  // mutation : la fusion laisse l'état « en cours » de l'écrivain remplacer l'état stocké
+  test(`#25 : morceau stocké « ${state} » : l'écriture tardive garde son état et son texte, et écrit l'audio, le décompte et le journal`, async () => {
+    // Arrange : la réouverture a clos le morceau, le rattrapage y a écrit son texte
+    storedPiece({ state, segments: caughtUp, transcribedSeconds: 5 });
+    const mine = lateWriter();
+
+    // Act
+    const written = await saveSlice(mine, "p1", 1, Int16Array.from([5, 6]));
+
+    // Assert : ce que l'enregistreur possède passe
+    const piece = (await getSession("s"))!.pieces[0];
+    assert.deepEqual([...new Int16Array(idb.slices.get("s/p1/1")!)], [5, 6], "la tranche tardive doit être écrite");
+    assert.deepEqual([piece.savedSeconds, piece.slices, piece.endedAt], [6, 2, T0 + 6000]);
+    assert.deepEqual(piece.trace, mine.pieces[0].trace);
+    // ce qu'un autre a avancé ne régresse pas
+    assert.equal(piece.state, state, "l'écriture tardive a remis le morceau « en cours »");
+    assert.deepEqual(piece.segments, caughtUp, "le texte rattrapé a été effacé");
+    assert.equal(piece.transcribedSeconds, 5);
+    assert.equal(written, true);
+  });
+}
+
+// mutation : la fusion ne compare pas l'avancement du texte stocké et de celui de l'écrivain
+test("#25 : un texte stocké plus avancé n'est pas remplacé par celui de l'écrivain, même morceau clos des deux côtés", async () => {
+  // Arrange : la dernière écriture de l'arrêt (moteur muet : texte acquis jusqu'à 2 s) arrive après le rattrapage
+  storedPiece({ state: "interrupted", segments: caughtUp, transcribedSeconds: 5 });
+  const mine = lateWriter();
+  Object.assign(mine.pieces[0], { state: "interrupted", transcribedSeconds: 2, segments: [{ start: 0, end: 2, text: "direct" }] });
+
+  // Act
+  await savePiece(mine, "p1");
+
+  // Assert
+  const piece = (await getSession("s"))!.pieces[0];
+  assert.deepEqual([piece.state, piece.savedSeconds, piece.transcribedSeconds], ["interrupted", 6, 5]);
+  assert.deepEqual(piece.segments, caughtUp);
+});
+
+test("#25 (contrôle) : les écritures ordinaires de l'enregistreur passent entières, état final compris", async () => {
+  // Arrange : le morceau stocké est celui de la tranche précédente, « en cours »
+  storedPiece({ state: "recording", segments: [], transcribedSeconds: 0 });
+  const mine = lateWriter();
+  mine.pieces[0].segments = [{ start: 0, end: 6, text: "bonjour" }];
+
+  // Act : une tranche en cours d'enregistrement, puis la fiche finale de l'arrêt
+  await saveSlice(mine, "p1", 1, new Int16Array(4));
+  const during = structuredClone((await getSession("s"))!.pieces[0]);
+  mine.pieces[0].state = "done";
+  await savePiece(mine, "p1");
+
+  // Assert
+  assert.deepEqual(during, { ...mine.pieces[0], state: "recording" });
+  assert.deepEqual((await getSession("s"))!.pieces[0], mine.pieces[0]);
+  assert.ok(idb.slices.has("s/p1/1"));
+});
+
+// L'import (src/import.ts) écrit par le vrai saveSlice : sa première tranche crée la séance, les suivantes non. Le
+// décodage du navigateur est remplacé par un OfflineAudioContext factice qui rend `decoded` secondes à 16 kHz.
+let decoded = 0;
+Object.defineProperty(globalThis, "OfflineAudioContext", {
+  configurable: true,
+  value: class {
+    async decodeAudioData() {
+      const samples = new Float32Array(decoded * 16_000);
+      return { length: samples.length, numberOfChannels: 1, sampleRate: 16_000, getChannelData: () => samples };
+    }
+  },
+});
+const { importFile, IMPORT_SLICE_SECONDS } = await import("../../src/import.ts");
+const audioFile = { name: "reunion.wav", arrayBuffer: async () => new ArrayBuffer(8) } as unknown as File;
+
+// mutation : l'import n'écrit pas sa première tranche comme écriture initiale (create)
+test("#25 (contrôle) : un import crée sa séance et écrit toutes ses tranches", async () => {
+  // Arrange : 65 s d'audio, soit trois tranches
+  decoded = 2 * IMPORT_SLICE_SECONDS + 5;
+
+  // Act
+  const session = await importFile(audioFile, "fr", () => {});
+
+  // Assert
+  const stored = (await getSession(session.id))!;
+  assert.equal(stored.importedFrom, "reunion.wav");
+  assert.deepEqual([stored.pieces[0].slices, stored.pieces[0].savedSeconds], [3, 65]);
+  assert.equal([...idb.slices.keys()].filter((key) => key.startsWith(`${session.id}/`)).length, 3);
+});
+
+// mutation : toutes les tranches de l'import créent la séance
+test("#25 : une séance supprimée pendant l'import n'est pas recréée par ses tranches suivantes", async () => {
+  // Arrange : la séance est supprimée juste après l'écriture de sa première tranche
+  decoded = 2 * IMPORT_SLICE_SECONDS + 5;
+  const set = idb.sessions.set.bind(idb.sessions);
+  idb.sessions.set = (key: string, value: unknown) => {
+    set(key, value);
+    idb.sessions.set = set;
+    queueMicrotask(() => {
+      idb.sessions.delete(key);
+      for (const slice of [...idb.slices.keys()]) if (slice.startsWith(`${key}/`)) idb.slices.delete(slice);
+    });
+    return idb.sessions;
+  };
+
+  // Act
+  const session = await importFile(audioFile, "fr", () => {});
+
+  // Assert
+  assert.equal(idb.sessions.has(session.id), false, "l'import a recréé une séance supprimée");
+  assert.equal(idb.slices.size, 0);
 });

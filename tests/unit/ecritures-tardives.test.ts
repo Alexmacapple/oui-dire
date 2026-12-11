@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { feed, FakeEngine, heldLocks, installDoubles, lives, settle, silence, storage } from "./doublures-enregistreur.ts";
+import { newSession } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
 
@@ -146,4 +147,30 @@ test("S2 (contrôle) : un renommage et un nouveau morceau faits entre-temps surv
   assert.deepEqual(stored.speakerNames, { "1": "Marie" });
   assert.deepEqual(stored.pieces.map((piece) => piece.id), [first, "p2"]);
   assert.deepEqual(lastSlices(), ["0", "1"]);
+});
+
+// mutation : l'écriture initiale d'une reprise crée la séance (create: true) au lieu de ne créer que la séance neuve
+test("Reprise : une séance supprimée entre sa relecture et l'écriture initiale de la reprise n'est pas recréée", async () => {
+  // Arrange : une séance interrompue, reprenable ; l'écriture initiale de la reprise est retenue
+  const stored = newSession("s", "p1", "fr", Date.UTC(2026, 11, 10, 9, 0));
+  stored.pieces[0].state = "interrupted";
+  storage.sessions.set("s", structuredClone(stored));
+  let unblock: () => void = () => {};
+  storage.pieceHold = new Promise((resolve) => (unblock = resolve));
+  const start = Recording.start(new FakeEngine() as unknown as Speech, { session: stored, language: "fr", onView: noView });
+  const outcome = start.then(() => "started", (error: Error) => error.name);
+  await settle();
+  assert.equal(storage.pieceCalls, 1, "la reprise a relu la séance et commencé son écriture initiale");
+
+  // Act : la séance est supprimée (autre onglet), puis le stockage répond
+  storage.sessions.delete("s");
+  storage.pieceHold = null;
+  unblock();
+
+  // Assert : la reprise est refusée, rien n'est recréé, le verrou et le micro sont rendus
+  assert.equal(await outcome, "StaleSessionError");
+  await settle();
+  assert.equal(storage.sessions.has("s"), false, "la reprise a recréé une séance supprimée");
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+  assert.equal(lives[lives.length - 1].running, false);
 });

@@ -1,13 +1,16 @@
 // Doublures pour tester l'enregistreur (src/recorder.ts) sous Node : un stockage en mémoire à la place
 // d'IndexedDB, et le vrai moteur en direct (src/engine/live.ts) branché sur un faux moteur de transcription, sans
 // micro. installDoubles() détourne les imports de src/store.ts et src/transcription.ts faits depuis src/ vers ce
-// fichier ; les autres imports, y compris ceux de ce fichier, restent les vrais modules.
+// fichier ; les autres imports, y compris ceux de ce fichier (dont pieceRecord de src/store.ts), restent les vrais
+// modules.
 import { registerHooks } from "node:module";
 import { LiveSession } from "../../src/engine/live.ts";
 import type { LiveOptions } from "../../src/engine/live.ts";
 import type { ChunkResult, ChunkTranscriber, TranscribeOptions } from "../../src/engine/types.ts";
 import { migrate } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
+import { pieceRecord } from "../../src/store.ts";
+import type { PieceWrite } from "../../src/store.ts";
 
 export const SAMPLE_RATE = 16_000;
 
@@ -41,15 +44,18 @@ export const storage = {
 
 const copy = <T>(value: T): T => structuredClone(value);
 
-/** La fiche stockée où seul le morceau de l'écrivain est remplacé (même règle que withPiece dans src/store.ts,
- * recopiée ici pour que ces doublures servent aussi à rejouer les tests sur l'ancien code). */
-function withPiece(stored: Session | null, mine: Session, pieceId: string): Session {
-  const piece = mine.pieces.find((candidate) => candidate.id === pieceId);
-  if (!stored || !piece) return mine;
-  const at = stored.pieces.findIndex((candidate) => candidate.id === pieceId);
-  if (at === -1) stored.pieces.push(piece);
-  else stored.pieces[at] = piece;
-  return stored;
+/**
+ * Écrit ce que le vrai writePiece écrirait : la fiche de pieceRecord (src/store.ts, appelé et non recopié : la fusion
+ * du morceau et la règle de création sont celles du code livré) et, si elle est donnée, la tranche, avant la fiche
+ * (les tests voient la fiche écrite comme la fin de la transaction). Rend false si rien n'est écrit (séance absente,
+ * pas de création) : ni fiche ni tranche.
+ */
+function writeRecord(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): boolean {
+  const record = pieceRecord(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId, write);
+  if (!record) return false;
+  if (slice) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
+  storage.sessions.set(session.id, record);
+  return true;
 }
 
 // --- le faux src/store.ts (mêmes noms d'export que le vrai, anciens compris) ---
@@ -72,22 +78,21 @@ export async function putSession(session: Session): Promise<void> {
   storage.sessions.set(session.id, copy(session));
 }
 
-export async function savePiece(session: Session, pieceId: string): Promise<void> {
+export async function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<boolean> {
   storage.pieceCalls++;
   if (storage.pieceHold) await storage.pieceHold;
   pieceFailure();
-  storage.sessions.set(session.id, withPiece(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId));
+  return writeRecord(session, pieceId, write);
 }
 
-export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
+export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array, write: PieceWrite = {}): Promise<boolean> {
   storage.sliceCalls++;
   if (storage.sliceHold) await storage.sliceHold;
   if (storage.sliceFailures.length) {
     const error = storage.sliceFailures.shift();
     if (error !== undefined) throw error;
   }
-  storage.slices.set(`${session.id}/${pieceId}/${index}`, pcm.length);
-  storage.sessions.set(session.id, withPiece(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId));
+  return writeRecord(session, pieceId, write, { index, pcm });
 }
 
 export function toPcm16(audio: Float32Array): Int16Array {

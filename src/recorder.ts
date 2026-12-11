@@ -417,7 +417,10 @@ export class Recording {
       }
       // le repère de début part avec l'écriture initiale (#22) : un morceau tué avant sa première tranche garde son journal
       recording.note("start");
-      await savePiece(structuredClone(recording.session), recording.piece.id); // la séance existe dans le stockage dès le démarrage
+      // la séance existe dans le stockage dès le démarrage. Seule cette écriture crée une séance neuve : les suivantes,
+      // tardives comprises (arrêt abandonné), ne recréent pas une séance supprimée (#25). Une reprise ne crée rien : sa
+      // séance, supprimée depuis sa relecture, ne se reprend plus
+      if (!(await savePiece(structuredClone(recording.session), recording.piece.id, { create: !options.session }))) throw new StaleSessionError();
     } catch (error) {
       // rien ne doit rester tenu : ni le verrou (sinon BusyError à chaque essai, suppressions bloquées), ni le micro
       release();

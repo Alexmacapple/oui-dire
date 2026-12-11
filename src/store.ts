@@ -3,7 +3,7 @@
 // séance : une coupure ne perd que la tranche en cours d'accumulation, rien de ce qui est déjà écrit.
 // L'audio est du PCM 16 bits mono à 16 kHz (32 ko par seconde).
 import { dropAudio, migrate, NewerSchemaError } from "./sessions.ts";
-import type { Session } from "./sessions.ts";
+import type { Piece, Session } from "./sessions.ts";
 
 const DB_NAME = "oui-dire";
 const DB_VERSION = 1;
@@ -164,20 +164,54 @@ async function amendStored(id: string, change: (stored: Session) => void): Promi
 /**
  * La fiche à écrire pour celui qui écrit un morceau (l'enregistreur, l'import) : la fiche stockée, où seul ce
  * morceau est remplacé (ou ajouté). Le reste (noms et identification des locuteurs, autres morceaux) a pu être
- * changé par un autre onglet depuis que l'écrivain a copié la séance : cela n'est pas défait. Sans fiche stockée
- * (première écriture), la séance de l'écrivain est écrite telle quelle.
+ * changé par un autre onglet depuis que l'écrivain a copié la séance : cela n'est pas défait, ni ce qu'un autre a
+ * avancé dans le morceau lui-même (voir mergedPiece). Sans fiche stockée (première écriture), la séance de
+ * l'écrivain est écrite telle quelle ; pieceRecord dit si elle peut l'être.
  */
 export function withPiece(stored: Session | null, mine: Session, pieceId: string): Session {
   const piece = mine.pieces.find((candidate) => candidate.id === pieceId);
   if (!stored || !piece) return mine;
   const at = stored.pieces.findIndex((candidate) => candidate.id === pieceId);
   if (at === -1) stored.pieces.push(piece);
-  else stored.pieces[at] = piece;
+  else stored.pieces[at] = mergedPiece(stored.pieces[at], piece);
   return stored;
 }
 
-/** Écrit le morceau pieceId de la séance, et, si elle est donnée, une tranche de son audio, dans la même transaction. */
-async function writePiece(session: Session, pieceId: string, slice?: { index: number; pcm: Int16Array }): Promise<void> {
+/**
+ * Le morceau de l'écrivain, sans défaire ce qu'un autre a avancé dans le stockage (#25). Une écriture tardive de
+ * l'enregistreur (arrêt abandonné, stockage débloqué ensuite) porte un morceau « en cours » : si le stockage le dit
+ * déjà clos (interrompu à la réouverture, fini), son état et son texte restent ceux du stockage, et le rattrapage
+ * transcrira l'audio ajouté. Un texte stocké plus avancé (rattrapage) n'est pas remplacé par un texte qui l'est
+ * moins. L'audio, son décompte (savedSeconds, slices), endedAt et le journal d'essai sont toujours ceux de l'écrivain.
+ */
+export function mergedPiece(stored: Piece, mine: Piece): Piece {
+  const late = stored.state !== "recording" && mine.state === "recording";
+  const merged = { ...mine };
+  if (late) merged.state = stored.state;
+  if (late || stored.transcribedSeconds > mine.transcribedSeconds) {
+    merged.segments = stored.segments;
+    merged.transcribedSeconds = stored.transcribedSeconds;
+  }
+  return merged;
+}
+
+/** Pour l'écrivain d'un morceau : create, la séance peut être créée (écriture initiale d'un enregistrement ou d'un import). */
+export type PieceWrite = { create?: boolean };
+
+/**
+ * La fiche à écrire (voir withPiece), ou null s'il n'y a rien à écrire : sans fiche stockée, seule une écriture qui
+ * crée la séance l'écrit. Une écriture tardive ne recrée donc pas une séance supprimée entre-temps (#25).
+ */
+export function pieceRecord(stored: Session | null, mine: Session, pieceId: string, { create = false }: PieceWrite = {}): Session | null {
+  if (!stored && !create) return null;
+  return withPiece(stored, mine, pieceId);
+}
+
+/**
+ * Écrit le morceau pieceId de la séance, et, si elle est donnée, une tranche de son audio, dans la même transaction.
+ * Rend false si rien n'est écrit : la séance n'existe pas et l'écriture ne la crée pas (voir pieceRecord).
+ */
+async function writePiece(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): Promise<boolean> {
   const db = await database();
   const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
   const done = committed(transaction);
@@ -190,13 +224,18 @@ async function writePiece(session: Session, pieceId: string, slice?: { index: nu
     throw error;
   }
   // la fiche d'abord : si la migration lève (fiche d'une version plus récente), rien n'est écrit, pas même la tranche
-  let record: Session;
+  let record: Session | null;
   try {
-    record = withPiece(stored ? migrate(stored).session : null, session, pieceId);
+    record = pieceRecord(stored ? migrate(stored).session : null, session, pieceId, write);
   } catch (error) {
     transaction.abort();
     await done.catch(() => {});
     throw error;
+  }
+  if (!record) {
+    // séance supprimée : ni fiche ni tranche, la transaction se termine sans rien écrire
+    await done;
+    return false;
   }
   // la lecture d'abord, les écritures ensuite : un refus d'écriture (quota) arrive par la transaction, avec son nom
   if (slice) {
@@ -205,16 +244,20 @@ async function writePiece(session: Session, pieceId: string, slice?: { index: nu
   }
   sessions.put(record);
   await done;
+  return true;
 }
 
-/** Écrit une tranche d'audio et le morceau qui la compte, dans la même transaction (voir withPiece). */
-export function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array): Promise<void> {
-  return reconnecting(() => writePiece(session, pieceId, { index, pcm }));
+/**
+ * Écrit une tranche d'audio et le morceau qui la compte, dans la même transaction (voir withPiece). Rend false si la
+ * séance n'existe pas et que write.create n'est pas donné : rien n'est écrit (voir pieceRecord).
+ */
+export function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array, write: PieceWrite = {}): Promise<boolean> {
+  return reconnecting(() => writePiece(session, pieceId, write, { index, pcm }));
 }
 
-/** Écrit le morceau pieceId de la séance sans toucher au reste de la fiche stockée (voir withPiece). */
-export function savePiece(session: Session, pieceId: string): Promise<void> {
-  return reconnecting(() => writePiece(session, pieceId));
+/** Écrit le morceau pieceId de la séance sans toucher au reste de la fiche stockée (voir withPiece et saveSlice). */
+export function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<boolean> {
+  return reconnecting(() => writePiece(session, pieceId, write));
 }
 
 const pieceRange = (sessionId: string, pieceId: string) => IDBKeyRange.bound([sessionId, pieceId, 0], [sessionId, pieceId, Infinity]);

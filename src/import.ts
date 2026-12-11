@@ -30,7 +30,8 @@ export async function importFile(file: File, language: string, onStep: (step: Im
     const slice = audio.subarray(start, start + sliceSamples);
     piece.savedSeconds += slice.length / SAMPLE_RATE;
     piece.slices++;
-    await saveSlice(session, piece.id, piece.slices - 1, toPcm16(slice));
+    // la première tranche crée la séance ; les suivantes ne recréent pas une séance supprimée pendant l'import (#25)
+    await saveSlice(session, piece.id, piece.slices - 1, toPcm16(slice), { create: piece.slices === 1 });
   }
   return session;
 }
