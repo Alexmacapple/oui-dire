@@ -4,6 +4,8 @@ import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
+import { MAX_TRACE_EVENTS } from "./trace.ts";
+import type { TraceKind, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
 
@@ -278,6 +280,15 @@ export class Recording {
   private closed = false;
   /** suit le rattrapage de l'arrêt ; peut être donné après coup (arrêt demandé après une coupure du micro) */
   private progress: ((progress: StopProgress) => void) | null = null;
+  /** le journal d'essai (issue #20) : la page passe à l'arrière-plan ou revient, est gelée ou relancée */
+  private readonly onVisibility = () => {
+    const hidden = document.visibilityState === "hidden";
+    this.note(hidden ? "hidden" : "visible");
+    // le départ est écrit tout de suite : si le système arrête l'app ensuite, la fiche garde au moins cela
+    if (hidden && this.ready && !this.ending) this.write(() => this.writePiece(), false);
+  };
+  private readonly onFreeze = () => this.note("freeze");
+  private readonly onResume = () => this.note("resume");
 
   /** une écriture a échoué sans être rattrapée, ou le moteur ne répond plus à l'arrêt : l'arrêt rejette avec failure */
   private get failed(): boolean {
@@ -298,6 +309,41 @@ export class Recording {
     }
     this.onView = options.onView;
     this.screen = new ScreenHold(() => this.emit());
+    this.piece.trace = [];
+  }
+
+  /** L'audio reçu du micro jusqu'ici, en secondes : le repère qui date la parole dans le journal d'essai. */
+  private heard(): number {
+    return this.live.total / SAMPLE_RATE;
+  }
+
+  /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
+  private note(kind: TraceKind): void {
+    const trace = (this.piece.trace ??= []);
+    if (!this.closed && trace.length < MAX_TRACE_EVENTS) trace.push({ t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length });
+  }
+
+  /**
+   * L'entrée « save » de l'écriture qui part, mise dans la copie écrite : le stockage la garde si et seulement si
+   * l'écriture réussit. Elle n'entre au journal en mémoire qu'après la réussite (stamped). Son heure est celle du départ.
+   */
+  private stamp(piece: Piece): TraceSave | null {
+    const trace = this.piece.trace ?? [];
+    if (this.closed || trace.length >= MAX_TRACE_EVENTS) return null;
+    const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length };
+    piece.trace = [...trace, entry];
+    return entry;
+  }
+
+  private stamped(entry: TraceSave | null): void {
+    if (entry && !this.closed) (this.piece.trace ??= []).push(entry);
+  }
+
+  private watchPage(on: boolean): void {
+    const method = on ? "addEventListener" : "removeEventListener";
+    document[method]("visibilitychange", this.onVisibility);
+    document[method]("freeze", this.onFreeze);
+    document[method]("resume", this.onResume);
   }
 
   /**
@@ -342,6 +388,8 @@ export class Recording {
       throw error;
     }
     recording.ready = true;
+    recording.note("start");
+    recording.watchPage(true);
     recording.screen.start(); // avant watchMicrophone : un micro déjà coupé clôt aussitôt, écran rendu compris
     recording.watchAudio(); // avant watchMicrophone : la fin d'un micro déjà coupé arrête aussi le chien de garde
     recording.watchMicrophone();
@@ -409,6 +457,7 @@ export class Recording {
       if (this.failed) throw new Error(this.failure ?? "échec");
     } finally {
       clearTimeout(timer);
+      this.watchPage(false);
       await this.screen.stop();
       this.closed = true;
       this.onStopProgress = null;
@@ -458,6 +507,7 @@ export class Recording {
   private cut(): void {
     if (this.ending) return;
     this.microphoneCut = true;
+    this.note("cut");
     // un échec antérieur garde sa cause : la coupure s'y ajoute, sans affirmer une sauvegarde qui a échoué
     this.failure = this.failed ? `${this.failure ?? "La sauvegarde a échoué."} ${MICROPHONE_CUT_AFTER_FAILURE}` : this.cutMessage();
     this.interrupt();
@@ -487,10 +537,14 @@ export class Recording {
     if (!track) return;
     const cut = () => this.cut();
     const muted = (value: boolean) => {
+      this.note(value ? "mute" : "unmute");
       this.trackMuted = value;
       this.emit();
     };
-    track.addEventListener("ended", cut);
+    track.addEventListener("ended", () => {
+      this.note("ended");
+      cut();
+    });
     track.addEventListener("mute", () => muted(true));
     track.addEventListener("unmute", () => muted(false));
     // déjà coupé ou muet pendant le démarrage (relecture de la fiche, première écriture) : aucun événement ne viendra
@@ -517,6 +571,7 @@ export class Recording {
       }
       const stalled = silentFor > STALL_ALERT_MS;
       if (stalled !== this.stalled) {
+        if (stalled) this.note("stalled");
         this.stalled = stalled;
         this.emit();
       }
@@ -612,13 +667,14 @@ export class Recording {
       piece.slices = index + 1;
       piece.endedAt = Date.now();
       this.syncText(piece);
+      const entry = this.stamp(piece);
       try {
         await saveSlice(snapshot, piece.id, index, audio);
       } catch (error) {
         this.unsaved = audio; // gardé pour la tranche suivante
         // le texte, lui, peut encore passer sans l'audio (quelques Ko) : il ne reste pas seulement en mémoire
         this.syncText();
-        this.write(() => savePiece(structuredClone(this.session), this.piece.id), false); // pas une tranche : savedAt ne bouge pas
+        this.write(() => this.writePiece(), false); // pas une tranche : savedAt ne bouge pas
         // trop d'audio en mémoire : clore plutôt que perdre de l'audio ou décaler les temps
         if (audio.length > MAX_UNSAVED_SECONDS * SAMPLE_RATE) {
           this.overflowed = true;
@@ -628,12 +684,21 @@ export class Recording {
       }
       Object.assign(this.piece, { savedSeconds: piece.savedSeconds, slices: piece.slices, endedAt: piece.endedAt });
       this.syncText();
+      this.stamped(entry);
     });
   }
 
   /** Valide le morceau dans la fiche de la séance, sans tranche ; la copie est prise au moment d'écrire. */
   private save(): void {
-    this.write(() => savePiece(structuredClone(this.session), this.piece.id));
+    this.write(() => this.writePiece());
+  }
+
+  /** Écrit la fiche (sans tranche), avec son entrée au journal d'essai. */
+  private async writePiece(): Promise<void> {
+    const snapshot = structuredClone(this.session);
+    const entry = this.stamp(snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!);
+    await savePiece(snapshot, this.piece.id);
+    this.stamped(entry);
   }
 
   /** slice : l'écriture valide de l'audio (savedAt, « sauvegardé il y a N s », la suit) */

@@ -4,6 +4,10 @@ Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail t
 
 ## Non publié
 
+### Ajouts
+
+- Journal d'essai dans la page Diagnostic : pour la dernière séance enregistrée, passages à l'arrière-plan, sauvegardes faites pendant, retard du texte et audio manquant, sans audio ni texte. Il sert à qualifier l'enregistrement avec l'app à l'arrière-plan ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
+
 ### Corrections
 
 - Quand le modèle n'a pas pu être conservé, l'accueil n'annonce plus « Prête, hors connexion » à côté de l'avertissement contraire : il indique « Prête pour cette séance. Connexion nécessaire au prochain démarrage. » Si l'état du modèle ne peut pas être vérifié, il indique seulement « Prête. » ([#19](https://github.com/Alexmacapple/oui-dire/issues/19))

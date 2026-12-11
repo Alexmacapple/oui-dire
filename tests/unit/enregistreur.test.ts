@@ -877,3 +877,53 @@ test("r1-z04-005 : deux demandes de Wake Lock concurrentes ne laissent pas fuir 
     delete nav.wakeLock;
   }
 });
+
+// Issue #20 : le journal d'essai. Mutations qui doivent faire échouer ce test : plus d'écoute de visibilitychange,
+// plus d'écriture au départ en arrière-plan, plus d'entrée « save » pour une tranche ou pour la fiche écrite à l'arrêt,
+// ou des entrées notées après l'arrêt (retrait des écoutes et garde closed ôtés ensemble : chacun suffit seul).
+test("#20 : le journal d'essai note l'arrière-plan (écrit aussitôt), les écritures faites pendant, le micro, et l'arrêt", async () => {
+  // Arrange : une page dont le test déclenche la visibilité
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const previous = globalThis.document;
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
+  const turn = (state: "visible" | "hidden") => {
+    page.visibilityState = state;
+    page.dispatchEvent(new Event("visibilitychange"));
+  };
+  try {
+    const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+    const live = lastLive();
+    const stored = () => storage.sessions.get(recording.session.id)!.pieces[0].trace ?? [];
+
+    // Act : 5 s au premier plan, départ en arrière-plan
+    feed(live, silence(5));
+    await settle();
+    turn("hidden");
+    await settle();
+
+    // Assert : le départ est déjà dans le stockage, sans attendre la tranche suivante
+    assert.deepEqual(stored().map((event) => event.kind), ["start", "save", "hidden", "save"]);
+
+    // Act : 10 s à l'arrière-plan (deux tranches : feed coupe en paquets de 2048), retour, micro muet un instant, arrêt
+    feed(live, silence(5));
+    feed(live, silence(5));
+    await settle();
+    turn("visible");
+    track.dispatchEvent(new Event("mute"));
+    track.dispatchEvent(new Event("unmute"));
+    await recording.stop();
+    turn("hidden"); // après l'arrêt : plus rien n'est noté
+
+    // Assert : les événements dans l'ordre, l'audio reçu à chacun, et les écritures (tranches et fiche finale)
+    const trace = stored();
+    const marks = trace.filter((event) => event.kind !== "save");
+    // le moteur en direct compte l'audio par blocs : 4,98 s pour 5 s données
+    assert.deepEqual(marks.map((event) => [event.kind, Math.round(event.heard)]), [["start", 0], ["hidden", 5], ["visible", 15], ["mute", 15], ["unmute", 15]]);
+    const saves = trace.filter((event) => event.kind === "save").map((event) => (event as { saved: number }).saved);
+    assert.deepEqual(saves.slice(0, 4), [5, 5, 10, 15], "tranche, départ, deux tranches pendant l'absence");
+    assert.equal(trace.at(-1)?.kind, "save", "la fiche écrite à l'arrêt est notée dans le journal stocké");
+    assert.equal(recording.piece.trace?.length, trace.length);
+  } finally {
+    Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
+  }
+});

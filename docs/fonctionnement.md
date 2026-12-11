@@ -150,6 +150,17 @@ npm run test:en-ligne
 
 `diagnostic.html` (<https://alexmacapple.github.io/oui-dire/diagnostic.html>) affiche l'état du moteur sur l'appareil (isolation cross-origin, fils utilisés et demandés, cœurs annoncés) et mesure le temps de transcription d'un extrait français de 10,5 s embarqué dans l'app. Un bouton copie les résultats, à coller dans un ticket. On y accède aussi depuis les réglages de l'app.
 
+La section « Essai en arrière-plan » donne le journal d'essai de la dernière séance enregistrée ([#20](https://github.com/Alexmacapple/oui-dire/issues/20), protocole `docs/protocoles/arriere-plan-telephone.md`). Pendant chaque morceau, l'enregistreur (`src/recorder.ts`) note avec leur heure :
+
+- les passages à l'arrière-plan et les retours (`visibilitychange`) ;
+- la page gelée ou relancée (`freeze`, `resume`) ;
+- le micro muet, revenu ou coupé, et l'arrêt de l'audio ;
+- chaque écriture réussie de la fiche (tranche d'audio, texte seul, fiche finale), avec l'audio et le texte alors gardés et le nombre d'énoncés.
+
+Chaque entrée porte aussi l'audio déjà reçu du micro : la parole est datée par l'audio, pas par l'horloge depuis la création du morceau (avant l'ouverture du micro). L'entrée d'une écriture est mise dans la copie écrite : le stockage la garde si et seulement si l'écriture réussit. Le départ à l'arrière-plan déclenche une écriture de la fiche, pour qu'un arrêt de l'app par le système laisse sa trace.
+
+Le journal est stocké dans la fiche du morceau (`trace`, 5 000 entrées au plus, troncature signalée), jamais envoyé, et ne contient ni audio ni texte. `src/trace.ts` le résume par absence : audio non capté, écritures et audio sauvegardés pendant l'absence, énoncés transcrits après le départ et sauvegardés avant le retour, retard du texte au retour ; puis les délais parole -> texte sauvegardé au premier plan et à l'arrière-plan, et les énoncés non datés. La page de diagnostic retient la séance dont un morceau a le journal le plus récent.
+
 ## Développer
 
 ```bash

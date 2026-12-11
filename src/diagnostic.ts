@@ -3,6 +3,9 @@
 import { decodeAudioFile, SAMPLE_RATE } from "./audio.ts";
 import { APP_BASE, localModels, requestedThreads } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
+import { listSessions } from "./store.ts";
+import type { Piece, Session } from "./sessions.ts";
+import { traceReport } from "./trace.ts";
 import { loadModel, transcribeFile } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -19,6 +22,8 @@ const failure = element<HTMLParagraphElement>("failure");
 const measure = element<HTMLButtonElement>("measure");
 const summary = element<HTMLTextAreaElement>("diag-summary");
 const copy = element<HTMLButtonElement>("copy");
+const traceText = element<HTMLTextAreaElement>("trace-report");
+const copyTrace = element<HTMLButtonElement>("copy-trace");
 
 /** Les lignes du résumé, dans l'ordre d'affichage : libellé -> valeur. */
 const facts = new Map<string, string>();
@@ -92,8 +97,34 @@ async function run(speech: Speech): Promise<void> {
   measure.disabled = false;
 }
 
+/** La dernière heure notée dans le journal d'un morceau (0 sans journal). */
+const lastNoted = (piece: Piece): number => Math.max(0, ...(piece.trace ?? []).map((event) => event.t));
+
+/** Issue #20 : le journal d'essai de la séance qui a le morceau enregistré le plus récemment (une séance reprise
+ * compte à sa reprise, pas à sa création), morceau par morceau. Il ne dépend pas du moteur : il s'affiche même si le
+ * modèle ne se charge pas. */
+async function showTrace(): Promise<void> {
+  try {
+    const { sessions } = await listSessions();
+    const latest = (session: Session) => Math.max(0, ...session.pieces.map(lastNoted));
+    const traced = sessions.filter((session) => latest(session) > 0).sort((a, b) => latest(b) - latest(a))[0];
+    if (!traced) {
+      traceText.value = "Aucun enregistrement avec journal d'essai sur cet appareil. Enregistrez avec cette version de l'app, puis revenez ici.";
+      return;
+    }
+    const pieces = traced.pieces.filter((piece) => piece.trace?.length);
+    traceText.value = [
+      `Journal d'essai Ouï-dire : séance créée le ${new Date(traced.createdAt).toLocaleString("fr-FR")}, dernier enregistrement le ${new Date(latest(traced)).toLocaleString("fr-FR")}, ${navigator.userAgent}`,
+      ...pieces.flatMap((piece, index) => [`Morceau ${index + 1} sur ${pieces.length}`, ...traceReport(piece)]),
+    ].join("\n");
+  } catch (error) {
+    traceText.value = `Journal illisible : ${(error as Error).message}`;
+  }
+}
+
 async function boot(): Promise<void> {
   if ((await ensureIsolation()) === "reloading") return;
+  await showTrace();
   showEnvironment();
   status.textContent = "Chargement du modèle…";
   let speech: Speech;
@@ -112,14 +143,20 @@ async function boot(): Promise<void> {
   measure.addEventListener("click", () => void run(speech));
 }
 
-copy.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(summary.value);
-    copy.textContent = "Résultats copiés";
-  } catch {
-    summary.select(); // presse-papiers refusé : le texte est sélectionné, prêt à être copié à la main
-    copy.textContent = "Sélectionné : copier à la main";
-  }
-});
+/** Copie le texte du champ ; presse-papiers refusé : le texte est sélectionné, prêt à être copié à la main. */
+function copyField(button: HTMLButtonElement, field: HTMLTextAreaElement, done: string): void {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(field.value);
+      button.textContent = done;
+    } catch {
+      field.select();
+      button.textContent = "Sélectionné : copier à la main";
+    }
+  });
+}
+
+copyField(copy, summary, "Résultats copiés");
+copyField(copyTrace, traceText, "Journal copié");
 
 void boot();

@@ -1,6 +1,7 @@
 // Le modèle de données des séances, sans stockage ni interface : types, état dérivé, texte, migration.
 // Vocabulaire de la spec : une séance est faite de morceaux ; un morceau est un enregistrement continu entre
 // un démarrage et une coupure ou un arrêt.
+import type { TraceEvent } from "./trace.ts";
 
 /** La version du format des séances stockées. Tout changement de format ajoute une migration ci-dessous. */
 export const SCHEMA_VERSION = 1;
@@ -31,6 +32,8 @@ export type Piece = {
   /** secondes d'audio dont la transcription est acquise : le reste est l'arriéré à rattraper */
   transcribedSeconds: number;
   segments: TextSegment[];
+  /** le journal d'essai de l'arrière-plan (issue #20) : heures et compteurs, ni audio ni texte ; absent des anciens morceaux */
+  trace?: TraceEvent[];
 };
 
 export type Session = {
