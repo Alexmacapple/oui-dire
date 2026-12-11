@@ -1,183 +1,134 @@
 {
-  "run_id": "audit-20261211-123944447-de6e794d",
-  "base_sha": "de6e794d29440196f79941f178941e4f1af82edd",
+  "run_id": "audit-20261211-recette-f34368a",
+  "base_sha": "64392a54852df74e8bec5135a8850b03f5410c79",
   "repo": "oui-dire",
-  "timestamp": "2026-12-11T12:46:31+00:00",
+  "timestamp": "2026-12-11T15:48:30Z",
   "mode": "standard",
+  "fix_mode": false,
   "prompt_hash": "d5a11bebfe67c8980e9711e5ad1eb0fc3c34782efa77227c8dd593699f389906",
+  "prompt_hash_basis": "sha256(references/agent-prompt.md + references/checklists.md, ShipGuard 2.18.6) ; aucun learnings.yaml",
   "rounds": 1,
-  "agent_count": 4,
+  "agent_count": 1,
+  "execution_note": "Recette : une zone auditée directement par l'agent de voie, sans sous-agent ni worktree ni run_dir (consigne de l'orchestrateur). Pas de dispatch.json ; seuls audit-results.json et .toon sont écrits.",
   "agents": [
     {
-      "id": "z04",
-      "label": "tests/e2e/",
-      "status": "completed",
-      "files_audited": 8,
-      "bugs_found": 3,
-      "duration_ms": 600000,
-      "paths": [
-        "tests/e2e/diagnostic.spec.ts",
-        "tests/e2e/hors-connexion.spec.ts",
-        "tests/e2e/premier-lancement.spec.ts",
-        "tests/unit/sessions.test.ts",
-        "tests/unit/share.test.ts",
-        "tests/unit/stockage-idb.test.ts",
-        "tests/unit/stockage.test.ts",
-        "tests/unit/locuteurs-seance.test.ts"
-      ]
-    },
-    {
-      "id": "z02",
-      "label": "src/diagnostic.ts",
-      "status": "completed",
-      "files_audited": 7,
-      "bugs_found": 10,
-      "duration_ms": 149413,
-      "paths": [
-        "src/diagnostic.ts",
-        "app/diagnostic.html",
-        "src/install.ts",
-        "src/main.ts",
-        "src/share.ts",
-        "src/speakers.ts",
-        "src/import.ts"
-      ]
-    },
-    {
       "id": "z01",
-      "label": "src/recorder.ts",
+      "label": "Zone 1 (diff #20 journal d'essai + importeurs)",
       "status": "completed",
-      "files_audited": 5,
-      "bugs_found": 11,
-      "duration_ms": 900000,
+      "files_audited": 9,
+      "bugs_found": 24,
+      "duration_ms": null,
       "paths": [
         "src/recorder.ts",
+        "src/diagnostic.ts",
         "src/trace.ts",
-        "src/sessions.ts",
-        "src/store.ts",
-        "src/catchup.ts"
-      ]
-    },
-    {
-      "id": "z03",
-      "label": "tests/unit/",
-      "status": "completed",
-      "files_audited": 7,
-      "bugs_found": 11,
-      "duration_ms": 201000,
-      "paths": [
         "tests/unit/enregistreur.test.ts",
         "tests/unit/journal-essai.test.ts",
-        "tests/unit/installation.test.ts",
-        "tests/unit/doublures-enregistreur.ts",
-        "tests/unit/enregistreur-file.test.ts",
-        "tests/unit/rattrapage.test.ts",
-        "tests/unit/doublures-rattrapage.ts"
+        "tests/e2e/diagnostic.spec.ts",
+        "src/main.ts",
+        "src/catchup.ts",
+        "src/sessions.ts"
       ]
     }
   ],
   "scope_info": {
     "mode": "diff",
-    "base_ref": "e3f8f88",
-    "base_sha": "e3f8f889f0d33d5676cc24e9b81291591e14f17c",
-    "diff_files": 13,
-    "importer_files": 15,
-    "total_in_scope": 28
+    "base_ref": "84cb9e9",
+    "base_sha": "84cb9e988d429418755fba5e4741d3679776e78f",
+    "head_sha": "64392a54852df74e8bec5135a8850b03f5410c79",
+    "diff_files": 6,
+    "importer_files": 3,
+    "total_in_scope": 9,
+    "diff_files_list": [
+      "src/recorder.ts",
+      "src/diagnostic.ts",
+      "src/trace.ts",
+      "tests/unit/enregistreur.test.ts",
+      "tests/unit/journal-essai.test.ts",
+      "tests/e2e/diagnostic.spec.ts"
+    ],
+    "importer_files_list": [
+      "src/main.ts",
+      "src/catchup.ts",
+      "src/sessions.ts"
+    ],
+    "excluded_from_diff": [
+      "CHANGELOG.md",
+      "docs/fonctionnement.md",
+      "docs/protocoles/arriere-plan-telephone.md",
+      "visual-tests/_results/** (résultats de la revue précédente)"
+    ],
+    "importer_method": "grep -rlE \"from ['\\\"].*\\./(recorder|diagnostic|trace)(\\.ts)?['\\\"]\" src"
   },
   "summary": {
-    "total_bugs": 33,
+    "total_bugs": 24,
     "by_severity": {
       "critical": 0,
       "high": 0,
-      "medium": 11,
-      "low": 22
+      "medium": 7,
+      "low": 17
     },
     "by_fix_tier": {
-      "mechanical": 14,
-      "test-first": 15,
-      "human-only": 4
+      "mechanical": 5,
+      "test-first": 14,
+      "human-only": 5
     },
     "by_category": {
-      "race-condition": 2,
-      "logic-error": 18,
-      "dead-code": 2,
+      "security": 0,
+      "race-condition": 0,
+      "silent-exception": 0,
+      "api-guard": 2,
+      "resource-leak": 3,
+      "type-mismatch": 0,
+      "dead-code": 1,
+      "infra": 0,
+      "ssr-hydration": 0,
+      "input-validation": 0,
       "error-handling": 1,
-      "accessibility": 1,
-      "other": 2,
-      "input-validation": 1,
       "performance": 1,
-      "api-guard": 1,
-      "resource-leak": 4
+      "accessibility": 0,
+      "logic-error": 7,
+      "integration": 0,
+      "other": 9
     },
-    "files_audited": 27,
+    "files_audited": 9,
     "coverage": {
-      "read_fully": 22,
-      "read_by_diff": 14,
-      "not_read": [
-        {
-          "path": "tests/unit/sessions.test.ts",
-          "reason": "importer of Piece/Session only; grep shows no use of trace; executed with node --test (54/54 pass across the 5 unit files)",
-          "zone": "z04"
-        },
-        {
-          "path": "tests/unit/share.test.ts",
-          "reason": "same: grep + executed, no trace dependency",
-          "zone": "z04"
-        },
-        {
-          "path": "tests/unit/stockage-idb.test.ts",
-          "reason": "same: grep + executed, no trace dependency",
-          "zone": "z04"
-        },
-        {
-          "path": "tests/unit/stockage.test.ts",
-          "reason": "same: grep + executed, no trace dependency",
-          "zone": "z04"
-        },
-        {
-          "path": "tests/unit/locuteurs-seance.test.ts",
-          "reason": "same: grep + executed, no trace dependency",
-          "zone": "z04"
-        },
-        {
-          "path": "src/speakers.ts",
-          "reason": "contract checked by grep of Session usage only",
-          "zone": "z02"
-        },
-        {
-          "path": "src/import.ts",
-          "reason": "contract checked by grep of Session usage only",
-          "zone": "z02"
-        },
-        {
-          "path": "src/store.ts",
-          "reason": "partial read: settled, database, reconnecting, listSessions",
-          "zone": "z02"
-        },
-        {
-          "path": "src/transcription.ts",
-          "reason": "partial read: modelStatus and loadModel",
-          "zone": "z02"
-        },
-        {
-          "path": "src/engine/modelstore.ts",
-          "reason": "not needed: modelStatus contract read in transcription.ts",
-          "zone": "z02"
-        },
+      "read_fully": 2,
+      "read_by_diff": 4,
+      "read_fully_list": [
+        "src/trace.ts",
+        "src/diagnostic.ts"
+      ],
+      "read_by_diff_list": [
         {
           "path": "src/recorder.ts",
-          "reason": "outside scope; grep of trace writes only",
-          "zone": "z02"
+          "detail": "diff + lignes 270-360, 440-520, 640-736 (trace, arrêt, écritures) ; reste non lu"
+        },
+        {
+          "path": "tests/unit/enregistreur.test.ts",
+          "detail": "diff + lignes 880-935 ; exécuté (42/42)"
+        },
+        {
+          "path": "tests/unit/journal-essai.test.ts",
+          "detail": "diff + recherches ; exécuté (19/19)"
+        },
+        {
+          "path": "tests/e2e/diagnostic.spec.ts",
+          "detail": "lignes 1-40 et 52-140 ; NON exécuté (Playwright réservé à une autre voie)"
+        }
+      ],
+      "not_read": [
+        {
+          "path": "src/main.ts",
+          "reason": "importeur : seules les lignes d'import et l'appel Recording.start (976) relues ; l'API publique de recorder.ts est inchangée par le diff"
         },
         {
           "path": "src/catchup.ts",
-          "reason": "partially read: lines 130-220 (piece/segment handling, amendSession contract); lines 1-129 not read",
-          "zone": "z01"
+          "reason": "importeur : n'importe que recordingInProgress, inchangé par le diff"
         },
         {
-          "path": "tests/e2e/",
-          "reason": "outside zone; only grepped for negative evidence",
-          "zone": "z03"
+          "path": "src/sessions.ts",
+          "reason": "importeur : n'importe que le type TraceEvent, inchangé ; lignes 296-330 lues pour la création des morceaux"
         }
       ]
     },
@@ -185,30 +136,39 @@
     "duration_ms": null,
     "risk_score": 10,
     "lifecycle": {
-      "new": 33,
-      "persistent": 0,
-      "fixed": 0,
-      "not_rechecked": 0,
-      "compared_to": null
+      "new": 2,
+      "persistent": 22,
+      "fixed": 8,
+      "not_rechecked": 3,
+      "compared_to": "2026-12-11T12:46:31+00:00",
+      "compared_run_id": "audit-20261211-123944447-de6e794d",
+      "archived_previous": "visual-tests/_results/history/audit-2026-12-11T12-46-31+00-00.json",
+      "method": "Écart assumé au schéma : un bogue précédent comparable n'est classé « fixed » qu'après vérification à 64392a5 (lecture ou mutation) ; les autres ont été re-vérifiés et reportés persistants. Les unverified_bugs précédents ne sont pas comparés."
     }
   },
   "impacted_ui_routes": [
     {
       "route": "/diagnostic.html",
-      "reason": "#20 : sauvegarde pendant l'absence dépend d'une tranche de 5 s dans 6 s fixes; #20 : la boucle anti-fuite peut être vide et garde la ponctuation des mots; #20 : nombre d'énoncés transcrits capturé mais jamais vérifié",
+      "reason": "Cap reached by a racing mark drops the successful save from the stored journal (src/recorder.ts) ; Catch block dereferences .message of a possibly null rejection (src/diagnostic.ts) ; Copy journal button reports success while the field is still empty (src/diagnostic.ts) ; Copy button success label is never reset after the content changes (src/diagnostic.ts) ; An ongoing recording in another tab is reported as killed by the system (src/diagnostic.ts) ; One malformed stored trace makes the whole journal unreadable (src/diagnostic.ts) ; Diagnostic page rewrites stored sessions through listSessions migrations (src/diagnostic.ts) ; Save entries are dated at write departure, not commit, hiding storage stalls (src/recorder.ts) ; Events noted after the final save of end() are never persisted (src/recorder.ts) ; Stored trace used as array without Array.isArray guard (src/trace.ts)",
       "severity": "medium",
-      "bug_count": 15
+      "bug_count": 10
+    },
+    {
+      "route": "/",
+      "reason": "Whole trace cloned and rewritten with every 5 s slice (O(n^2) growth) (src/recorder.ts) ; Hidden-page write saves the piece without syncing acquired text (src/recorder.ts)",
+      "severity": "medium",
+      "bug_count": 2
     }
   ],
   "impacted_backend": [
     {
-      "endpoint": "src/recorder.ts (écritures du journal)",
-      "reason": "Save entries dated at departure; whole trace rewritten each slice",
+      "endpoint": "IndexedDB « oui-dire » : magasin sessions, champ pieces[].trace",
+      "reason": "Cap reached by a racing mark drops the successful save from the stored journal (src/recorder.ts) ; Whole trace cloned and rewritten with every 5 s slice (src/recorder.ts)",
       "severity": "medium"
     },
     {
-      "endpoint": "src/trace.ts (summarizeTrace)",
-      "reason": "missedAudio counts stop catch-up",
+      "endpoint": "Suite unitaire node --test tests/unit/enregistreur.test.ts et journal-essai.test.ts",
+      "reason": "Trous de test mesurés par mutation (Ma, Mb, Mc, Md, Me) et nettoyage du test plafond",
       "severity": "medium"
     }
   ],
@@ -218,881 +178,918 @@
     "uncertain": 0,
     "rejected": 0,
     "skipped": 0,
-    "note": "aucun constat critical/high : étape 2 de Phase 5.7 sans objet"
+    "note": "Aucun constat critique ni élevé : pas de vérification de confiance. Porte des preuves négatives appliquée à tous les constats d'absence (9 vérifiés, 0 rejeté)."
   },
+  "checks_run": [
+    {
+      "command": "npm run check",
+      "result": "exit 0"
+    },
+    {
+      "command": "node --test --test-timeout=60000 tests/unit/journal-essai.test.ts",
+      "result": "exit 0, 19/19"
+    },
+    {
+      "command": "node --test --test-timeout=60000 tests/unit/enregistreur.test.ts",
+      "result": "exit 0, 42/42"
+    },
+    {
+      "command": "mutations dans /private/tmp/claude-501/s/803046726393/scratchpad/recette-shipguard/audit/copie (git archive 64392a5)",
+      "result": "M1 stamped sans plafond -> échec 5001 ; M2 numérotation des seuls tracés -> échec ; M3 note sans plafond -> échec 5001 ; M4 stamp sans plafond -> échec 5001 ; Ma, Mb, Mc, Md, Me -> 0 échec (trous de test)"
+    }
+  ],
+  "corrections_f34368a": [
+    {
+      "defect": "plafond MAX_TRACE_EVENTS dans stamped()",
+      "action": "écritures pendant un enregistrement au journal plein",
+      "reported_case": "repère noté pendant une écriture partie avec la dernière place : mémoire et stockage = 5000 (mesuré, test unitaire ; mutation M1 -> 5001)",
+      "ordinary_case": "41 autres tests de l'enregistreur réussis (mesuré) ; l'écriture audio n'est pas conditionnée par le plafond (lecture flush/writePiece)",
+      "blocking_rule_added": "aucune sur l'action : seule l'entrée de journal est refusée ; effet secondaire : r1-z01-001"
+    },
+    {
+      "defect": "showTrace() attendu dans boot()",
+      "action": "ouvrir la page de diagnostic et charger le moteur",
+      "reported_case": "stockage lent : test e2e présent, NON exécuté par cette voie (à vérifier par la voie Playwright)",
+      "ordinary_case": "test e2e #20 existant (journal affiché après un enregistrement) : NON exécuté ici",
+      "blocking_rule_added": "aucune"
+    },
+    {
+      "defect": "numérotation « Morceau i sur N »",
+      "action": "lire le journal d'une séance dont certains morceaux n'ont pas de journal",
+      "reported_case": "3 morceaux dont 2 sans journal : titres 1, 2, 3 sur 3 (mesuré, unitaire ; mutation M2 -> échec)",
+      "ordinary_case": "séance d'un morceau tracé : e2e attend « Morceau 1 sur 1 », NON exécuté ici",
+      "blocking_rule_added": "aucune"
+    }
+  ],
   "bugs": [
     {
-      "id": "r1-z04-001",
-      "severity": "medium",
-      "category": "race-condition",
-      "subcategory": "timing-dependent-assertion",
-      "file": "tests/e2e/diagnostic.spec.ts",
-      "line": 67,
-      "title": "#20 : sauvegarde pendant l'absence dépend d'une tranche de 5 s dans 6 s fixes",
-      "description": "Observation (lecture de code) : l'assertion Number(absence![1]) > 0 exige au moins une écriture dont t est strictement supérieur à celui de la marque hidden (src/trace.ts, summarizeTrace : saves.filter(save => save.t > start.t && save.t <= end.t)). Deux écritures peuvent remplir ce compte : (a) l'écriture déclenchée au départ en arrière-plan (recorder.ts onVisibility -> this.write(() => this.writePiece())), mise en file via this.writes.then(action) : elle tourne en microtâche et prend Date.now() le plus souvent dans la même milliseconde que note('hidden'), donc exclue par le > strict ; (b) la tranche de 5 s d'audio reçu, qui doit tomber dans la fenêtre fixe waitForTimeout(6000) après un waitForTimeout(1000). La marge est d'environ 1 s et dépend de la livraison des échantillons du worklet au fil principal, qui partage le CPU avec la transcription WASM (Chromium et WebKit à vitesses différentes). Déclencheur : machine chargée ou WebKit lent : la tranche à heard=5 s est écrite après le retour visible -> saves=0 -> échec intermittent. Changement non détecté : supprimer l'écriture immédiate au départ (onVisibility) laisse ce test vert, la tranche suffisant ; le commentaire 'le départ est écrit aussitôt' n'est pas vérifié ici (il l'est dans tests/unit/enregistreur.test.ts). Incertitude : non exécuté (Playwright interdit dans cet audit). Reproduction proposée : ralentir le fil principal (slowEngine ou limitation CPU) et relancer 20 fois en WebKit.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "remplacer les attentes fixes par une attente sur l'état (expect.poll sur les écritures stockées après hidden) demande une exécution pour valider la stabilité",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z04-002",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "weak-leak-check",
-      "file": "tests/e2e/diagnostic.spec.ts",
-      "line": 78,
-      "title": "#20 : la boucle anti-fuite peut être vide et garde la ponctuation des mots",
-      "description": "Observation : for (const word of text.split(/\\s+/).filter(c => c.length > 6)) expect(value).not.toContain(word). La garde précédente (text.length > 20) ne garantit pas qu'un mot de plus de 6 caractères existe : si la transcription change (autre modèle, WER élevé, mots courts), la boucle ne fait aucune assertion et le test reste vert. Les jetons gardent la ponctuation collée : avec la référence fr-courte, le dernier jeton est 'orthodoxe.' ; une fuite qui normalise le texte (sans ponctuation, minuscules) n'est pas détectée pour ce mot. Changement non détecté : un rapport qui recopie le texte en minuscules passe ; un rapport qui recopie une séance sans mot long passe entièrement. Les autres mots longs de la référence (principale, religion, Moldavie, christianisme) gardent la détection dans le cas nominal, d'où la sévérité basse. Correctif proposé : asserter que la liste filtrée est non vide et découper sur les lettres (split(/[^\\p{L}]+/u)).",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "ajout d'une assertion de non-vacuité et d'un découpage sur les lettres, sans changer le scénario",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z04-003",
-      "severity": "low",
-      "category": "dead-code",
-      "subcategory": "unused-capture",
-      "file": "tests/e2e/diagnostic.spec.ts",
-      "line": 74,
-      "title": "#20 : nombre d'énoncés transcrits capturé mais jamais vérifié",
-      "description": "Observation : la regex de l'absence capture (\\d+) énoncés? transcrits? (groupe 2) mais seul absence![1] (sauvegardes) est vérifié. Le titre et l'issue #20 disent que le journal doit dire si du texte a été transcrit pendant l'absence ; aucune valeur n'est exigée pour ce groupe. Changement non détecté : segmentsSaved figé à 0 dans summarizeTrace laisse ce test e2e vert (couvert seulement par tests/unit/journal-essai.test.ts). Impact faible : capture morte ou intention incomplète. Incertitude : exiger > 0 rendrait le test dépendant du rythme du moteur ; l'alternative est de retirer la capture ou de documenter qu'elle n'est volontairement pas vérifiée.",
-      "fix_tier": "human-only",
-      "fix_tier_reason": "choisir entre retirer la capture et exiger une valeur dépend de ce que le test doit prouver face au rythme du moteur",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-001",
-      "severity": "medium",
-      "category": "logic-error",
-      "subcategory": "serialized-boot",
-      "file": "src/diagnostic.ts",
-      "line": 127,
-      "title": "Engine load and environment now wait on the IndexedDB trace read",
-      "description": "Observed by reading boot(): `await showTrace()` runs before showEnvironment() and loadModel(). showTrace calls listSessions(), which opens IndexedDB, reads every session and rewrites any record needing migration (putSession). The comment says the journal 'ne depend pas du moteur', but the engine measurement now depends on the journal: a slow store (many long sessions with up to 5000 trace events per piece, migration writes) delays the whole page, and an open that never settles (e.g. a blocked upgrade from an older tab without onversionchange) leaves the status on 'Demarrage...' forever with no failure shown. Uncertainty: the hang requires an unusual IDB state; not reproduced. Proposed reproduction: stub indexedDB.open to return a request that never fires, load diagnostic.html, observe that 'Chargement du modele' never appears. Fix idea: `void showTrace()` in parallel instead of awaiting it.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Changes boot ordering; an e2e test should prove model load proceeds while the trace read is pending.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "low",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-002",
-      "severity": "low",
-      "category": "error-handling",
-      "subcategory": "non-error-rejection",
-      "file": "src/diagnostic.ts",
-      "line": 121,
-      "title": "Catch block dereferences .message of a possibly null rejection",
-      "description": "Observed: store.ts settled() rejects with `request.error`, typed DOMException|null and possibly null; reconnecting() itself guards with `(error as Error | null)?.name`. showTrace's catch does `(error as Error).message` without that guard. If the rejection value is null, the catch throws a TypeError, showTrace rejects, boot() rejects (called with `void boot()`, unhandled), and neither the environment nor the model is shown; status stays 'Demarrage...'. Uncertainty: browsers rarely reject with a null error. Proposed reproduction: mock listSessions to reject with null.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Use `(error as Error | null)?.message ?? String(error)`; no other behavior change.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "low",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-003",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "false-success-feedback",
-      "file": "src/diagnostic.ts",
-      "line": 150,
-      "title": "Copy journal button reports success while the field is still empty",
-      "description": "Observed: copyField listeners are attached synchronously at module load, while traceText is filled only after ensureIsolation() and listSessions() resolve. A tap on 'Copier le journal' in that window writes an empty string to the clipboard and still sets the label to 'Journal copie'. The same applies to 'Copier les resultats', whose summary is now filled later since showEnvironment() was moved after `await showTrace()`. Impact: a tester pastes an empty journal into the ticket believing it was copied. Proposed reproduction: delay listSessions, click #copy-trace immediately, read the clipboard.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Disable the button until the field is filled, or refuse to copy an empty value.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-004",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "stale-feedback",
-      "file": "src/diagnostic.ts",
-      "line": 151,
-      "title": "Copy button success label is never reset after the content changes",
-      "description": "Observed: copyField sets button.textContent to the success label and never restores it. After a copy, a new measurement rewrites #diag-summary but the button still reads 'Resultats copies' although the new values were not copied; same for the fallback label 'Selectionne : copier a la main'. Pre-existing for #copy, now generalized to #copy-trace by the diff. Proposed reproduction: copy results, run the measurement again, observe the label.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Reset the label when the field value changes or after a timeout.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-005",
-      "severity": "low",
-      "category": "accessibility",
-      "subcategory": "unannounced-feedback",
-      "file": "app/diagnostic.html",
-      "line": 73,
-      "title": "Copy outcome is conveyed only by a button label change",
-      "description": "Observed in app/diagnostic.html and copyField: the only feedback for 'Copier le journal' (success or the manual fallback) is a change of the button's textContent; there is no live region and #status (role=status) is not updated. Screen readers do not reliably announce a label change on the focused button, so the fallback 'select and copy by hand' may go unnoticed. Proposed check: VoiceOver on iOS, activate the button with clipboard denied.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Mirror the message in a polite live region.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-006",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "piece-numbering",
-      "file": "src/diagnostic.ts",
-      "line": 118,
-      "title": "Piece numbering counts only traced pieces, not actual piece position",
-      "description": "Observed: `pieces = traced.pieces.filter(piece => piece.trace?.length)` then 'Morceau ${index + 1} sur ${pieces.length}'. In a session resumed after an update (earlier pieces recorded by an older version, without trace) or with a piece whose trace is empty, the report says 'Morceau 1 sur 1' for what is really piece 3 of 3, so the tester cannot match the journal to the pieces seen in the app. Proposed reproduction: session with pieces [no trace, no trace, traced]; report shows 'Morceau 1 sur 1'.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Number from the index in traced.pieces and total traced.pieces.length, or state which pieces lack a journal.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-007",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "live-session-misreported",
-      "file": "src/diagnostic.ts",
-      "line": 118,
-      "title": "An ongoing recording in another tab is reported as killed by the system",
-      "description": "Observed: showTrace picks the session with the most recent trace event, which is the one being recorded if the diagnostic page is opened in another tab during a recording. traceReport (src/trace.ts:155) then prints the 'recording' state line: 'l'app a ete fermee ou arretee par le systeme sans arret demande'. That statement is false for a live recording and could be pasted into the background-trial ticket as evidence of a kill. Uncertainty: the protocol may tell testers to open the diagnostic only after stopping. Proposed reproduction: record in tab A, open diagnostic.html in tab B.",
-      "fix_tier": "human-only",
-      "fix_tier_reason": "Requires deciding how to detect a live recording (recording lock) and the wording.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-008",
-      "severity": "low",
-      "category": "other",
-      "subcategory": "doc-mismatch",
-      "file": "app/diagnostic.html",
-      "line": 70,
-      "title": "Page says the first line shows the speech rhythm; it does not",
-      "description": "Observed: the paragraph tells the tester to check on the journal's first line 'la date, l'heure et le rythme de la parole'. The first line built in src/diagnostic.ts:117 contains the session creation date, the last event date and the user agent only; speech timings (segmentEnds) appear in each piece's 'Donnees brutes' line further down. The privacy check before posting to a public ticket is therefore described inaccurately.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Correct the sentence or add the information to the first line.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-009",
-      "severity": "low",
-      "category": "input-validation",
-      "subcategory": "unvalidated-stored-shape",
-      "file": "src/diagnostic.ts",
-      "line": 101,
-      "title": "One malformed stored trace makes the whole journal unreadable",
-      "description": "Observed: lastNoted does `(piece.trace ?? []).map(event => event.t)` for every piece of every session; migrate() in src/sessions.ts does not validate `trace`. A damaged record whose trace is not an array (or contains null) throws inside the filter, and the catch replaces the entire output with 'Journal illisible', even when the most recent session is intact. A non-numeric t yields NaN from Math.max and silently excludes the session. Uncertainty: requires a damaged record. Proposed reproduction: store a session with `trace: {}` and open the diagnostic.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Guard with Array.isArray and skip invalid entries.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "low",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z02-010",
-      "severity": "low",
-      "category": "other",
-      "subcategory": "side-effect-in-diagnostic",
-      "file": "src/diagnostic.ts",
-      "line": 108,
-      "title": "Diagnostic page rewrites stored sessions through listSessions migrations",
-      "description": "Observed: listSessions() (src/store.ts:115) calls putSession for every record that needs migration. The diagnostic page, presented as a measurement page, can therefore write the sessions store, and if one of those writes fails (quota, connection) listSessions rejects and the journal shows 'Journal illisible' although the data was readable. Uncertainty: migration is idempotent and intended app-wide, so the write itself is arguably harmless.",
-      "fix_tier": "human-only",
-      "fix_tier_reason": "Needs a decision whether the diagnostic page should use a non-writing read path.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
-    },
-    {
       "id": "r1-z01-001",
-      "severity": "medium",
+      "severity": "low",
       "category": "logic-error",
-      "subcategory": "metric-inflated-by-stop-phase",
-      "file": "src/trace.ts",
-      "line": 136,
-      "title": "missedAudio counts the stop catch-up time as audio not captured",
-      "description": "Observed by reading src/trace.ts:129-137 and src/recorder.ts end()/onLive. summarizeTrace computes missedAudio as (last event t - first event t) - (last heard - first heard). In Recording.end('done'), live.stop() stops the microphone first, so heard() (live.total/SAMPLE_RATE) freezes, but onLive() keeps calling save() during the stop catch-up (up to STOP_TIMEOUT_MS between progress steps, unbounded overall), and each writePiece stamps a 'save' entry (closed is still false). The last trace event is therefore the final save after the catch-up, possibly minutes after the mic closed, and all that wall time is reported as 'audio non capte' in the diagnostic headline. Same inflation for a final absence with to:null that ends at trace.at(-1). Impact: the trial journal, whose purpose is to tell whether background capture lost audio, reports a false loss after every slow stop. Proposed reproduction: record 60 s with a slow engine so the stop catch-up lasts 30 s, stop, open the diagnostic page: 'audio non capte' shows about 30 s although no audio was lost. Uncertainty: not executed on a device; derived from code paths.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Needs a decision on the end bound (e.g. a 'stop' mark when live.stop() is called, or ignoring saves after it) and a unit test on summarizeTrace.",
+      "subcategory": "trace-cap-drops-save",
+      "file": "src/recorder.ts",
+      "line": 347,
+      "title": "Cap reached by a racing mark drops the successful save from the stored journal",
+      "description": "Observé (lecture + mesure) : stamp() met l'entrée « save » dans la copie écrite quand le journal a une place libre ; si un repère (note) prend cette dernière place pendant l'écriture, stamped() refuse désormais l'entrée en mémoire (correctif f34368a). Les écritures suivantes ont stamp() = null et écrivent la copie de la mémoire : le stockage perd l'écriture réussie et garde le repère. Mesure : à la tête, le test « plafond » donne 5000 entrées en mémoire et 5000 stockées ; avec la garde retirée (mutation M1) la mémoire en a 5001, donc l'entrée refusée est bien cette écriture. Impact raisonné : le résumé perd la dernière sauvegarde (énoncés possiblement « non datés », une sauvegarde de moins dans l'absence) ; la ligne « Journal tronqué » est affichée, la perte reste signalée mais pas son objet. Proposé : après remplissage, vérifier que la dernière entrée stockée est le repère et non l'écriture.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Choisir quelle entrée garder à la dernière place (écriture ou repère) est une décision de format du journal",
+      "negative_evidence": null,
+      "confidence": "medium",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new",
-      "impacted_routes": [
-        "/diagnostic.html"
-      ]
+      "lifecycle": "new"
     },
     {
       "id": "r1-z01-002",
-      "severity": "medium",
-      "category": "logic-error",
-      "subcategory": "save-time-is-departure",
-      "file": "src/recorder.ts",
-      "line": 333,
-      "title": "Save entries are dated at write departure, not commit, hiding storage stalls",
-      "description": "Observed in stamp() (src/recorder.ts:330-336): the TraceSave t is Date.now() when the write starts, while the entry is persisted only on success. summarizeTrace (src/trace.ts:90,125-126) classifies saves into absences and computes the speech-to-saved-text delay from save.t. A write that departs just before the page is hidden/frozen and only commits after return (IndexedDB transactions are suspended with the page on iOS) is counted as a foreground save with a short delay; a write that departs during an absence but commits after return is counted as saved during the absence. Impact: the journal under-measures exactly the background stall it was built to detect (issue #20). The code comment documents the departure choice, so this is a measurement-design flaw rather than an accident. Proposed reproduction: in a unit test, make saveSlice resolve only after a hidden/visible pair; the save is reported inside the absence and the away delay excludes the stall. Uncertainty: real iOS suspension timing not observed.",
-      "fix_tier": "human-only",
-      "fix_tier_reason": "Changing which time is recorded (departure vs commit, or both) is a product decision on what the journal measures.",
+      "severity": "low",
+      "category": "resource-leak",
+      "subcategory": "test-cleanup",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 939,
+      "title": "Cap test leaves the recording running and storage.sliceHold set if it fails early",
+      "description": "Observé (lecture) : le nouveau test « plafond » n'a ni try/finally ni arrêt garanti ; storage.sliceHold est posé avant feed/settle et remis à null seulement après le repère. Si une étape échoue entre les deux, l'enregistrement garde son verrou et ses minuteurs et les tranches des tests suivants attendent une promesse jamais résolue (blocage en cascade, raisonné, non reproduit). Même motif que r1-z03-010 sur l'autre test #20. Changement que le test ne détecterait pas : aucun, c'est une fragilité de nettoyage, pas une assertion manquante.",
+      "fix_tier": "mechanical",
+      "fix_tier_reason": "Ajouter un try/finally qui remet sliceHold à null et arrête l'enregistrement ne change pas ce que le test vérifie",
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "tests/unit/enregistreur.test.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "rg -n -F 'finally' tests/unit/enregistreur.test.ts (lignes > 930)",
+            "mode": "literal",
+            "matches": [
+              "tests/unit/enregistreur.test.ts:932 (test précédent, pas le test plafond 939-961)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "tests/unit/enregistreur.test.ts"
+        ]
+      },
+      "confidence": "high",
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
       "verification_score": null,
       "verified": null,
       "lifecycle": "new"
     },
     {
       "id": "r1-z01-003",
-      "severity": "medium",
-      "category": "performance",
-      "subcategory": "quadratic-record-write",
-      "file": "src/recorder.ts",
-      "line": 663,
-      "title": "Whole trace cloned and rewritten with every 5 s slice (O(n^2) growth)",
-      "description": "Observed: flush() and writePiece() structuredClone(this.session) on every write, and stamp() copies the trace again ([...trace, entry]); store.writePiece then puts the whole session record, which now includes the trace of every piece of the session (up to MAX_TRACE_EVENTS=5000 entries per piece, roughly 100 bytes each in JSON, about 0.5 MB per long piece). Every slice (every 5 s) and every stop-phase onLive save therefore clones and writes a record that grows linearly, so total work grows quadratically with recording length, and resumed sessions also rewrite the traces of earlier pieces. Impact: more CPU/IO on the phone during long or background recordings, the very scenario being studied; slower writes can trigger the UNSAVED_ALERT_SECONDS alert. Not measured; estimate from code.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Storage layout change (separate store or capped persistence) needs a measured benchmark and a migration decision.",
+      "title": "Catch block dereferences .message of a possibly null rejection",
+      "previous_id": "r1-z02-002",
+      "severity": "low",
+      "category": "error-handling",
+      "file": "src/diagnostic.ts",
+      "line": 121,
+      "description": "Persistant (lecture à 64392a5) : le catch lit (error as Error).message ; settled() rejette avec request.error (store.ts:18), qui peut être null. Depuis f34368a, showTrace n'est plus attendu : un TypeError dans le catch devient un rejet non géré et le champ reste sur « Lecture du journal… » au lieu d'un message d'erreur, alors que la page continue (avant, toute la page restait bloquée). Raisonné, non reproduit.",
+      "fix_tier": "mechanical",
+      "fix_tier_reason": "Remplacer par messageOf(error) ou un repli de texte est local et sans effet sur les cas non nuls",
+      "confidence": "medium",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "subcategory": "non-error-rejection",
+      "negative_evidence": null,
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new"
+      "lifecycle": "persistent"
     },
     {
       "id": "r1-z01-004",
+      "title": "Copy journal button reports success while the field is still empty",
+      "previous_id": "r1-z02-003",
       "severity": "low",
       "category": "logic-error",
-      "subcategory": "cap-exceeded",
-      "file": "src/recorder.ts",
-      "line": 339,
-      "title": "stamped() pushes past MAX_TRACE_EVENTS",
-      "description": "Observed: stamp() checks trace.length < MAX_TRACE_EVENTS when the write departs, but stamped() pushes the entry on success without re-checking; notes added during the write (note() only checks its own push) can fill the trace to the cap in between, so the in-memory trace can reach MAX_TRACE_EVENTS+1. Impact minimal (one extra entry; truncated still true). Proposed reproduction: fill trace to MAX-1, start a write, note() one event, let the write succeed: length is MAX+1.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Add the same length guard in stamped().",
+      "file": "src/diagnostic.ts",
+      "line": 160,
+      "description": "Persistant, forme modifiée par f34368a : pendant la lecture du stockage, le champ contient « Lecture du journal… » ; le bouton « Copier le journal » reste actif (aucun disabled sur copyTrace, rg) et affiche « Journal copié » en copiant ce texte d'attente. Raisonné à la lecture, non exécuté.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Changer l'état du bouton pendant la lecture modifie un comportement visible : test e2e d'abord",
+      "confidence": "medium",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "src/diagnostic.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "rg -n -F '.disabled' src/diagnostic.ts",
+            "mode": "literal",
+            "matches": [
+              "src/diagnostic.ts:75",
+              "src/diagnostic.ts:97",
+              "src/diagnostic.ts:142"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/diagnostic.ts"
+        ]
+      },
+      "subcategory": "false-success-feedback",
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new"
+      "lifecycle": "persistent"
     },
     {
       "id": "r1-z01-005",
+      "title": "Copy button success label is never reset after the content changes",
+      "previous_id": "r1-z02-004",
       "severity": "low",
       "category": "logic-error",
-      "subcategory": "events-lost-at-close",
-      "file": "src/recorder.ts",
-      "line": 455,
-      "title": "Events noted after the final save of end() are never persisted",
-      "description": "Observed: end() issues the final save() at line 455, then awaits drainWrites and screen.stop(); watchPage(false) and closed=true are set later in finally. visibilitychange/freeze/resume events noted in between (and, when drainWrites times out earlier, the cut/ended marks) stay only in memory and are not in the stored record. Impact: small gaps at the end of the journal. Proposed reproduction: hide the page while the final write is pending; the stored trace lacks the hidden mark that recording.piece.trace has.",
+      "file": "src/diagnostic.ts",
+      "line": 151,
+      "description": "Persistant (lecture) : copyField pose le libellé de réussite sans jamais le remettre ; après une nouvelle mesure ou la fin de la lecture du journal, le bouton dit encore « copié » pour un contenu qui a changé.",
       "fix_tier": "test-first",
-      "fix_tier_reason": "Needs to decide whether to stop noting before the final save or write again.",
+      "fix_tier_reason": "Comportement visible du bouton",
+      "confidence": "high",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "subcategory": "stale-feedback",
+      "negative_evidence": null,
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new"
+      "lifecycle": "persistent"
     },
     {
       "id": "r1-z01-006",
+      "title": "An ongoing recording in another tab is reported as killed by the system",
+      "previous_id": "r1-z02-007",
       "severity": "low",
       "category": "logic-error",
-      "subcategory": "stale-text-in-hidden-write",
-      "file": "src/recorder.ts",
-      "line": 288,
-      "title": "Hidden-page write saves the piece without syncing acquired text",
-      "description": "Observed: onVisibility() queues writePiece() on hidden without calling syncText(), unlike the stop-path callers of save(). The record written at the moment the system may kill the app carries piece.segments/transcribedSeconds from the last successful slice, not the finals already acquired. Since this write exists in case the system stops the app, syncing text first would keep up to 5 s more text. Impact: possible loss of the last few seconds of acquired text (they remain backlog recoverable by catch-up since transcribedSeconds also lags, so no data loss). Proposed reproduction: produce a final, hide the page before the next slice, inspect the stored segments.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Calling syncText in the hidden write must keep the transcribedSeconds <= savedSeconds invariant; cover with a test.",
+      "file": "src/diagnostic.ts",
+      "line": 118,
+      "description": "Persistant : un morceau en cours d'enregistrement dans un autre onglet a l'état « recording » ; piecesTraceReport -> traceReport affiche alors la ligne STATE_LINES.recording (trace.ts:218) « l'app a été fermée ou arrêtée par le système ». La sélection de la séance la plus récente (diagnostic.ts:111) retient justement celle-là. Raisonné, non reproduit.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Distinguer un enregistrement vivant demande une source d'état (verrou) et un choix de libellé",
+      "confidence": "medium",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "subcategory": "live-session-misreported",
+      "negative_evidence": null,
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new"
+      "lifecycle": "persistent"
     },
     {
       "id": "r1-z01-007",
+      "title": "One malformed stored trace makes the whole journal unreadable",
+      "previous_id": "r1-z02-009",
       "severity": "low",
       "category": "api-guard",
-      "subcategory": "stored-array-unguarded",
-      "file": "src/trace.ts",
-      "line": 77,
-      "title": "Stored trace used as array without Array.isArray guard",
-      "description": "Observed: ordered() spreads piece.trace ?? [] and traceReport maps KIND_LABELS[event.kind] without validating records read from IndexedDB; migrate() in src/sessions.ts does not validate trace. A damaged record with a non-array trace throws a TypeError; an unknown kind prints 'undefined'. showTrace in src/diagnostic.ts catches the exception and shows 'Journal illisible', so the only impact is that one damaged piece hides the journal of all pieces of the session. Low likelihood (only this app writes the field).",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Filter with Array.isArray and known kinds before summarizing.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
+      "file": "src/diagnostic.ts",
+      "line": 101,
+      "description": "Persistant (lecture) : lastNoted fait (piece.trace ?? []).map ; une fiche dont trace n'est pas un tableau lève dans showTrace et tout le journal devient « Journal illisible », même pour les autres séances.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Filtrer les fiches abîmées change ce qui est affiché",
       "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new",
       "impacted_routes": [
         "/diagnostic.html"
-      ]
-    },
-    {
-      "id": "r1-z01-010",
-      "severity": "low",
-      "category": "dead-code",
-      "subcategory": "duplicate-jsdoc",
-      "file": "src/recorder.ts",
-      "line": 501,
-      "title": "Two JSDoc blocks stacked on cut(); the first is orphaned",
-      "description": "Observed at src/recorder.ts:501-506: a multi-line JSDoc describing microphone cut/mute behaviour is immediately followed by a second JSDoc for cut(); tooling attaches only the last one, so the first is dead documentation. Pre-existing, adjacent to the changed cut() lines.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Merge or move the comment; no behaviour change.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z01-011",
-      "severity": "low",
-      "category": "resource-leak",
-      "subcategory": "track-listeners-not-removed",
-      "file": "src/recorder.ts",
-      "line": 544,
-      "title": "Track listeners (now including the new ended closure) are never removed",
-      "description": "Observed: watchMicrophone() adds ended, mute and unmute listeners on the audio track and never removes them, unlike watchPage(false). The new ended wrapper calls note(), a no-op after closed, so impact is limited to keeping the Recording reachable from the stopped track until it is collected. Pre-existing pattern extended by the change.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Keep handler references and remove them in the finally of end().",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-001",
-      "severity": "medium",
-      "category": "logic-error",
-      "subcategory": "untested-rule",
-      "file": "tests/unit/journal-essai.test.ts",
-      "line": 20,
-      "title": "No test feeds an out-of-order trace: removing the sort by t in ordered() passes",
-      "description": "Observed by mutation: replacing `[...(piece.trace ?? [])].sort((a, b) => a.t - b.t)` with `[...(piece.trace ?? [])]` in src/trace.ts ordered() leaves journal-essai.test.ts at 8 pass / 0 fail. Every fixture lists entries already sorted by t. Yet the recorder really writes entries out of order: stamp() gives a save entry its departure time, and stamped() appends it only after the write succeeds, so a write that starts before a 'hidden' note and finishes after it is stored after that note while carrying an earlier t. Uncaught change: dropping the sort, which misattributes saves to absences and misdates speech. Proposed reproduction: a trace [start@0, hidden@10, save@9 (pushed later), visible@20] should count 0 saves in the absence.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Add a fixture with an out-of-order save; it must fail with the sort removed.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
+      ],
       "negative_evidence": {
-        "roots": [
-          "tests/"
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "src/diagnostic.ts",
+          "src/trace.ts"
         ],
-        "queries": [
-          "summarizeTrace",
-          "traceReport",
-          "ordered",
-          "sort"
-        ],
-        "matches": [
-          "tests/unit/journal-essai.test.ts (only consumer; all fixtures in t order)"
-        ],
-        "complete": true
-      },
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-002",
-      "severity": "medium",
-      "category": "logic-error",
-      "subcategory": "untested-rule",
-      "file": "tests/unit/journal-essai.test.ts",
-      "line": 84,
-      "title": "Percentile untested: every Delays bucket holds one value, p95 equals median",
-      "description": "Observed by mutation: replacing the percentile index in src/trace.ts with `sorted[0]` leaves journal-essai.test.ts at 8 pass / 0 fail. The only delay assertions (lines 84-85) check buckets with count 1, where the median, the p95 and the minimum coincide. The report presents the '95e centile' as its key indicator. Uncaught changes: a wrong rank formula, a reverse sort, or a p95 that returns the median.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Add a fixture with at least three delays in one bucket.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "roots": [
-          "tests/"
-        ],
-        "queries": [
-          "percentile",
-          "p95",
-          "centile",
-          "médiane"
-        ],
-        "matches": [
-          "tests/unit/journal-essai.test.ts:84-85 (count 1 only)"
-        ],
-        "complete": true
-      },
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-003",
-      "severity": "medium",
-      "category": "logic-error",
-      "subcategory": "untested-rule",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 883,
-      "title": "#20 test name claims mic and page events, but freeze/resume/ended/stalled/cut are untested",
-      "description": "Observed by mutation, each change run alone against the full unit suite (204 pass / 0 fail every time): removing the `freeze` listener registration, `this.note(\"ended\")`, `if (stalled) this.note(\"stalled\")`, or `this.note(\"cut\")` in src/recorder.ts. The test is named '... le micro, et l'arrêt', but it only exercises mute/unmute. The page-freeze and mic-cut events, which are the core of the background diagnosis (#20), are never asserted in any unit test. Uncaught change: losing any of these notes.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Extend the recorder test or add one per event; each must fail when its note is removed.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "roots": [
-          "tests/"
-        ],
-        "queries": [
-          "freeze",
-          "resume",
-          "stalled",
-          "\"ended\"",
-          "\"cut\""
-        ],
-        "matches": [
-          "tests/unit/enregistreur.test.ts dispatches 'ended' in older tests but never reads the trace",
-          "tests/unit/journal-essai.test.ts:100 uses 'cut' only as summary input"
-        ],
-        "complete": true
-      },
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-004",
-      "severity": "medium",
-      "category": "logic-error",
-      "subcategory": "untested-rule",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 921,
-      "title": "heard on save entries is never asserted: zeroing it passes",
-      "description": "Observed by mutation: in src/recorder.ts stamp(), `heard: this.heard()` replaced with `heard: 0` leaves enregistreur.test.ts at 41 pass / 0 fail. The #20 test checks heard only on marks; on save entries it checks only `saved`. Yet heardAt() interpolates over every entry, saves included, to date speech, so a wrong heard on saves corrupts every delay in the summary. Uncaught change: a wrong or missing heard/transcribed/segments field on save entries.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Also assert heard, transcribed and segments on the stored save entries.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "roots": [
-          "tests/"
-        ],
-        "queries": [
-          "heard",
-          "transcribed"
-        ],
-        "matches": [
-          "tests/unit/enregistreur.test.ts:921 (marks only)"
-        ],
-        "complete": true
-      },
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-005",
-      "severity": "medium",
-      "category": "resource-leak",
-      "subcategory": "untested-bound",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 883,
-      "title": "Recorder cap MAX_TRACE_EVENTS is untested in note() and stamp()",
-      "description": "Observed by mutation, each change run alone against the full suite (204 pass / 0 fail): removing `trace.length < MAX_TRACE_EVENTS` from note(), or `trace.length >= MAX_TRACE_EVENTS` from stamp(). journal-essai only checks that summarizeTrace flags a full log; nothing checks that the recorder stops appending. Uncaught change: an unbounded journal, copied into every IndexedDB write of the session record during a long meeting.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Pre-fill piece.trace close to the cap and check that it stays bounded.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "roots": [
-          "tests/"
-        ],
-        "queries": [
-          "MAX_TRACE_EVENTS",
-          "5000",
-          "tronqu"
-        ],
-        "matches": [
-          "tests/unit/journal-essai.test.ts:110-114 (summary only)"
-        ],
-        "complete": true
-      },
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-006",
-      "severity": "medium",
-      "category": "race-condition",
-      "subcategory": "timing-dependence",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 899,
-      "title": "#20 test relies on settle() = 20 ms for async writes before exact-sequence asserts",
-      "description": "Observed by reading: after feed() and turn('hidden'), the test waits a single settle() (setTimeout 20 ms, doublures-enregistreur.ts:169) and then asserts the exact stored sequence ['start','save','hidden','save']. It does the same before turn('visible') for the two slice writes made during the absence. The writes go through the recorder's write chain and structuredClone. On a loaded machine, a slice write that has not finished yet would yield another order or a shorter list. Not reproduced; the test passed locally. The same pattern recurs throughout the file.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Wait on a condition (bounded polling of storage) rather than a fixed delay.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "low",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-007",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "untested-guard",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 880,
-      "title": "closed guards in stamp() and stamped() are untested individually",
-      "description": "Observed by mutation: removing `this.closed ||` from stamp(), or `&& !this.closed` from stamped(), leaves the suite at 204 pass / 0 fail. The test comment admits that the note() guard and the listener removal only fail together. A write still in flight when stop() times out (WRITES_TIMEOUT_MS) and that finishes after closed would push an entry, which the stamped() guard should prevent. This is reproducible with storage.sliceHold, but no test does it. Uncaught change: entries appended after the stop.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Add a test that holds a slice write past the stop with sliceHold.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "roots": [
-          "tests/"
-        ],
-        "queries": [
-          "sliceHold",
-          "trace"
-        ],
-        "matches": [
-          "tests/unit/enregistreur.test.ts uses sliceHold in other tests without reading the trace"
-        ],
-        "complete": true
-      },
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-008",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "untested-rule",
-      "file": "tests/unit/journal-essai.test.ts",
-      "line": 18,
-      "title": "Repeated 'hidden' without 'visible' untested: dropping the !left guard passes",
-      "description": "Observed by mutation: changing `event.kind === \"hidden\" && !left` to `event.kind === \"hidden\"` in summarizeTrace leaves 8 pass / 0 fail. No fixture contains two consecutive 'hidden' events (possible with freeze/resume or repeated visibilitychange). Uncaught change: an absence restarted from the second 'hidden', which shortens it.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Add a fixture hidden, hidden, visible.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "roots": [
-          "tests/"
-        ],
-        "queries": [
-          "\"hidden\""
-        ],
-        "matches": [
-          "tests/unit/journal-essai.test.ts (single hidden per fixture)",
-          "tests/unit/enregistreur.test.ts:883-929"
-        ],
-        "complete": true
-      },
-      "confidence": "high",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-009",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "weak-assertion",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 923,
-      "title": "saves.slice(0, 4) hides extra or duplicate save entries",
-      "description": "Observed by reading: only the first four saves are compared, then only the kind of the last entry is checked (line 924). Spurious writes, for example a write also triggered on 'visible' or a doubled final save, would go unnoticed. Uncaught change: extra writes inserted between the absence and the stop.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Compare the full list of saves.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-010",
-      "severity": "low",
-      "category": "resource-leak",
-      "subcategory": "cleanup-on-failure",
-      "file": "tests/unit/enregistreur.test.ts",
-      "line": 926,
-      "title": "On assertion failure the #20 recording is never stopped (timers, lock)",
-      "description": "Observed by reading: the finally block restores document but does not call recording.stop(). If an assertion before line 911 fails, the Recording keeps its watchdog setInterval and its ScreenHold, and its listeners remain on the shared FakeTrack. beforeEach clears heldLocks without releasing anything. Consequence: noise for the following tests in the file, and possibly a process kept alive until the test timeout. This only affects the failure path.",
-      "fix_tier": "mechanical",
-      "fix_tier_reason": "Call await recording?.stop().catch(() => {}) in the finally block.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    },
-    {
-      "id": "r1-z03-011",
-      "severity": "low",
-      "category": "resource-leak",
-      "subcategory": "shared-double-state",
-      "file": "tests/unit/doublures-enregistreur.ts",
-      "line": 111,
-      "title": "Shared FakeTrack accumulates listeners from every Recording in the file",
-      "description": "Observed by reading: `track` is a single module-level FakeTrack. recorder.ts watchMicrophone adds 'ended'/'mute'/'unmute' listeners on each start and never removes them (grep removeEventListener in src/recorder.ts: visibilitychange only). The #20 test dispatches 'mute'/'unmute' on that track, which also reaches the handlers of every earlier recording in enregistreur.test.ts; those still open note into their trace and emit. Coupling through test order; the #20 assertions are not affected today.",
-      "fix_tier": "test-first",
-      "fix_tier_reason": "Make transcribeStream create one FakeTrack per LiveSession, or reset it in beforeEach.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": null,
-      "confidence": "medium",
-      "verification_score": null,
-      "verified": null,
-      "lifecycle": "new"
-    }
-  ],
-  "unverified_bugs": [
-    {
-      "id": "r1-z01-008",
-      "severity": "low",
-      "category": "logic-error",
-      "subcategory": "size-doc-mismatch",
-      "file": "src/sessions.ts",
-      "line": 75,
-      "title": "sessionBytes now counts the hidden trial journal as the record text",
-      "description": "Observed: sessionBytes() serializes the whole session including the new trace field; its doc says 'son audio et sa fiche (le texte)' and main.ts shows it as the space a session occupies. With up to about 0.5 MB of journal per long piece, a session with deleted audio can show a size dominated by diagnostic data the user cannot see or delete (dropAudio keeps trace; no purge path found in src/). Impact: confusing size display; the journal persists indefinitely.",
-      "fix_tier": "human-only",
-      "fix_tier_reason": "Whether the journal should be purged with audio, capped, or excluded from the displayed size is a product choice.",
-      "fix_applied": false,
-      "fix_commit": "",
-      "fix_evidence": null,
-      "negative_evidence": {
-        "scope": "src/**/*.ts",
-        "queries": [
-          "grep -rn \"trace\" src --include=*.ts"
-        ],
-        "matches": "src/trace.ts, src/recorder.ts, src/sessions.ts:4,36, src/diagnostic.ts:8,25,26,101,110-121; none deletes or truncates piece.trace",
         "exclusions": [
-          "tests/"
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "rg -n 'Array.isArray' src/trace.ts src/diagnostic.ts",
+            "mode": "literal",
+            "matches": []
+          }
         ],
         "inspected_files": [
-          "src/sessions.ts",
-          "src/store.ts",
-          "src/catchup.ts",
           "src/diagnostic.ts",
-          "src/recorder.ts",
           "src/trace.ts"
         ]
       },
-      "confidence": "medium",
+      "subcategory": "unvalidated-stored-shape",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new",
-      "gate": "negative_evidence incomplete"
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-008",
+      "title": "Diagnostic page rewrites stored sessions through listSessions migrations",
+      "previous_id": "r1-z02-010",
+      "severity": "low",
+      "category": "other",
+      "subcategory": "read-path-writes",
+      "file": "src/diagnostic.ts",
+      "line": 109,
+      "description": "Persistant (lecture) : showTrace appelle listSessions, qui réécrit (putSession) toute fiche à migrer (store.ts:115). Ouvrir la page de diagnostic modifie donc le stockage ; depuis f34368a c'est en parallèle du chargement du moteur, sans autre écriture sur cette page.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Choix d'architecture de store.ts (hors périmètre)",
+      "confidence": "high",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
     },
     {
       "id": "r1-z01-009",
-      "severity": "low",
-      "category": "dead-code",
-      "subcategory": "unsupported-events",
+      "title": "Save entries are dated at write departure, not commit, hiding storage stalls",
+      "previous_id": "r1-z01-002",
+      "severity": "medium",
+      "category": "logic-error",
       "file": "src/recorder.ts",
-      "line": 345,
-      "title": "freeze/resume listeners never fire on iOS Safari, the target platform",
-      "description": "Observed: watchPage() listens to Page Lifecycle freeze/resume events, which are implemented in Chromium only (prior knowledge, not verified in this run); Safari/iOS, the phone the background protocol targets, never emits them, so these trace kinds stay empty there and their absence must not be read as 'page never frozen'. No test dispatches them and the protocol doc does not mention them. Impact: misleading absence of evidence in the iPhone journal.",
+      "line": 338,
+      "description": "Persistant (lecture) : l'entrée « save » prend t = Date.now() au départ de l'écriture (stamp, documenté « Son heure est celle du départ »). Le délai parole -> texte sauvegardé de trace.ts mesure donc jusqu'au départ, pas jusqu'à la validation : un stockage lent ou bloqué n'apparaît pas dans les délais. Raisonné.",
       "fix_tier": "human-only",
-      "fix_tier_reason": "Documentation or report wording decision (say the event is unsupported on that browser).",
+      "fix_tier_reason": "Définition de la mesure du journal (contrat du ticket #20)",
+      "confidence": "high",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "subcategory": "save-time-is-departure",
+      "negative_evidence": null,
       "fix_applied": false,
       "fix_commit": "",
       "fix_evidence": null,
-      "negative_evidence": {
-        "scope": "tests/ and docs/protocoles/arriere-plan-telephone.md",
-        "queries": [
-          "grep -rn '\"freeze\"\\|onfreeze' tests",
-          "grep -n 'freeze\\|resume' docs/protocoles/arriere-plan-telephone.md"
-        ],
-        "matches": "none",
-        "exclusions": [],
-        "inspected_files": [
-          "src/recorder.ts",
-          "src/trace.ts"
-        ]
-      },
-      "confidence": "low",
       "verification_score": null,
       "verified": null,
-      "lifecycle": "new",
-      "gate": "negative_evidence incomplete"
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-010",
+      "title": "Whole trace cloned and rewritten with every 5 s slice (O(n^2) growth)",
+      "previous_id": "r1-z01-003",
+      "severity": "medium",
+      "category": "performance",
+      "file": "src/recorder.ts",
+      "line": 673,
+      "description": "Persistant (lecture) : chaque tranche (flush) fait structuredClone de toute la séance, journal compris (jusqu'à 5000 entrées), et la réécrit ; coût quadratique sur un long enregistrement. Non mesuré.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Changer le format de stockage du journal touche la persistance",
+      "confidence": "medium",
+      "impacted_routes": [
+        "/"
+      ],
+      "subcategory": "quadratic-record-write",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-011",
+      "title": "Events noted after the final save of end() are never persisted",
+      "previous_id": "r1-z01-005",
+      "severity": "low",
+      "category": "logic-error",
+      "file": "src/recorder.ts",
+      "line": 472,
+      "description": "Persistant (lecture de end()) : après la dernière save() et drainWrites, closed ne passe à true qu'après watchPage(false) et screen.stop() ; un événement noté dans cet intervalle reste en mémoire et n'est jamais écrit.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ordre de clôture : test de non-régression d'abord",
+      "confidence": "medium",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "subcategory": "events-lost-at-close",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-012",
+      "title": "Hidden-page write saves the piece without syncing acquired text",
+      "previous_id": "r1-z01-006",
+      "severity": "low",
+      "category": "logic-error",
+      "file": "src/recorder.ts",
+      "line": 289,
+      "description": "Persistant (lecture) : l'écriture du départ (writePiece(true)) clone la séance sans syncText ; le texte acquis depuis la dernière tranche n'est pas dans la fiche écrite au départ.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Change le contenu écrit au départ",
+      "confidence": "medium",
+      "impacted_routes": [
+        "/"
+      ],
+      "subcategory": "stale-text-in-hidden-write",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-013",
+      "title": "Stored trace used as array without Array.isArray guard",
+      "previous_id": "r1-z01-007",
+      "severity": "low",
+      "category": "api-guard",
+      "file": "src/trace.ts",
+      "line": 113,
+      "description": "Persistant (lecture) : ordered() étale piece.trace ?? [] sans vérifier que c'est un tableau ; voir r1-z02-009 pour l'effet sur la page.",
+      "fix_tier": "mechanical",
+      "fix_tier_reason": "Garde locale",
+      "confidence": "high",
+      "impacted_routes": [
+        "/diagnostic.html"
+      ],
+      "subcategory": "stored-array-unguarded",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-014",
+      "title": "Two JSDoc blocks stacked on cut(); the first is orphaned",
+      "previous_id": "r1-z01-010",
+      "severity": "low",
+      "category": "dead-code",
+      "file": "src/recorder.ts",
+      "line": 511,
+      "description": "Persistant (lecture lignes 511-517) : deux blocs JSDoc consécutifs avant cut() ; le premier, plus complet, n'est rattaché à rien.",
+      "fix_tier": "mechanical",
+      "fix_tier_reason": "Commentaire seul",
+      "confidence": "high",
+      "subcategory": "duplicate-jsdoc",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-015",
+      "title": "Track listeners (now including the new ended closure) are never removed",
+      "previous_id": "r1-z01-011",
+      "severity": "low",
+      "category": "resource-leak",
+      "file": "src/recorder.ts",
+      "line": 554,
+      "description": "Persistant : les écoutes ended/mute/unmute posées sur la piste ne sont jamais retirées (aucun track.removeEventListener).",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Le retrait des écoutes change la fin d'enregistrement",
+      "confidence": "high",
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "src/recorder.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "rg -n -F 'removeEventListener' src/recorder.ts",
+            "mode": "literal",
+            "matches": [
+              "src/recorder.ts:168 (document, ScreenHold)",
+              "src/recorder.ts:351 (document, watchPage)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/recorder.ts"
+        ]
+      },
+      "subcategory": "track-listeners-not-removed",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-016",
+      "title": "No test feeds an out-of-order trace: removing the sort by t in ordered() passes",
+      "previous_id": "r1-z03-001",
+      "severity": "medium",
+      "category": "other",
+      "subcategory": "missing-test",
+      "file": "tests/unit/journal-essai.test.ts",
+      "line": 20,
+      "description": "Persistant, mesuré : mutation Ma (ordered() sans tri par t) dans une copie isolée, node --test tests/unit/journal-essai.test.ts : exit 0, 0 échec. Aucun test ne fournit un journal hors ordre, alors que recorder.ts produit ce cas (écriture partie avant un repère, finie après).",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ajout de test seulement",
+      "confidence": "high",
+      "negative_evidence": {
+        "claim": "missing-test",
+        "complete": true,
+        "scope": [
+          "tests/unit/journal-essai.test.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "mutation Ma : suppression de .sort((a, b) => a.t - b.t) dans ordered()",
+            "mode": "literal",
+            "matches": [
+              "journal-essai : 19 réussis, 0 échec (exit 0)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/trace.ts",
+          "tests/unit/journal-essai.test.ts"
+        ]
+      },
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-017",
+      "title": "Percentile untested: every Delays bucket holds one value, p95 equals median",
+      "previous_id": "r1-z03-002",
+      "severity": "medium",
+      "category": "other",
+      "subcategory": "missing-test",
+      "file": "tests/unit/journal-essai.test.ts",
+      "line": 91,
+      "description": "Persistant, mesuré : mutation Mb (p95 calculé au rang 0,5) : journal-essai exit 0, 0 échec.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ajout de test seulement",
+      "confidence": "high",
+      "negative_evidence": {
+        "claim": "missing-test",
+        "complete": true,
+        "scope": [
+          "tests/unit/journal-essai.test.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "mutation Mb : percentile(sorted, 0.95) -> percentile(sorted, 0.5)",
+            "mode": "literal",
+            "matches": [
+              "0 échec (exit 0)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/trace.ts",
+          "tests/unit/journal-essai.test.ts"
+        ]
+      },
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-018",
+      "title": "#20 test name claims mic and page events, but freeze/resume/ended/stalled/cut are untested",
+      "previous_id": "r1-z03-003",
+      "severity": "medium",
+      "category": "other",
+      "subcategory": "missing-test",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 886,
+      "description": "Persistant : le test #20 annonce « le micro » et les événements de page ; aucun test unitaire n'émet freeze, resume, stalled ou cut vers le journal (rg vides).",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ajout de test seulement",
+      "confidence": "medium",
+      "negative_evidence": {
+        "claim": "missing-test",
+        "complete": true,
+        "scope": [
+          "tests/unit/"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "rg -n -F 'freeze' tests/unit",
+            "mode": "literal",
+            "matches": []
+          },
+          {
+            "query": "rg -n '\"cut\"|stalled' tests/unit/enregistreur.test.ts",
+            "mode": "regex",
+            "matches": []
+          }
+        ],
+        "inspected_files": [
+          "tests/unit/enregistreur.test.ts"
+        ]
+      },
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-019",
+      "title": "heard on save entries is never asserted: zeroing it passes",
+      "previous_id": "r1-z03-004",
+      "severity": "medium",
+      "category": "other",
+      "subcategory": "missing-test",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 925,
+      "description": "Persistant, mesuré : mutation Md (heard: 0 sur les entrées save de stamp) : enregistreur exit 0, 0 échec ; journal-essai n'exerce que des journaux synthétiques.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ajout de test seulement",
+      "confidence": "high",
+      "negative_evidence": {
+        "claim": "missing-test",
+        "complete": true,
+        "scope": [
+          "tests/unit/"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "mutation Md : kind: \"save\", heard: this.heard() -> heard: 0",
+            "mode": "literal",
+            "matches": [
+              "enregistreur : 42 réussis, 0 échec (exit 0)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/recorder.ts",
+          "tests/unit/enregistreur.test.ts"
+        ]
+      },
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-020",
+      "title": "#20 test relies on settle() = 20 ms for async writes before exact-sequence asserts",
+      "previous_id": "r1-z03-006",
+      "severity": "medium",
+      "category": "other",
+      "subcategory": "timing-dependence",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 902,
+      "description": "Persistant : les tests #20, dont le nouveau test plafond (lignes 951 et 955), comptent sur settle() = setTimeout 20 ms (doublures-enregistreur.ts:169) pour que les écritures asynchrones aboutissent. Stable dans les runs observés (2 passages, exit 0) ; risque sous charge raisonné.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Remplacer l'attente par un signal change le harnais de test",
+      "confidence": "medium",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-021",
+      "title": "closed guards in stamp() and stamped() are untested individually",
+      "previous_id": "r1-z03-007",
+      "severity": "low",
+      "category": "other",
+      "subcategory": "missing-test",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 880,
+      "description": "Persistant, mesuré : mutation Me (garde closed retirée de stamped) : enregistreur exit 0, 0 échec. Le commentaire du test #20 l'admet (« chacun suffit seul »).",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ajout de test seulement",
+      "confidence": "high",
+      "negative_evidence": {
+        "claim": "missing-test",
+        "complete": true,
+        "scope": [
+          "tests/unit/enregistreur.test.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "mutation Me : stamped : entry && !this.closed && ... -> entry && ...",
+            "mode": "literal",
+            "matches": [
+              "0 échec (exit 0)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/recorder.ts",
+          "tests/unit/enregistreur.test.ts"
+        ]
+      },
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-022",
+      "title": "Repeated 'hidden' without 'visible' untested: dropping the !left guard passes",
+      "previous_id": "r1-z03-008",
+      "severity": "low",
+      "category": "other",
+      "subcategory": "missing-test",
+      "file": "tests/unit/journal-essai.test.ts",
+      "line": 20,
+      "description": "Persistant, mesuré : mutation Mc (garde !left retirée sur « hidden ») : journal-essai exit 0, 0 échec.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Ajout de test seulement",
+      "confidence": "high",
+      "negative_evidence": {
+        "claim": "missing-test",
+        "complete": true,
+        "scope": [
+          "tests/unit/journal-essai.test.ts"
+        ],
+        "exclusions": [
+          ".git/",
+          "node_modules/",
+          "visual-tests/_results/",
+          "dist/"
+        ],
+        "searches": [
+          {
+            "query": "mutation Mc : event.kind === \"hidden\" && !left -> event.kind === \"hidden\"",
+            "mode": "literal",
+            "matches": [
+              "0 échec (exit 0)"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/trace.ts",
+          "tests/unit/journal-essai.test.ts"
+        ]
+      },
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-023",
+      "title": "saves.slice(0, 4) hides extra or duplicate save entries",
+      "previous_id": "r1-z03-009",
+      "severity": "low",
+      "category": "other",
+      "subcategory": "weak-assertion",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 925,
+      "description": "Persistant (lecture) : saves.slice(0, 4) ne vérifie que les quatre premières écritures ; une écriture en double ou de trop après elles passe.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Durcir l'assertion",
+      "confidence": "high",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
+    },
+    {
+      "id": "r1-z01-024",
+      "title": "On assertion failure the #20 recording is never stopped (timers, lock)",
+      "previous_id": "r1-z03-010",
+      "severity": "low",
+      "category": "resource-leak",
+      "file": "tests/unit/enregistreur.test.ts",
+      "line": 907,
+      "description": "Persistant (lecture) : dans le test #20, un échec d'assertion avant recording.stop() laisse l'enregistrement actif ; le finally ne restaure que document.",
+      "fix_tier": "mechanical",
+      "fix_tier_reason": "Nettoyage de test",
+      "confidence": "high",
+      "subcategory": "cleanup-on-failure",
+      "negative_evidence": null,
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "verification_score": null,
+      "verified": null,
+      "lifecycle": "persistent"
     }
   ],
+  "unverified_bugs": [],
   "accepted_bugs": [],
-  "fixed_since_last_run": []
+  "fixed_since_last_run": [
+    {
+      "file": "tests/e2e/diagnostic.spec.ts",
+      "title": "#20 : sauvegarde pendant l'absence dépend d'une tranche de 5 s dans 6 s fixes",
+      "severity": "medium",
+      "previous_id": "r1-z04-001",
+      "evidence": "Le test e2e attend la tranche par expect.poll sur le stockage (diagnostic.spec.ts:75). Lecture ; non exécuté."
+    },
+    {
+      "file": "tests/e2e/diagnostic.spec.ts",
+      "title": "#20 : la boucle anti-fuite peut être vide et garde la ponctuation des mots",
+      "severity": "low",
+      "previous_id": "r1-z04-002",
+      "evidence": "Mots normalisés sans ponctuation et au moins 3 exigés (diagnostic.spec.ts:96-101). Lecture ; non exécuté."
+    },
+    {
+      "file": "tests/e2e/diagnostic.spec.ts",
+      "title": "#20 : nombre d'énoncés transcrits capturé mais jamais vérifié",
+      "severity": "low",
+      "previous_id": "r1-z04-003",
+      "evidence": "Le nombre d'énoncés est vérifié (diagnostic.spec.ts:92). Lecture ; non exécuté."
+    },
+    {
+      "file": "src/diagnostic.ts",
+      "title": "Engine load and environment now wait on the IndexedDB trace read",
+      "severity": "medium",
+      "previous_id": "r1-z02-001",
+      "evidence": "f34368a : boot() lance showTrace sans l'attendre (diagnostic.ts:127). Lecture ; test e2e « charge le moteur sans attendre » présent, NON exécuté ici (Playwright interdit à cette voie)."
+    },
+    {
+      "file": "src/diagnostic.ts",
+      "title": "Piece numbering counts only traced pieces, not actual piece position",
+      "severity": "low",
+      "previous_id": "r1-z02-006",
+      "evidence": "piecesTraceReport numérote tous les morceaux (trace.ts:266). Mesuré : test unitaire réussi ; mutation M2 (ne garder que les morceaux tracés) -> 1 échec."
+    },
+    {
+      "file": "src/trace.ts",
+      "title": "missedAudio counts the stop catch-up time as audio not captured",
+      "severity": "medium",
+      "previous_id": "r1-z01-001",
+      "evidence": "summarizeTrace borne l'audio non capté au repère d'arrêt (trace.ts:189, final = stop ?? dernier). Lecture, corrigé dans 84cb9e9."
+    },
+    {
+      "file": "src/recorder.ts",
+      "title": "stamped() pushes past MAX_TRACE_EVENTS",
+      "severity": "low",
+      "previous_id": "r1-z01-004",
+      "evidence": "stamped() vérifie le plafond (recorder.ts:347). Mesuré : test plafond réussi à la tête ; mutation M1 -> échec 5001 au lieu de 5000."
+    },
+    {
+      "file": "tests/unit/enregistreur.test.ts",
+      "title": "Recorder cap MAX_TRACE_EVENTS is untested in note() and stamp()",
+      "severity": "medium",
+      "previous_id": "r1-z03-005",
+      "evidence": "Le test plafond couvre aussi note() et stamp(). Mesuré : mutations M3 (note sans plafond) et M4 (stamp sans plafond) -> échec 5001 au lieu de 5000."
+    }
+  ],
+  "not_rechecked": [
+    {
+      "file": "app/diagnostic.html",
+      "title": "Copy outcome is conveyed only by a button label change",
+      "previous_id": "r1-z02-005",
+      "reason": "fichier hors du périmètre de ce run"
+    },
+    {
+      "file": "app/diagnostic.html",
+      "title": "Page says the first line shows the speech rhythm; it does not",
+      "previous_id": "r1-z02-008",
+      "reason": "fichier hors du périmètre de ce run"
+    },
+    {
+      "file": "tests/unit/doublures-enregistreur.ts",
+      "title": "Shared FakeTrack accumulates listeners from every Recording in the file",
+      "previous_id": "r1-z03-011",
+      "reason": "fichier hors du périmètre de ce run"
+    }
+  ]
 }

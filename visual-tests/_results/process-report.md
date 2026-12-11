@@ -1,53 +1,57 @@
-# Vérification du comportement : e3f8f88..de6e794
+# Contrôle de comportement avant/après (sg-process-check)
 
-Mode : raisonnement seul, 9 cas raisonnés, aucun mesuré. Aucune nouvelle erreur, aucune surprise.
+- Mode : hybrid (fonctions pures et enregistreur mesurés, page diagnostic raisonnée)
+- Avant : `84cb9e9` ; après : `64392a5` (`64392a54852df74e8bec5135a8850b03f5410c79`)
+- Mesure : `node --test` (Node 26.13.0) sur deux copies `git archive` dans le scratchpad, sondes sans assertion, mêmes entrées des deux côtés ; 4 sondes, 4 réussies, des deux côtés
+- Hors périmètre : `visual-tests/_results/run.json`, modifié dans l'arbre de travail mais non commité
 
-## u01 · install.readyStatus + main.boot (message d'état) : behavior-changed
-- **identical** (high) : page contrôlée par le service worker, modèle conservé (missingBytes 0).
-  - Avant : « Prête, hors connexion. », avis masqué.
-  - Après : « Prête, hors connexion. », avis masqué.
-  - Témoin positif de #6 inchangé ; vu par le test e2e hors-connexion.
-- **output-changed** (high) : page contrôlée, stockage du modèle refusé (missingBytes > 0).
-  - Avant : « Prête, hors connexion. » et avis « Hors connexion, l'app ne s'ouvrira pas » en même temps.
-  - Après : « Prête pour cette séance. Connexion nécessaire au prochain démarrage. », avis affiché, cohérent.
-  - Correctif voulu par #19 ; vu par le test e2e premier-lancement (PLAIN, stockage refusé).
-- **output-changed** (medium) : modelStatus() rejeté (manifeste illisible) ou page non contrôlée (premier passage avant clients.claim).
-  - Avant : rejet : « Prête, hors connexion. » si contrôlée ; non contrôlée : « Prête. ».
-  - Après : « Prête. », avis masqué.
-  - Ne promet plus rien quand la preuve manque. Le câblage du rejet vers null n'a pas de test (seul readyStatus est testé).
+| Unité | Verdict | Mesuré | Raisonné |
+|---|---|---|---|
+| u01 `Recording.stamped` (src/recorder.ts) | behavior-changed | 3 | 0 |
+| u02 `piecesTraceReport` (src/trace.ts) | behavior-changed | 3 | 0 |
+| u03 `boot` / `showTrace` (src/diagnostic.ts) | behavior-changed | 0 | 3 |
 
-## u02 · Recording : écritures de tranche et de fiche (flush, save, writePiece) : behavior-changed
-- **cost-changed** (medium) : enregistrement d'une heure au premier plan, une tranche toutes les 5 s.
-  - Avant : fiche sans journal.
-  - Après : fiche avec trace[] croissante (environ 720 entrées par heure, plafond 5000 par morceau).
-  - Rejoint r1-z01-003 et la réserve I6 de Fable.
-- **output-changed** (medium) : passage à l'arrière-plan pendant l'enregistrement, sans fin engagée.
-  - Avant : rien n'est écrit au départ ; l'audio en attente (jusqu'à 5 s) attend la tranche suivante.
-  - Après : marque hidden, puis écriture de la fiche via la file writes ; l'audio en attente n'est pas vidé et le texte n'est pas synchronisé.
-  - Effet nouveau sur le parcours d'enregistrement : une écriture au moment où iOS rend IndexedDB fragile. Rejoint M1 (Fable) et r1-z01-006.
-- **output-changed** (medium) : arrêt avec rattrapage (end).
-  - Avant : fiche finale sans journal.
-  - Après : chaque écriture du rattrapage ajoute une entrée « save » ; les écouteurs de page sont retirés dans le finally ; les événements notés après la dernière écriture sont perdus.
-  - Base de I1 et I2 (Fable) et de r1-z01-001 : le résumé confond rattrapage et direct.
+Aucune nouvelle erreur. Aucune surprise : aucune mesure ne contredit le raisonnement.
 
-## u03 · sessionBytes (espace occupé affiché) : behavior-changed
-- **output-changed** (medium) : séance d'une heure enregistrée avec cette version.
-  - Avant : taille = audio + JSON de la séance.
-  - Après : taille plus grande d'environ 50 Ko par heure (estimation).
-  - Après « supprimer l'audio », le journal reste et continue d'être compté comme du texte. Rejoint r1-z01-008.
+## Mesuré
 
-## u04 · diagnostic.boot + showTrace : behavior-changed
-- **latency-changed** (medium) : ouverture de diagnostic.html avec des séances enregistrées.
-  - Avant : environnement puis chargement du moteur.
-  - Après : journal de la séance la plus récente, puis environnement et moteur.
-  - Si IndexedDB ne répond pas, la page reste sur « Démarrage… » (non reproduit). Rejoint r1-z02-001 et M4.
-- **output-changed** (high) : aucune séance avec journal.
-  - Avant : pas de section.
-  - Après : « Aucun enregistrement avec journal d'essai sur cet appareil… ».
-  - Attendu.
+### u01 : plafond du journal d'essai
 
-## Non couvert
+| Seed | Entrée | Avant | Après | Delta |
+|---|---|---|---|---|
+| 2 | journal à 4999 ; une tranche part avec la dernière place ; un repère `mute` est noté pendant l'écriture | mémoire 5001 `[mute, save]` ; stockage final 5001 | mémoire 5000 `[unmute, mute]` ; stockage final 5000 `[unmute, mute]` | output-changed |
+| 1 | tranche écrite loin du plafond | 2/2, puis 4/4 après l'arrêt | identique | identical |
+| 3 | journal plein, `stamp` rend null | 5000/5000 | identique | identical |
 
-- Comportement réel d'iOS et d'Android (ordre ended/visible, émission de visibilitychange au verrouillage, gel puis reprise du flot audio) : non simulable par lecture.
-- Coût réel des écritures recopiant le journal sur téléphone : estimé, non mesuré.
-- catchup.ts : seulement lu sur la partie qui touche les fiches (zone z01).
+À juger : le plafond tient, mais au plafond le journal final perd l'entrée `save` de la dernière écriture réussie, remplacée par le repère. Juste après cette écriture, le stockage contient `[unmute, save]` et la mémoire `[unmute, mute]` ; l'écriture suivante aligne le stockage sur la mémoire. Le cas n'arrive qu'à 5000 événements.
+
+Pour rejouer : `node --test tests/unit/sonde-enregistreur.test.ts` dans chaque arbre.
+
+### u02 : titres « Morceau i sur N »
+
+| Seed | Entrée | Avant (réplique inline) | Après | Delta |
+|---|---|---|---|---|
+| 2 | [sans trace, avec journal, trace vide] | 7 lignes, un seul titre « Morceau 1 sur 1 » | 9 lignes : « 1 sur 3 : sans journal… », « 2 sur 3 », « 3 sur 3 : sans journal… » | output-changed |
+| 1 | 2 morceaux avec journal | 14 lignes, « 1 sur 2 », « 2 sur 2 » | identique | identical |
+| 3 | aucun morceau | 0 ligne | 0 ligne | identical |
+
+La colonne « Avant » est mesurée sur une réplique exacte de l'expression de `showTrace` à `84cb9e9`, car `piecesTraceReport` n'existe pas à cette révision. Le seed 3 ne peut pas être atteint depuis la page : `showTrace` ne retient qu'une séance dont au moins un morceau a un journal.
+
+Pour rejouer : `node --test tests/unit/sonde-trace.test.ts`.
+
+## Raisonné (confiance haute)
+
+### u03 : démarrage de diagnostic.html
+
+| Seed | Entrée | Avant | Après | Delta |
+|---|---|---|---|---|
+| 2 | ouverture IndexedDB bloquée, ou `listSessions` rejette | blocage : page figée, ni environnement ni moteur | moteur prêt, environnement affiché, journal sur « Lecture du journal… » ; en cas de rejet, « Journal illisible : … » | now-recovers |
+| 1 | séance tracée, lecture rapide | lecture puis moteur, en série ; champ vide pendant la lecture | « Lecture du journal… », puis le rapport ; moteur chargé en parallèle | latency-changed |
+| 3 | aucune séance | « Aucun enregistrement… » | bref libellé d'attente, puis le même message | latency-changed |
+
+Aucune promesse rejetée sans gestionnaire : le `void showTrace()` est sûr, car tout le corps asynchrone est dans le `try`. Aucun délai d'abandon : si le blocage est permanent, le libellé d'attente reste affiché indéfiniment. Le test e2e ajouté couvre le seed 2, mais il n'a pas été exécuté ici, conformément à la consigne.
+
+## Ponts
+
+- `impacted_ui_routes` : `/diagnostic.html` (medium).
+- Non couvert : la page réelle (DOM, IndexedDB, modèle), l'effet de la perte de l'entrée `save` sur `summarizeTrace` et la latence réelle sur téléphone.

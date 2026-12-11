@@ -1,326 +1,179 @@
 {
   "repo": "oui-dire",
-  "timestamp": "2026-12-11T12:49:18+00:00",
-  "mode": "reason",
-  "base_ref": "e3f8f88",
-  "head_ref": "de6e794d29440196f79941f178941e4f1af82edd",
+  "timestamp": "2026-12-11T15:00:00+01:00",
+  "mode": "hybrid",
+  "base_ref": "84cb9e9",
+  "head_ref": "64392a54852df74e8bec5135a8850b03f5410c79",
   "summary": {
-    "units_checked": 4,
-    "behavior_changes": 4,
+    "units_checked": 3,
+    "behavior_changes": 3,
     "new_errors": 0,
     "surprises": 0,
-    "evidence_mix": {
-      "reasoned": 9,
-      "measured": 0
-    },
-    "by_verdict": {
-      "unchanged": 0,
-      "behavior-changed": 4,
-      "new-error": 0
-    }
+    "evidence_mix": { "reasoned": 3, "measured": 6 },
+    "by_verdict": { "unchanged": 0, "behavior-changed": 3, "new-error": 0 }
   },
   "units": [
     {
       "id": "u01",
       "kind": "function",
-      "ref": "install.readyStatus + main.boot (message d'état)",
-      "file": "src/install.ts, src/main.ts:1189-1207",
+      "ref": "Recording.stamped (src/recorder.ts)",
+      "file": "src/recorder.ts",
       "verdict": "behavior-changed",
-      "impacted_backend": {
-        "endpoint": "accueil : message d'état après chargement du moteur",
-        "reason": "le message dépend désormais aussi de la conservation du modèle",
-        "severity": "low"
-      },
+      "impacted_backend": { "endpoint": "Recording : journal d'essai (piece.trace) en mémoire et dans IndexedDB", "reason": "stamped refuse désormais l'entrée save quand le journal est plein ; au plafond, la dernière place garde le repère et non l'écriture réussie", "severity": "low" },
       "actions": [
         {
           "seed": 1,
-          "input_summary": "page contrôlée par le service worker, modèle conservé (missingBytes 0)",
-          "evidence": "reasoned",
+          "input_summary": "nominal : enregistrement neuf, une tranche de 5 s de silence écrite loin du plafond, puis arrêt",
+          "evidence": "measured",
           "confidence": "high",
-          "assumptions": [
-            "modelStatus() se résout"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "« Prête, hors connexion. », avis masqué",
-            "effects": "aucun"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "« Prête, hors connexion. », avis masqué",
-            "effects": "aucun"
-          },
+          "assumptions": ["doublures tests/unit/doublures-enregistreur.ts (identiques aux deux révisions)", "MAX_TRACE_EVENTS = 5000 mesuré"],
+          "before": { "outcome": "ok", "output": "mémoire 2 [start, save] / stockage 2 après la tranche ; 4 / 4 après arrêt [.., stop, save]", "effects": "1 écriture de tranche + écritures d'arrêt" },
+          "after": { "outcome": "ok", "output": "identique : mémoire 2 / stockage 2, puis 4 / 4 [.., stop, save]", "effects": "identiques" },
           "delta": "identical",
           "surprise": false,
-          "observation": "Témoin positif de #6 inchangé ; vu par le test e2e hors-connexion."
+          "observation": "Loin du plafond, la condition ajoutée est toujours vraie : aucun changement."
         },
         {
           "seed": 2,
-          "input_summary": "page contrôlée, stockage du modèle refusé (missingBytes > 0)",
-          "evidence": "reasoned",
+          "input_summary": "limite : journal à 4999 entrées, une tranche part avec la dernière place (écriture bloquée), un repère mute est noté pendant l'écriture, puis l'écriture aboutit et l'enregistrement s'arrête",
+          "evidence": "measured",
           "confidence": "high",
-          "assumptions": [
-            "modelStatus() se résout avec missingBytes > 0"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "« Prête, hors connexion. » et avis « Hors connexion, l'app ne s'ouvrira pas » en même temps",
-            "effects": "aucun"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "« Prête pour cette séance. Connexion nécessaire au prochain démarrage. », avis affiché, cohérent",
-            "effects": "aucun"
-          },
+          "assumptions": ["même scénario que le test ajouté en 64392a5, rejoué sur les deux arbres sans assertion"],
+          "before": { "outcome": "ok", "output": "écriture aboutie : mémoire 5001 [mute, save], stockage 5000 [unmute, save] ; après arrêt : mémoire 5001, stockage 5001 [mute, save]", "effects": "plafond dépassé d'une entrée, en mémoire puis dans le stockage" },
+          "after": { "outcome": "ok", "output": "écriture aboutie : mémoire 5000 [unmute, mute], stockage 5000 [unmute, save] ; après arrêt : mémoire 5000, stockage 5000 [unmute, mute]", "effects": "plafond tenu ; l'entrée save de l'écriture réussie, présente un temps dans le stockage, est remplacée par le repère mute à l'écriture suivante" },
           "delta": "output-changed",
           "surprise": false,
-          "observation": "Correctif voulu par #19 ; vu par le test e2e premier-lancement (PLAIN, stockage refusé)."
+          "observation": "Correctif conforme à son intention (plafond tenu). Effet de bord à juger : au plafond, le journal final perd la preuve de la dernière écriture réussie (save) au profit du repère, et mémoire et stockage divergent en contenu entre deux écritures. Le résumé (summarizeTrace) compterait une écriture de moins dans une absence qui toucherait ce cas. Ne se produit qu'à 5000 événements."
         },
         {
           "seed": 3,
-          "input_summary": "modelStatus() rejeté (manifeste illisible) ou page non contrôlée (premier passage avant clients.claim)",
-          "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "clients.claim() peut arriver après la lecture de controller"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "rejet : « Prête, hors connexion. » si contrôlée ; non contrôlée : « Prête. »",
-            "effects": "aucun"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "« Prête. », avis masqué",
-            "effects": "aucun"
-          },
-          "delta": "output-changed",
+          "input_summary": "vide/bord : journal déjà à 5000 entrées, une tranche part (stamp rend null), puis arrêt",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": ["entry null : stamped est appelé sans entrée"],
+          "before": { "outcome": "ok", "output": "mémoire 5000 / stockage 5000 [unmute, mute], inchangé après arrêt", "effects": "aucune entrée ajoutée" },
+          "after": { "outcome": "ok", "output": "identique", "effects": "identique (le ??= est maintenant exécuté sans condition, sans effet ici : le constructeur pose déjà trace = [])" },
+          "delta": "identical",
           "surprise": false,
-          "observation": "Ne promet plus rien quand la preuve manque. Le câblage du rejet vers null n'a pas de test (seul readyStatus est testé)."
+          "observation": "Entrée nulle ou journal plein : comportement inchangé."
         }
       ]
     },
     {
       "id": "u02",
-      "kind": "pipeline-stage",
-      "ref": "Recording : écritures de tranche et de fiche (flush, save, writePiece)",
-      "file": "src/recorder.ts",
+      "kind": "function",
+      "ref": "piecesTraceReport (src/trace.ts), remplaçant l'expression inline de showTrace",
+      "file": "src/trace.ts",
       "verdict": "behavior-changed",
-      "impacted_backend": {
-        "endpoint": "IndexedDB : fiche du morceau (pieces)",
-        "reason": "chaque écriture porte le journal ; une écriture de plus à chaque départ",
-        "severity": "medium"
-      },
+      "impacted_backend": { "endpoint": "Rapport texte du journal d'essai (page diagnostic.html, champ #trace-report)", "reason": "les morceaux sans journal sont désormais listés et numérotés à leur rang dans la séance", "severity": "low" },
       "actions": [
         {
           "seed": 1,
-          "input_summary": "enregistrement d'une heure au premier plan, une tranche toutes les 5 s",
-          "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "environ 720 écritures de tranche par heure",
-            "chaque entrée « save » fait environ 80 octets en JSON"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "fiche sans journal",
-            "effects": "saveSlice + savePiece par tranche"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "fiche avec trace[] croissante (environ 720 entrées par heure, plafond 5000 par morceau)",
-            "effects": "mêmes écritures, mais chaque savePiece recopie tout le journal : taille écrite croissante, coût cumulé quadratique (estimation, non mesurée)"
-          },
-          "delta": "cost-changed",
+          "input_summary": "nominal : 2 morceaux avec journal [start, save]",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": ["avant = réplique exacte de l'expression inline de showTrace à 84cb9e9 (filter puis flatMap) appliquée au traceReport de l'arbre avant ; piecesTraceReport n'existe pas à 84cb9e9"],
+          "before": { "outcome": "ok", "output": "14 lignes ; titres « Morceau 1 sur 2 », « Morceau 2 sur 2 »", "effects": "aucun" },
+          "after": { "outcome": "ok", "output": "14 lignes ; titres identiques", "effects": "aucun" },
+          "delta": "identical",
           "surprise": false,
-          "observation": "Rejoint r1-z01-003 et la réserve I6 de Fable."
+          "observation": "Tous les morceaux ont un journal : sortie identique."
         },
         {
           "seed": 2,
-          "input_summary": "passage à l'arrière-plan pendant l'enregistrement, sans fin engagée",
-          "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "visibilitychange émis par le navigateur avant la suspension"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "rien n'est écrit au départ ; l'audio en attente (jusqu'à 5 s) attend la tranche suivante",
-            "effects": "aucune écriture"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "marque hidden, puis écriture de la fiche via la file writes ; l'audio en attente n'est pas vidé et le texte n'est pas synchronisé",
-            "effects": "une écriture IndexedDB de plus par départ ; un refus affiche l'alerte de sauvegarde"
-          },
+          "input_summary": "limite : [morceau sans trace, morceau avec journal, morceau avec trace = []]",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": ["même réplique avant que seed 1"],
+          "before": { "outcome": "ok", "output": "7 lignes ; un seul titre « Morceau 1 sur 1 » (le 2e morceau de la séance, renuméroté ; les deux autres absents)", "effects": "aucun" },
+          "after": { "outcome": "ok", "output": "9 lignes ; « Morceau 1 sur 3 : sans journal d'essai (…) », « Morceau 2 sur 3 », « Morceau 3 sur 3 : sans journal d'essai (…) »", "effects": "aucun" },
           "delta": "output-changed",
           "surprise": false,
-          "observation": "Effet nouveau sur le parcours d'enregistrement : une écriture au moment où iOS rend IndexedDB fragile. Rejoint M1 (Fable) et r1-z01-006."
+          "observation": "Changement voulu par la relecture : rang réel dans la séance, morceaux sans journal signalés (+1 ligne par morceau sans journal). trace absente et trace vide sont traités pareil."
         },
         {
           "seed": 3,
-          "input_summary": "arrêt avec rattrapage (end)",
-          "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "le rattrapage écrit plusieurs fois après live.stop()"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "fiche finale sans journal",
-            "effects": "écritures du rattrapage"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "chaque écriture du rattrapage ajoute une entrée « save » ; les écouteurs de page sont retirés dans le finally ; les événements notés après la dernière écriture sont perdus",
-            "effects": "mêmes écritures, journal plus long"
-          },
-          "delta": "output-changed",
+          "input_summary": "vide : aucun morceau",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": ["entrée inatteignable depuis showTrace, qui ne retient qu'une séance dont au moins un morceau a un journal (latest > 0)"],
+          "before": { "outcome": "ok", "output": "0 ligne", "effects": "aucun" },
+          "after": { "outcome": "ok", "output": "0 ligne", "effects": "aucun" },
+          "delta": "identical",
           "surprise": false,
-          "observation": "Base de I1 et I2 (Fable) et de r1-z01-001 : le résumé confond rattrapage et direct."
+          "observation": "Pas d'erreur ni de titre sur liste vide."
         }
       ]
     },
     {
       "id": "u03",
       "kind": "function",
-      "ref": "sessionBytes (espace occupé affiché)",
-      "file": "src/sessions.ts:75",
+      "ref": "boot / showTrace (src/diagnostic.ts)",
+      "file": "src/diagnostic.ts",
       "verdict": "behavior-changed",
-      "impacted_backend": {
-        "endpoint": "accueil et séance : « Espace occupé », « Cette séance occupe »",
-        "reason": "le journal compte dans la taille affichée et n'est jamais purgé",
-        "severity": "low"
-      },
+      "impacted_backend": { "endpoint": "diagnostic.html : démarrage de la page (lecture IndexedDB, environnement, chargement du modèle)", "reason": "la lecture du journal n'est plus attendue : environnement et moteur démarrent sans elle ; libellé d'attente « Lecture du journal… »", "severity": "medium" },
       "actions": [
         {
           "seed": 1,
-          "input_summary": "séance d'une heure enregistrée avec cette version",
+          "input_summary": "nominal : stockage avec une séance tracée, lecture IndexedDB rapide, modèle disponible",
           "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "JSON.stringify de la séance inclut piece.trace"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "taille = audio + JSON de la séance",
-            "effects": "aucun"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "taille plus grande d'environ 50 Ko par heure (estimation)",
-            "effects": "aucun"
-          },
-          "delta": "output-changed",
-          "surprise": false,
-          "observation": "Après « supprimer l'audio », le journal reste et continue d'être compté comme du texte. Rejoint r1-z01-008."
-        }
-      ]
-    },
-    {
-      "id": "u04",
-      "kind": "function",
-      "ref": "diagnostic.boot + showTrace",
-      "file": "src/diagnostic.ts:101-127",
-      "verdict": "behavior-changed",
-      "impacted_backend": {
-        "endpoint": "page diagnostic.html",
-        "reason": "la lecture des séances précède le diagnostic du moteur",
-        "severity": "medium"
-      },
-      "actions": [
-        {
-          "seed": 1,
-          "input_summary": "ouverture de diagnostic.html avec des séances enregistrées",
-          "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "listSessions() migre et réécrit les fiches anciennes"
-          ],
-          "before": {
-            "outcome": "ok",
-            "output": "environnement puis chargement du moteur",
-            "effects": "aucune écriture dans les séances"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "journal de la séance la plus récente, puis environnement et moteur",
-            "effects": "lecture de toutes les séances ; réécriture possible par migration"
-          },
+          "confidence": "high",
+          "assumptions": ["listSessions résout avant la fin de loadModel", "ensureIsolation ne recharge pas la page"],
+          "before": { "outcome": "ok", "output": "#trace-report vide pendant la lecture, puis rapport ; showEnvironment et « Chargement du modèle… » seulement après la lecture complète", "effects": "lecture IDB puis chargement du modèle, en série" },
+          "after": { "outcome": "ok", "output": "#trace-report = « Lecture du journal… » aussitôt, puis rapport (morceaux via piecesTraceReport, cf. u02) ; environnement et chargement du modèle lancés sans attendre", "effects": "lecture IDB et chargement du modèle en parallèle" },
           "delta": "latency-changed",
           "surprise": false,
-          "observation": "Si IndexedDB ne répond pas, la page reste sur « Démarrage… » (non reproduit). Rejoint r1-z02-001 et M4."
+          "observation": "Le moteur démarre plus tôt d'une durée égale à la lecture du stockage. Les deux tâches écrivent dans des éléments distincts (#trace-report contre status/diag-*) : pas de course sur un même champ."
         },
         {
           "seed": 2,
-          "input_summary": "aucune séance avec journal",
+          "input_summary": "limite : ouverture de la base « oui-dire » bloquée indéfiniment (onglet concurrent, upgrade bloqué), ou listSessions rejette",
           "evidence": "reasoned",
           "confidence": "high",
-          "assumptions": [],
-          "before": {
-            "outcome": "ok",
-            "output": "pas de section",
-            "effects": "aucun"
-          },
-          "after": {
-            "outcome": "ok",
-            "output": "« Aucun enregistrement avec journal d'essai sur cet appareil… »",
-            "effects": "lecture des séances"
-          },
-          "delta": "output-changed",
+          "assumptions": ["le blocage ne touche que la base des séances, pas le cache du modèle", "scénario couvert par le test e2e ajouté en 64392a5, non exécuté ici (consigne : pas de Playwright)"],
+          "before": { "outcome": "ok", "output": "blocage : page figée, ni environnement ni moteur, champ du journal vide. Rejet : « Journal illisible : … » puis démarrage normal", "effects": "le diagnostic du moteur est pris en otage par le stockage" },
+          "after": { "outcome": "ok", "output": "blocage : moteur prêt (« Prêt pour la mesure »), environnement affiché, journal reste « Lecture du journal… ». Rejet : « Journal illisible : … », moteur indépendant", "effects": "aucune promesse rejetée non gérée : tout le corps asynchrone de showTrace est dans le try ; la seule instruction hors try est une affectation à un élément déjà résolu au chargement" },
+          "delta": "now-recovers",
           "surprise": false,
-          "observation": "Attendu."
+          "observation": "Cas visé par la relecture. Aucun délai d'abandon : un blocage permanent laisse « Lecture du journal… » sans fin, sans message d'échec."
+        },
+        {
+          "seed": 3,
+          "input_summary": "vide : aucune séance (ou aucune séance avec journal) sur l'appareil",
+          "evidence": "reasoned",
+          "confidence": "high",
+          "assumptions": ["listSessions rend { sessions: [] }"],
+          "before": { "outcome": "ok", "output": "« Aucun enregistrement avec journal d'essai sur cet appareil. … »", "effects": "lecture IDB puis moteur" },
+          "after": { "outcome": "ok", "output": "bref « Lecture du journal… », puis même message « Aucun enregistrement … »", "effects": "lecture IDB et moteur en parallèle" },
+          "delta": "latency-changed",
+          "surprise": false,
+          "observation": "Message final identique ; seul l'état intermédiaire et l'ordre de démarrage changent."
         }
       ]
     }
   ],
   "impacted_backend": [
-    {
-      "endpoint": "accueil : message d'état après chargement du moteur",
-      "reason": "le message dépend désormais aussi de la conservation du modèle",
-      "severity": "low"
-    },
-    {
-      "endpoint": "IndexedDB : fiche du morceau (pieces)",
-      "reason": "chaque écriture porte le journal ; une écriture de plus à chaque départ",
-      "severity": "medium"
-    },
-    {
-      "endpoint": "accueil et séance : « Espace occupé », « Cette séance occupe »",
-      "reason": "le journal compte dans la taille affichée et n'est jamais purgé",
-      "severity": "low"
-    },
-    {
-      "endpoint": "page diagnostic.html",
-      "reason": "la lecture des séances précède le diagnostic du moteur",
-      "severity": "medium"
-    }
+    { "endpoint": "diagnostic.html : démarrage de la page (lecture IndexedDB, environnement, chargement du modèle)", "reason": "lecture du journal non attendue ; libellé d'attente", "severity": "medium" },
+    { "endpoint": "Rapport texte du journal d'essai (page diagnostic.html, champ #trace-report)", "reason": "morceaux sans journal listés, rang réel « Morceau i sur N »", "severity": "low" },
+    { "endpoint": "Recording : journal d'essai (piece.trace) en mémoire et dans IndexedDB", "reason": "plafond de 5000 tenu ; au plafond, la dernière entrée save cède la place au repère", "severity": "low" }
   ],
   "impacted_ui_routes": [
-    {
-      "route": "/",
-      "reason": "message d'état #19 ; espace occupé grossi par le journal",
-      "severity": "low"
-    },
-    {
-      "route": "/diagnostic.html",
-      "reason": "nouvelle section Essai en arrière-plan ; ordre de démarrage modifié",
-      "severity": "medium"
-    }
+    { "route": "/diagnostic.html", "reason": "libellé « Lecture du journal… », moteur et environnement sans attente du stockage, titres « Morceau i sur N » et morceaux sans journal signalés dans #trace-report", "severity": "medium" }
   ],
   "skipped": [
-    {
-      "file": "docs/, CHANGELOG.md, GLOSSARY.md, docs/preuves/*.png",
-      "reason": "documentation et captures, sans unité exécutable"
-    },
-    {
-      "file": "tests/",
-      "reason": "tests, couverts par l'audit de code (zones z03, z04)"
-    }
+    { "file": "CHANGELOG.md", "reason": "documentation, non exécutable" },
+    { "file": "docs/fonctionnement.md", "reason": "documentation, non exécutable" },
+    { "file": "docs/protocoles/arriere-plan-telephone.md", "reason": "documentation, non exécutable" },
+    { "file": "tests/e2e/diagnostic.spec.ts", "reason": "test ajouté, pas une unité de production ; non exécuté (consigne : pas de Playwright)" },
+    { "file": "tests/unit/enregistreur.test.ts", "reason": "test ajouté ; son scénario est rejoué par la sonde u01 seed 2" },
+    { "file": "tests/unit/journal-essai.test.ts", "reason": "test ajouté ; son entrée est rejouée par la sonde u02 seed 2" },
+    { "file": "visual-tests/_results/*", "reason": "artefacts de revue ShipGuard, non exécutables" },
+    { "file": "visual-tests/_results/run.json", "reason": "modification non commitée présente dans l'arbre de travail, hors du diff 84cb9e9..64392a5 ; ignorée" }
   ],
   "uncovered": [
-    "Comportement réel d'iOS et d'Android (ordre ended/visible, émission de visibilitychange au verrouillage, gel puis reprise du flot audio) : non simulable par lecture.",
-    "Coût réel des écritures recopiant le journal sur téléphone : estimé, non mesuré.",
-    "catchup.ts : seulement lu sur la partie qui touche les fiches (zone z01)."
+    "boot/showTrace (src/diagnostic.ts) : non mesuré, la page exige DOM, IndexedDB et le modèle ; le test e2e ajouté en 64392a5 couvre le seed 2 mais n'a pas été exécuté ici",
+    "u02 avant : mesuré sur une réplique de l'expression inline de showTrace à 84cb9e9, pas sur showTrace lui-même",
+    "Effet sur summarizeTrace (comptes d'écritures pendant une absence) de la perte de la dernière entrée save au plafond : déduit, non mesuré",
+    "Charge concurrente lecture IndexedDB + chargement du modèle sur téléphone (latence réelle, mémoire) : non mesurée"
   ]
 }

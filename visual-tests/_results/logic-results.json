@@ -1,24 +1,19 @@
 {
   "schema_version": "1.0",
   "repo": "oui-dire",
-  "timestamp": "2026-12-11T12:52:58+00:00",
+  "timestamp": "2026-12-11T16:45:00Z",
   "scope": {
     "type": "diff",
-    "value": "e3f8f88",
+    "value": "84cb9e9...64392a5",
     "files": [
-      "app/diagnostic.html",
+      "src/recorder.ts",
+      "src/trace.ts",
+      "src/diagnostic.ts",
       "docs/fonctionnement.md",
       "docs/protocoles/arriere-plan-telephone.md",
-      "src/catchup.ts",
-      "src/diagnostic.ts",
-      "src/install.ts",
-      "src/main.ts",
-      "src/recorder.ts",
-      "src/sessions.ts",
-      "src/store.ts",
-      "src/trace.ts",
-      "tests/e2e/diagnostic.spec.ts",
-      "tests/unit/journal-essai.test.ts"
+      "tests/unit/enregistreur.test.ts",
+      "tests/unit/journal-essai.test.ts",
+      "tests/e2e/diagnostic.spec.ts"
     ]
   },
   "mode": "hybrid",
@@ -26,298 +21,228 @@
   "status": "completed",
   "summary": {
     "candidates_checked": 3,
-    "obligations_checked": 34,
-    "confirmed_violations": 9,
-    "risks": 5,
-    "contract_conflicts": 5,
-    "questions": 9,
-    "uncovered": 8,
+    "obligations_checked": 13,
+    "confirmed_violations": 3,
+    "risks": 3,
+    "contract_conflicts": 0,
+    "questions": 3,
+    "uncovered": 4,
     "by_severity": {
       "critical": 0,
       "high": 0,
-      "medium": 5,
-      "low": 9
+      "medium": 1,
+      "low": 5
     },
     "evidence_mix": {
-      "reasoned": 4,
-      "measured": 10
+      "reasoned": 0,
+      "measured": 6
     }
   },
   "candidates": [
     {
       "id": "p01",
       "kind": "procedure",
-      "name": "trial journal recording",
+      "name": "journal d'essai : écritures ordonnées avec plafond (note, stamp, stamped, write, flush, writePiece, end)",
       "files": [
         "src/recorder.ts",
-        "src/trace.ts",
-        "src/sessions.ts",
-        "src/store.ts",
-        "src/catchup.ts"
+        "src/trace.ts"
       ],
       "model": {
         "inputs": [
-          "visibilitychange (hidden/visible)",
-          "freeze",
-          "resume",
-          "track mute/unmute/ended",
-          "watchdog stalled",
-          "cut()",
-          "flush() slice write",
-          "save()/writePiece() text write",
-          "stop()/end() catch-up onLive saves",
-          "storage success/refusal/stall"
+          "événements page et micro",
+          "tranches d'audio",
+          "arrêt"
         ],
         "states": [
-          "constructed (trace=[])",
-          "ready (after initial savePiece, trace still [] in storage)",
-          "listening (watchPage on)",
-          "ending (catch-up, listeners still on)",
-          "final save drained",
-          "closed (listeners off, note/stamp/stamped blocked)"
+          "prêt",
+          "arrêt engagé (ending)",
+          "clos (closed, verrou rendu)"
         ],
         "effects": [
-          "in-memory piece.trace push (note, stamped after commit)",
-          "storage copy = in-memory trace + save entry (stamp at departure)",
-          "writes serialized on this.writes",
-          "summary (trace.ts) sorts by t and attributes saves to absences by departure time"
+          "note : repère en mémoire",
+          "stamp : entrée save dans la copie écrite",
+          "saveSlice/savePiece : fiche stockée",
+          "stamped : entrée en mémoire après réussite"
         ]
       },
       "obligations": [
         {
           "id": "o01",
-          "statement": "Chaque passage à l'arrière-plan ou retour est noté (visibilitychange)",
+          "statement": "L'entrée d'une écriture est mise dans la copie écrite : le stockage la garde si et seulement si l'écriture réussit.",
           "source": {
             "file": "docs/fonctionnement.md",
-            "line": 155
+            "line": 161
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o02",
-          "statement": "Page gelée ou relancée (freeze, resume) notée",
+          "statement": "Journal stocké dans la fiche du morceau, 5 000 entrées au plus, troncature signalée.",
           "source": {
             "file": "docs/fonctionnement.md",
-            "line": 156
+            "line": 163
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o03",
-          "statement": "Micro muet, revenu, coupé et arrêt de l'audio notés",
+          "statement": "L'écriture du départ est marquée (departure) ; le rapport dit « départ écrit » si elle a réussi, « départ non écrit » sinon.",
           "source": {
-            "file": "docs/fonctionnement.md",
-            "line": 157
+            "file": "docs/protocoles/arriere-plan-telephone.md",
+            "line": 63
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o04",
-          "statement": "Chaque écriture réussie de la fiche (tranche, texte seul, fiche finale) est notée ; le stockage garde l'entrée si et seulement si l'écriture réussit",
+          "statement": "Un repère « arrêt » est noté dès que l'arrêt commence ; une absence est dite de durée inconnue seulement sans retour ni arrêt notés (lu par le protocole comme un échec de la version web, l. 75).",
           "source": {
-            "file": "docs/fonctionnement.md",
-            "line": 158
+            "file": "docs/protocoles/arriere-plan-telephone.md",
+            "line": 57
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o05",
-          "statement": "Le départ à l'arrière-plan est écrit aussitôt (tout de suite) pour survivre à un arrêt par le système",
+          "statement": "stamp/stamped : l'entrée « save » entre au journal en mémoire après la réussite ; le plafond tient même si un repère est noté pendant l'écriture.",
           "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 64
+            "file": "src/recorder.ts",
+            "line": 331
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o06",
-          "statement": "Le journal ne contient ni audio ni texte et n'est jamais envoyé",
-          "source": {
-            "file": "docs/fonctionnement.md",
-            "line": 162
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o07",
-          "statement": "5 000 entrées au plus, troncature signalée",
-          "source": {
-            "file": "docs/fonctionnement.md",
-            "line": 162
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o08",
-          "statement": "Le rattrapage ne crédite jamais un essai du direct",
-          "source": {
-            "file": "gh issue 20 (corps, section Proposition)",
-            "line": 0
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o09",
-          "statement": "Énoncés transcrits pendant l'absence = produits après le départ et sauvegardés avant le retour ; sauvegardes faites pendant l'absence",
-          "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 61
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o10",
-          "statement": "Rien n'est noté après l'arrêt ; la fiche finale est notée dans le journal stocké",
+          "statement": "Le plafond tient en mémoire comme dans le stockage (test ajouté, n'affirme que la longueur).",
           "source": {
             "file": "tests/unit/enregistreur.test.ts",
-            "line": 0
-          },
-          "source_kind": "observed-expectation",
-          "confidence": "high"
-        },
-        {
-          "id": "o11",
-          "statement": "Chaque entrée porte l'audio déjà reçu du micro (heard) qui date la parole",
-          "source": {
-            "file": "docs/fonctionnement.md",
-            "line": 160
+            "line": 939
           },
           "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o12",
-          "statement": "Rapport de diagnostic sans aucun mot de la séance",
-          "source": {
-            "file": "tests/e2e/diagnostic.spec.ts",
-            "line": 0
-          },
-          "source_kind": "observed-expectation",
           "confidence": "high"
         }
       ],
       "findings": [
         {
-          "id": "logic-p01-001",
+          "id": "logic-p01-101",
+          "kind": "invariant-violation",
+          "severity": "low",
+          "status": "confirmed",
+          "obligation_id": "o01",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": [
+            "constat déjà mesuré par la relecture précédente : repris ici, pas nouveau ; journal en mémoire à 4 999 entrées"
+          ],
+          "counterexample": "Mémoire à 4 999, une écriture part (copie à 5 000 avec son entrée « save »), un repère est noté pendant l'écriture (mémoire à 5 000), l'écriture réussit : stamped() refuse l'entrée ; l'écriture suivante recopie la mémoire et efface l'entrée du stockage. Une écriture réussie sans entrée stockée.",
+          "trace": [
+            "stamp: copie = mémoire + save (5 000)",
+            "note(): mémoire 5 000",
+            "savePiece/saveSlice OK : stockage garde save",
+            "stamped(): refus (plafond)",
+            "écriture suivante : stamp() rend null, copie = mémoire",
+            "stockage : save effacée"
+          ],
+          "file": "src/recorder.ts",
+          "line": 347,
+          "related_audit_bug_id": null
+        },
+        {
+          "id": "logic-p01-102",
+          "kind": "postcondition-violation",
+          "severity": "low",
+          "status": "confirmed",
+          "obligation_id": "o03",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": [
+            "conséquence de logic-p01-101 ; atteinte seulement au plafond (environ 7 h selon trace.ts:33)"
+          ],
+          "counterexample": "S1 : mémoire à 4 998, hidden (4 999) lance l'écriture du départ ; savePiece retenu ; mute pendant l'écriture (5 000) ; l'écriture du départ réussit : stockage avec 1 entrée departure, mémoire 0. Tranche suivante réussie : stockage 0 entrée departure. summarizeTrace : absence until=none, departureSaved=false ; rapport « départ non écrit ».",
+          "trace": [
+            "hidden noté",
+            "writePiece(true) : copie avec departure",
+            "mute noté pendant savePiece",
+            "stamped refuse",
+            "flush : copie = mémoire",
+            "stocké : departure absent",
+            "rapport : départ non écrit"
+          ],
+          "file": "src/recorder.ts",
+          "line": 347,
+          "related_audit_bug_id": null
+        },
+        {
+          "id": "logic-p01-103",
           "kind": "invariant-violation",
           "severity": "medium",
           "status": "confirmed",
-          "obligation_id": "o08",
-          "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [
-            "Le rattrapage d'arrêt (end() -> live.stop() puis onLive -> save()) relève du « rattrapage » au sens de #20",
-            "Sur iOS, ended peut précéder visible au retour (inconnu déclaré dans le commentaire de livraison)"
-          ],
-          "counterexample": "start, 4 s de parole, hidden, 1,5 s, track ended (avant tout visible) puis stop. Journal stocké : start,hidden,save,save,ended,cut,save,save,save,save. summarizeTrace : absence to=null, saves=5, segmentsSaved=1, audioSaved=5,5 s, away.count=1 (délai 0,021 s). L'unique énoncé a été produit par le rattrapage d'arrêt après ended, pourtant compté comme « transcrit pendant l'absence » et comme délai à l'arrière-plan.",
-          "trace": [
-            "src/recorder.ts:545 note('ended') puis cut()",
-            "src/recorder.ts:421 live.stop() clôt l'énoncé ouvert",
-            "src/recorder.ts:422 flush() + :624 save() à chaque onLive pendant le rattrapage, listeners encore actifs",
-            "src/recorder.ts:455 fiche finale",
-            "src/trace.ts:89-90 end = trace.at(-1) quand pas de visible : toutes les écritures de fin tombent dans l'absence",
-            "src/trace.ts:125 away attribue les énoncés de ces écritures à l'arrière-plan"
-          ],
-          "file": "src/trace.ts",
-          "line": 89,
-          "related": "Recoupe (a) ; ajoute la mesure du crédit d'un énoncé et d'un délai 'arrière-plan' de 0,02 s. Atténuation : le protocole (ligne 68) fait primer « micro coupé / morceau clos », donc la décision reste correcte si cette règle est lue en premier ; le chiffre affiché reste faux. Voir aussi docs/protocoles/arriere-plan-telephone.md:69-70.",
-          "related_audit_bug_id": "r1-z01-001"
-        },
-        {
-          "id": "logic-p01-002",
-          "kind": "ordering-error",
-          "severity": "medium",
-          "status": "confirmed",
-          "obligation_id": "o05",
-          "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [
-            "Une transaction IndexedDB lente ou suspendue au moment du départ (la situation même que l'écriture veut couvrir)"
-          ],
-          "counterexample": "Tranche de 5 s en cours d'écriture et retenue (storage.sliceHold), puis hidden. Après settle : journal stocké vide (pas même 'start'), en mémoire 'start,hidden'. L'écriture du départ n'est partie qu'après la libération de la tranche (start,hidden,save,save). Si le système arrête l'app pendant cette attente, aucune trace du départ ni du démarrage n'est stockée.",
-          "trace": [
-            "src/recorder.ts:287-288 onVisibility -> this.write(writePiece)",
-            "src/recorder.ts:705-706 write() chaîne sur this.writes : l'action attend l'écriture précédente",
-            "src/recorder.ts:391 note('start') n'est stocké qu'à la première écriture estampillée (le savePiece initial porte trace=[])"
-          ],
-          "file": "src/recorder.ts",
-          "line": 288,
-          "related": "Distinct de (c) (milliseconde partagée) : ici l'écriture du départ peut ne jamais partir. Contract conflict associé : « aussitôt » vs file d'écritures sérialisée.",
-          "related_audit_bug_id": null
-        },
-        {
-          "id": "logic-p01-003",
-          "kind": "bounds-error",
-          "severity": "low",
-          "status": "confirmed",
-          "obligation_id": "o07",
-          "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [],
-          "counterexample": "Journal porté à 4 999 entrées, tranche en vol (stamp OK, copie à 5 000), un 'unmute' arrive pendant l'écriture (5 000 en mémoire), la tranche réussit : stamped() pousse sans contrôle -> 5 001 en mémoire ; l'écriture suivante (départ) recopie ce journal : 5 001 entrées stockées (> 5 000 déclarées).",
-          "trace": [
-            "src/recorder.ts:321-323 note() contrôle < MAX",
-            "src/recorder.ts:330-332 stamp() contrôle sur le journal mémoire au départ",
-            "src/recorder.ts:338-339 stamped() pousse sans contrôle",
-            "src/recorder.ts:697-698 writePiece clone this.session, journal mémoire de 5 001 inclus"
-          ],
-          "file": "src/recorder.ts",
-          "line": 339,
-          "related": "Recoupe (f) ; ajoute que le dépassement est persisté. Borne : une seule écriture en vol (file sérialisée), donc au plus MAX+1.",
-          "related_audit_bug_id": "r1-z01-004"
-        },
-        {
-          "id": "logic-p01-004",
-          "kind": "precondition-violation",
-          "severity": "low",
-          "status": "risk",
           "obligation_id": "o01",
           "evidence": "measured",
-          "confidence": "medium",
+          "confidence": "high",
           "assumptions": [
-            "La page peut passer à l'arrière-plan pendant le démarrage (demande du micro, verrou, getSession, premier savePiece) ; le geste initial est au premier plan",
-            "Le passage avant la fin de start() est dans le périmètre du morceau (non tranché par les sources)"
+            "une transaction bloquée au-delà de WRITES_TIMEOUT_MS (30 s) finit par aboutir après la clôture ; le comportement « closed » est antérieur au diff, le diff n'y touche pas"
           ],
-          "counterexample": "visibilityState='hidden' avant la fin de Recording.start(), puis 6 s d'audio, visible, 5 s, stop. Journal : start,save,visible,save,save,save. Aucun 'hidden', absences=0 : le rapport dit « Aucun passage à l'arrière-plan » et le 'visible' orphelin est ignoré (trace.ts:110 close() sans left).",
+          "counterexample": "S2 : tranche A retenue (son entrée est dans sa copie), tranche B en file, stop() ; drainWrites expire (arrêt rejeté, verrou rendu, closed=true) ; A aboutit : stamped refuse (closed) ; B part, stamp() rend null (closed), copie = mémoire sans l'entrée de A. Mesuré : 2 tranches stockées, savedSeconds 10, journal stocké [start, stop], aucune entrée « save ». Deux écritures réussies, zéro entrée.",
           "trace": [
-            "src/recorder.ts:390-392 note('start') et watchPage(true) après les await du démarrage",
-            "aucune lecture de document.visibilityState initial",
-            "src/trace.ts:108-111"
+            "A : stamp OK, saveSlice retenu",
+            "B en file",
+            "end : note(stop), drainWrites expire",
+            "finally : closed=true, release()",
+            "A réussit : stamped refusé",
+            "B : stamp null, copie = mémoire",
+            "stockage : 10 s d'audio, 0 save"
           ],
           "file": "src/recorder.ts",
-          "line": 392,
-          "related": "",
+          "line": 337,
           "related_audit_bug_id": null
         },
         {
-          "id": "logic-p01-005",
-          "kind": "ordering-error",
+          "id": "logic-p01-104",
+          "kind": "postcondition-violation",
           "severity": "low",
           "status": "risk",
-          "obligation_id": "o09",
-          "evidence": "reasoned",
+          "obligation_id": "o04",
+          "evidence": "measured",
           "confidence": "medium",
           "assumptions": [
-            "Sur iOS, une page suspendue peut reprendre une transaction IndexedDB entamée avant la suspension et la terminer au retour"
+            "journal plein avant l'arrêt ; la ligne « Journal tronqué » est bien affichée, le lecteur peut donc corriger de lui-même"
           ],
-          "counterexample": "Une tranche part juste avant ou après hidden, la page est suspendue, la transaction se termine au retour, après visible. L'entrée save porte t=départ (< visible) : elle compte comme sauvegarde et énoncés « sauvegardés avant le retour », et lagAtReturn utilise son transcribed, alors que le stockage ne la contenait pas pendant l'absence.",
+          "counterexample": "S1 suite : stop() demandé, état stocké « done », 5 000 entrées, pas de repère « stop » (refusé au plafond). Rapport : « Absence 1 : durée inconnue … départ non écrit … ni retour ni arrêt notés : l'app a pu être arrêtée par le système ». Le protocole (l. 75) lit « ni retour ni arrêt notés » comme un échec de la version web, alors que l'arrêt a été demandé et a abouti.",
           "trace": [
-            "src/recorder.ts:333 t: Date.now() au départ (stamp)",
-            "src/trace.ts:90 during: save.t <= end.t",
-            "src/trace.ts:94 lastSaveBefore(back.t)"
+            "plafond atteint",
+            "note(stop) refusé",
+            "summarizeTrace : stop absent, until=none",
+            "traceReport : ligne d'absence affirmative à côté de la ligne de troncature"
           ],
           "file": "src/trace.ts",
-          "line": 90,
-          "related": "Variante concrète de (b) côté retour ; (c) en est l'effet symétrique au départ (écriture du départ exclue par '>').",
+          "line": 248,
+          "related_audit_bug_id": null
+        },
+        {
+          "id": "logic-p01-105",
+          "kind": "bounds-error",
+          "severity": "low",
+          "status": "risk",
+          "obligation_id": "o02",
+          "evidence": "measured",
+          "confidence": "high",
+          "assumptions": [
+            "journal complet dont la dernière entrée (écriture finale de l'arrêt) est exactement la 5 000e"
+          ],
+          "counterexample": "P1 : start, 4 997 repères, stop, save final = 5 000 entrées, rien de perdu. summarizeTrace.truncated=true (>=) ; rapport « Journal tronqué à 5000 entrées : la suite du morceau n'est pas notée », et la ligne « clos à la réouverture » serait masquée pour un tel morceau interrompu.",
+          "trace": [
+            "trace.length === MAX_TRACE_EVENTS",
+            "truncated = length >= MAX",
+            "ligne de troncature affichée sans troncature"
+          ],
+          "file": "src/trace.ts",
+          "line": 199,
           "related_audit_bug_id": null
         }
       ]
@@ -325,469 +250,141 @@
     {
       "id": "a01",
       "kind": "algorithm",
-      "name": "trial journal summary",
+      "name": "numérotation des morceaux (piecesTraceReport)",
       "files": [
         "src/trace.ts",
-        "src/diagnostic.ts",
-        "src/recorder.ts",
-        "tests/unit/journal-essai.test.ts",
-        "tests/e2e/diagnostic.spec.ts",
-        "docs/protocoles/arriere-plan-telephone.md",
-        "app/diagnostic.html",
-        "docs/fonctionnement.md"
+        "src/diagnostic.ts"
       ],
       "model": {
         "inputs": [
-          "piece.trace: TraceEvent[] (marks + saves, possiblement non triés)",
-          "piece.segments[].end (secondes d'audio)",
-          "piece.state",
-          "piece.startedAt",
-          "sessions stockées (diagnostic)"
+          "pieces de la séance retenue"
         ],
-        "states": [
-          "au premier plan",
-          "absent (hidden reçu, en attente de visible)",
-          "fin du journal (absence sans retour)",
-          "tronqué (>= 5000 entrées)"
-        ],
+        "states": [],
         "effects": [
-          "Absence[] (seconds, missedAudio, saves, segmentsSaved, audioSaved, lagAtReturn)",
-          "Delays present/away (nearest-rank)",
-          "undated",
-          "missedAudio global",
-          "texte du rapport + données brutes JSON (aucune écriture)"
+          "titre « Morceau i sur N » par rang",
+          "UNTRACED si trace absente ou vide"
         ]
       },
       "obligations": [
         {
           "id": "o01",
-          "statement": "Audio non capté d'une absence = durée de l'absence moins l'audio livré par le micro pendant ce temps",
+          "statement": "Chaque morceau est titré par son rang dans la séance (« Morceau 2 sur 3 »).",
           "source": {
             "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 59
+            "line": 57
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o02",
-          "statement": "Sauvegardes et audio sauvegardé : ceux faits pendant l'absence",
+          "statement": "Un morceau « sans journal d'essai » a été enregistré avant cette version, ou aucune de ses écritures n'a réussi.",
           "source": {
             "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 60
+            "line": 57
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o03",
-          "statement": "Énoncés transcrits pendant l'absence : seulement ceux produits par le moteur après le départ ET sauvegardés avant le retour ; un énoncé acquis avant le départ et écrit après ne compte pas",
+          "statement": "Un morceau « interrompu » sans repère d'arrêt a été clos à la réouverture : le rapport le dit.",
           "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 61
+            "file": "docs/fonctionnement.md",
+            "line": 163
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o04",
-          "statement": "Le rattrapage ne crédite jamais un essai du direct",
+          "statement": "Test : rangs 1, 2, 3 sur 3, morceaux sans journal (trace absente ou vide) signalés, rapport sous son titre.",
           "source": {
-            "file": "gh issue view 20 (body)",
-            "line": 0
+            "file": "tests/unit/journal-essai.test.ts",
+            "line": 282
           },
           "source_kind": "declared",
           "confidence": "high"
-        },
-        {
-          "id": "o05",
-          "statement": "Si aucun texte n'a été enregistré pendant l'absence, c'est un échec même avec un audio complet ; consigner retard médian, 95e percentile et retard au retour",
-          "source": {
-            "file": "gh issue view 20 (body)",
-            "line": 0
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o06",
-          "statement": "Retard du texte au retour = audio reçu pas encore dans le texte sauvegardé quand l'app est revenue",
-          "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 62
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o07",
-          "statement": "Délais parole -> texte sauvegardé, médiane et 95e centile (rang le plus proche), séparés premier plan / arrière-plan ; la parole est datée par l'audio reçu, pas par l'horloge",
-          "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 64
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o08",
-          "statement": "Limite déclarée de l'interpolation : une capture coupée au milieu d'un intervalle déplace la date de la parole de quelques secondes au plus",
-          "source": {
-            "file": "gh issue view 20 (delivery comment de6e794)",
-            "line": 0
-          },
-          "source_kind": "declared",
-          "confidence": "medium"
-        },
-        {
-          "id": "o09",
-          "statement": "Les délais ne partent pas d'une horloge qui aurait couru pendant une capture suspendue",
-          "source": {
-            "file": "src/trace.ts",
-            "line": 7
-          },
-          "source_kind": "observed",
-          "confidence": "medium"
-        },
-        {
-          "id": "o10",
-          "statement": "Énoncés non datés : texte qu'aucune écriture notée ne couvre ; troncature à 5000 entrées signalée",
-          "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 64
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o11",
-          "statement": "Les règles de décision (micro coupé / morceau clos / resté en cours => échec ; audio sauvegardé mais zéro énoncé => direct non qualifié ; énoncés + délais proches du témoin + presque pas d'audio non capté => candidate) doivent pouvoir s'appliquer au résumé sans qu'un essai en échec paraisse réussi",
-          "source": {
-            "file": "docs/protocoles/arriere-plan-telephone.md",
-            "line": 68
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o12",
-          "statement": "Le journal ne contient ni audio ni texte de la réunion, seulement des heures, des durées et des compteurs",
-          "source": {
-            "file": "app/diagnostic.html",
-            "line": 69
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o13",
-          "statement": "Aucun audio, texte ni donnée de réunion dans les diagnostics publiés",
-          "source": {
-            "file": "gh issue view 20 (body)",
-            "line": 0
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o14",
-          "statement": "La page de diagnostic retient la séance dont un morceau a le journal le plus récent (une séance reprise compte à sa reprise)",
-          "source": {
-            "file": "docs/fonctionnement.md",
-            "line": 162
-          },
-          "source_kind": "declared",
-          "confidence": "high"
-        },
-        {
-          "id": "o15",
-          "statement": "Résumé global : audio non capté du premier au dernier événement = durée à l'horloge moins audio reçu du micro",
-          "source": {
-            "file": "src/trace.ts",
-            "line": 48
-          },
-          "source_kind": "observed",
-          "confidence": "medium"
-        },
-        {
-          "id": "o16",
-          "statement": "Le journal par ordre d'heure : une écriture partie avant un événement peut finir après lui (entrée save à t = départ de l'écriture, ajoutée après la réussite)",
-          "source": {
-            "file": "src/trace.ts",
-            "line": 76
-          },
-          "source_kind": "observed",
-          "confidence": "high"
-        },
-        {
-          "id": "o17",
-          "statement": "Compte accordé : 0 et 1 au singulier",
-          "source": {
-            "file": "src/trace.ts",
-            "line": 160
-          },
-          "source_kind": "observed",
-          "confidence": "high"
-        },
-        {
-          "id": "o18",
-          "statement": "Ligne d'état « recording » : l'app a été fermée ou arrêtée par le système sans arrêt demandé",
-          "source": {
-            "file": "src/trace.ts",
-            "line": 155
-          },
-          "source_kind": "observed",
-          "confidence": "medium"
-        },
-        {
-          "id": "o19",
-          "statement": "Test e2e #20 : au moins une sauvegarde faite pendant l'absence (commentaire : au moins une tranche de 5 s)",
-          "source": {
-            "file": "tests/e2e/diagnostic.spec.ts",
-            "line": 59
-          },
-          "source_kind": "declared",
-          "confidence": "medium"
         }
       ],
       "findings": [
         {
-          "id": "logic-a01-001",
-          "kind": "conservation-error",
-          "severity": "medium",
-          "status": "confirmed",
-          "obligation_id": "o04",
-          "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [
-            "le micro est coupé (ended/cut) pendant l'absence ou au retour avant l'événement visible ; l'ordre réel ended/visible sur iOS est déclaré inconnu dans le commentaire de livraison"
-          ],
-          "counterexample": "M3' : hidden à 6 s (1 énoncé), capture suspendue, au retour ended+cut à 40 s, rattrapage de l'arrêt sauvegarde l'énoncé 2 à 41,5 s, visible noté à 41,6 s. Sortie : absence saves=3, segmentsSaved=1, audioSaved=1 ; away {count:1, median:35,7, p95:35,7}. M2 (coupure pendant l'absence, visible jamais noté car closed) : segmentsSaved=2, away médiane 12,5 s, 5 sauvegardes.",
-          "trace": [
-            "cut() -> interrupt() -> end('interrupted') -> live.stop + flush + onLive -> save() pendant l'arrière-plan",
-            "summarizeTrace: during = saves t in ]hidden, visible ou dernier événement] inclut les écritures du rattrapage",
-            "segmentsSaved = last.segments - start.segments compte les énoncés du rattrapage ; classification away l.125 aussi"
-          ],
-          "file": "src/trace.ts",
-          "line": 90,
-          "related": "Même défaut que (a). En plus : M2 montre que lorsque la fin se termine avant le retour, 'visible' n'est jamais noté (watchPage(false), closed) et toute la fin du morceau est attribuée à l'absence. Atténuation : « micro coupé » / « morceau clos » apparaissent dans les événements, donc la règle de décision o11 classe quand même l'essai en échec ; mais la ligne Absence affirme du texte transcrit pendant l'absence (o03/o05).",
-          "related_audit_bug_id": "r1-z01-001"
-        },
-        {
-          "id": "logic-a01-002",
+          "id": "logic-a01-101",
           "kind": "postcondition-violation",
-          "severity": "medium",
-          "status": "confirmed",
-          "obligation_id": "o08",
-          "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [
-            "une suspension de la capture sans entrée de journal qui la borne (pas de hidden/visible, ou stalled sans marque de reprise, freeze sans resume noté avant l'audio)"
-          ],
-          "counterexample": "M6 : save(10 s, heard 10), suspension silencieuse, save(40 s, heard 12), save(45 s, heard 17), énoncé fini à 10,5 s d'audio. heardAt interpole t=17,5 s ; délai rangé premier plan 22,5 s (p95 22,5 s) ; vrai délai entre 1,5 s et 29,5 s selon la place de la suspension. Erreur bornée par la durée de la suspension, pas par « quelques secondes ».",
-          "trace": [
-            "heardAt l.67-74 interpolation linéaire t(heard) entre deux entrées encadrantes",
-            "aucune marque à la reprise de l'audio après 'stalled' (recorder.ts note seulement stalled=true)"
-          ],
-          "file": "src/trace.ts",
-          "line": 73,
-          "related": "Rejoint (d). Contredit aussi le commentaire l.7 (o09). Avec des hidden/visible qui bornent la suspension (M6b), l'interpolation reste correcte.",
-          "related_audit_bug_id": null
-        },
-        {
-          "id": "logic-a01-003",
-          "kind": "logic-error",
-          "severity": "medium",
+          "severity": "low",
           "status": "risk",
-          "obligation_id": "o15",
-          "evidence": "measured",
-          "confidence": "medium",
-          "assumptions": [
-            "le témoin T1 a un rattrapage à l'arrêt (moteur en retard sur le direct)"
-          ],
-          "counterexample": "M4 : témoin au premier plan, aucun trou de capture, 12 s de rattrapage après l'arrêt (heard figé à 16, dernière écriture à 28 s). Première ligne : « audio non capté 12 s ». M2 : absence sans retour à cause de la coupure, audio non capté 18,1 s dont ~17 s de rattrapage après fermeture du micro.",
-          "trace": [
-            "missedAudio global l.136 = (final.t - first.t) - (final.heard - first.heard)",
-            "la dernière entrée est l'écriture finale, après live.stop : l'horloge court, le micro est fermé volontairement"
-          ],
-          "file": "src/trace.ts",
-          "line": 136,
-          "related": "Rejoint (b). Sens de l'erreur : fait paraître un essai réussi en échec (pas l'inverse) ; aucune source déclarée ne définit la ligne globale, d'où le statut risk.",
-          "related_audit_bug_id": "r1-z01-001"
-        },
-        {
-          "id": "logic-a01-004",
-          "kind": "postcondition-violation",
-          "severity": "low",
-          "status": "confirmed",
-          "obligation_id": "o01",
-          "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [
-            "le système arrête l'app après l'écriture du départ (cas visé par le protocole l.64)"
-          ],
-          "counterexample": "M14 : journal fini sur hidden(15 s) + écriture du départ à 15,01 s, état recording. Ligne : « Absence 1 : 0 s, audio non capté 0 s, 1 sauvegarde ... pas de retour avant la fin du journal ». La durée réelle de l'absence et l'audio perdu sont inconnus, rendus comme 0 s mesurées.",
-          "trace": [
-            "close(null) : end = trace.at(-1) = écriture du départ",
-            "seconds et missedAudio calculés sur 10 ms"
-          ],
-          "file": "src/trace.ts",
-          "line": 89,
-          "related": "Atténué : la ligne « resté en cours » déclenche la règle d'échec o11. Voir aussi 007 sur la fiabilité de cette ligne.",
-          "related_audit_bug_id": null
-        },
-        {
-          "id": "logic-a01-005",
-          "kind": "bounds-error",
-          "severity": "low",
-          "status": "confirmed",
           "obligation_id": "o02",
           "evidence": "measured",
-          "confidence": "high",
-          "assumptions": [],
-          "counterexample": "M5a/M5b : même absence, écriture du départ à t=hidden (même ms) -> saves=0 ; à hidden+1 ms -> saves=1. M7b/M7c : à égalité de t, l'ordre dans le tableau n'influe pas (tri stable, comparaison stricte).",
-          "trace": [
-            "during = save.t > start.t (strict) l.90",
-            "onVisibility écrit la fiche aussitôt après note('hidden')"
-          ],
-          "file": "src/trace.ts",
-          "line": 90,
-          "related": "Rejoint (c). Conséquence pour le test e2e (o19) : l'assertion « sauvegardes > 0 » est satisfaite par la seule écriture du départ (audioSaved=0, segmentsSaved=0 dans M5b) ; elle ne prouve pas qu'une tranche a été sauvegardée pendant l'absence.",
-          "related_audit_bug_id": "r1-z04-001"
-        },
-        {
-          "id": "logic-a01-006",
-          "kind": "postcondition-violation",
-          "severity": "low",
-          "status": "risk",
-          "obligation_id": "o03",
-          "evidence": "measured",
           "confidence": "medium",
           "assumptions": [
-            "une écriture démarrée avant le retour se termine après lui"
+            "la réouverture conserve trace: [] en passant le morceau à « interrupted » (migration non retracée)",
+            "partie enregistreur raisonnée : constructeur trace=[] (recorder.ts:314) puis savePiece au démarrage avant note(start) (l. 395-399)"
           ],
-          "counterexample": "M15 : écriture à 19,99 s (t = départ de l'écriture), visible à 20 s ; comptée pendant l'absence : saves=2, segmentsSaved=2, audioSaved=15, lagAtReturn=0, même si la transaction ne finit qu'après le retour (« sauvegardés avant le retour » non garanti).",
+          "counterexample": "Morceau de cette version, app arrêtée par le système avant la première tranche (moins de 5 s, sans départ à l'arrière-plan) : la fiche stockée au démarrage porte trace: [] et l'écriture a réussi. P2 : piecesTraceReport donne « Morceau 1 sur 1 : sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie) » ; les deux causes annoncées sont fausses et la ligne « clos à la réouverture » n'apparaît pas.",
           "trace": [
-            "recorder.stamp : t = Date.now() au départ de l'écriture",
-            "summarizeTrace compare ce t à visible.t"
+            "constructeur : trace = []",
+            "savePiece initial réussi (trace [])",
+            "note(start) en mémoire seulement",
+            "app tuée",
+            "piecesTraceReport : trace vide -> UNTRACED"
           ],
           "file": "src/trace.ts",
-          "line": 90,
-          "related": "Fenêtre d'une écriture IndexedDB (ms à s) ; effet borné.",
+          "line": 269,
           "related_audit_bug_id": null
-        },
-        {
-          "id": "logic-a01-007",
-          "kind": "logic-error",
-          "severity": "low",
-          "status": "risk",
-          "obligation_id": "o18",
-          "evidence": "reasoned",
-          "confidence": "medium",
-          "assumptions": [
-            "la page Diagnostic est ouverte pendant qu'un autre onglet enregistre, ou drainWrites a expiré (la fiche reste « en cours », recorder.ts l.468)"
-          ],
-          "counterexample": "piece.state === 'recording' pour une séance encore active dans un autre onglet, ou dont l'écriture finale est restée bloquée : le rapport affirme « l'app a été fermée ou arrêtée par le système sans arrêt demandé ».",
-          "trace": [
-            "STATE_LINES.recording l.155",
-            "showTrace retient la séance la plus récente sans vérifier le verrou d'enregistrement"
-          ],
-          "file": "src/trace.ts",
-          "line": 155,
-          "related": "Rejoint (g) ; ajoute le cas de l'écriture bloquée.",
-          "related_audit_bug_id": "r1-z02-007"
-        },
-        {
-          "id": "logic-a01-008",
-          "kind": "postcondition-violation",
-          "severity": "low",
-          "status": "confirmed",
-          "obligation_id": "o12",
-          "evidence": "reasoned",
-          "confidence": "high",
-          "assumptions": [],
-          "counterexample": "showTrace écrit en première ligne navigator.userAgent (diagnostic.ts l.117) et les Données brutes contiennent segmentEnds (M12 : \"segmentEnds\":[7]). Le userAgent n'est ni une heure, ni une durée, ni un compteur, contrairement à « seulement des heures, des durées et des compteurs ». Aucun texte : M12 confirme que le texte « secret » n'apparaît pas.",
-          "trace": [
-            "diagnostic.ts l.117",
-            "trace.ts l.183"
-          ],
-          "file": "src/diagnostic.ts",
-          "line": 117,
-          "related": "Voir contract_conflicts sur « donnée de réunion ».",
-          "related_audit_bug_id": null
-        },
-        {
-          "id": "logic-a01-009",
-          "kind": "logic-error",
-          "severity": "low",
-          "status": "confirmed",
-          "obligation_id": "o14",
-          "evidence": "reasoned",
-          "confidence": "high",
-          "assumptions": [
-            "séance reprise dont les morceaux antérieurs à cette version n'ont pas de journal"
-          ],
-          "counterexample": "Séance de 3 morceaux dont seul le 3e a un journal : le rapport titre « Morceau 1 sur 1 », car pieces = traced.pieces.filter(trace?.length) puis index+1 / pieces.length.",
-          "trace": [
-            "diagnostic.ts l.115-118"
-          ],
-          "file": "src/diagnostic.ts",
-          "line": 118,
-          "related": "Rejoint (f). Gêne la lecture plus qu'elle ne fausse une règle de décision.",
-          "related_audit_bug_id": "r1-z02-006"
         }
       ]
     },
     {
-      "id": "a02",
-      "kind": "algorithm",
-      "name": "message « Prête » (readyStatus et son câblage)",
+      "id": "p02",
+      "kind": "procedure",
+      "name": "ordre de démarrage de la page de diagnostic (boot, showTrace)",
       "files": [
-        "src/install.ts",
-        "src/main.ts"
+        "src/diagnostic.ts"
       ],
       "model": {
         "inputs": [
-          "navigator.serviceWorker.controller",
-          "modelStatus().missingBytes ou rejet"
+          "ouverture de la page"
         ],
         "states": [
-          "Prête, hors connexion.",
-          "Prête pour cette séance. Connexion nécessaire au prochain démarrage.",
-          "Prête."
+          "isolation",
+          "lecture du journal (non attendue)",
+          "environnement",
+          "chargement du modèle",
+          "prêt"
         ],
         "effects": [
-          "texte de #status",
-          "affichage de #model-notice"
+          "traceText = « Lecture du journal… »",
+          "listSessions (IndexedDB oui-dire)",
+          "loadModel (Cache API, indépendant)"
         ]
       },
       "obligations": [
         {
           "id": "o01",
-          "statement": "Contrôlée, moteur prêt, stockage du modèle refusé : un seul état cohérent, jamais de promesse de réouverture hors ligne",
+          "statement": "La page lit le stockage sans retarder l'affichage de l'environnement ni le chargement du moteur.",
           "source": {
-            "file": "issue #19, critère 1",
-            "line": 0
+            "file": "docs/fonctionnement.md",
+            "line": 163
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o02",
-          "statement": "App et modèle disponibles sans réseau : « Prête, hors connexion » reste affiché",
+          "statement": "Le journal ne dépend pas du moteur : il s'affiche même si le modèle ne se charge pas ; ses erreurs s'affichent dans son champ.",
           "source": {
-            "file": "issue #19, critère 2",
-            "line": 0
+            "file": "src/diagnostic.ts",
+            "line": 103
           },
           "source_kind": "declared",
           "confidence": "high"
         },
         {
           "id": "o03",
-          "statement": "Disponibilité invérifiable : ne pas l'annoncer acquise",
+          "statement": "Test e2e : base « oui-dire » retenue, moteur prêt et environnement affiché pendant « Lecture du journal… », puis le journal.",
           "source": {
-            "file": "issue #19, critère 2",
-            "line": 0
+            "file": "tests/e2e/diagnostic.spec.ts",
+            "line": 109
           },
           "source_kind": "declared",
           "confidence": "high"
@@ -796,213 +393,100 @@
       "findings": []
     }
   ],
-  "contract_conflicts": [
-    {
-      "description": "« Le départ à l'arrière-plan est écrit aussitôt / tout de suite » vs écriture mise en file derrière this.writes (mesuré : rien de stocké tant qu'une tranche en vol ne finit pas).",
-      "candidate_id": "p01",
-      "sources": [
-        "docs/protocoles/arriere-plan-telephone.md:64",
-        "src/recorder.ts:287 (commentaire)",
-        "gh issue 20 commentaire de livraison",
-        "src/recorder.ts:705-706"
-      ]
-    },
-    {
-      "description": "« Sauvegardes faites pendant l'absence / sauvegardés avant le retour » (sens : stockage acquis) vs entrée save datée au départ de l'écriture (« Son heure est celle du départ »).",
-      "candidate_id": "p01",
-      "sources": [
-        "docs/protocoles/arriere-plan-telephone.md:60-61",
-        "docs/fonctionnement.md:162",
-        "src/recorder.ts:327-328 (commentaire)"
-      ]
-    },
-    {
-      "description": "« Le rattrapage ne crédite jamais un essai du direct » vs résumé qui range les écritures du rattrapage d'arrêt dans une absence sans retour.",
-      "candidate_id": "p01",
-      "sources": [
-        "gh issue 20 corps",
-        "src/trace.ts:89-90",
-        "src/recorder.ts:622-624"
-      ]
-    },
-    {
-      "description": "« 5 000 entrées au plus » vs stamped() sans contrôle (5 001 stockées, mesuré).",
-      "candidate_id": "p01",
-      "sources": [
-        "docs/fonctionnement.md:162",
-        "src/recorder.ts:338-339"
-      ]
-    },
-    {
-      "description": "L'issue #20 exige « aucun audio, texte ni donnée de réunion dans les diagnostics publiés », mais le rapport contient la date/heure de la séance et le rythme de la parole (segmentEnds, heures des sauvegardes), ce que app/diagnostic.html l.70 reconnaît explicitement en demandant une vérification avant collage dans un ticket public. Les deux sources ne s'accordent pas sur ce qu'est une « donnée de réunion ».",
-      "candidate_id": "a01",
-      "sources": [
-        "gh issue 20 body, critère Accessibilité et confidentialité",
-        "app/diagnostic.html:69-70",
-        "src/trace.ts:183"
-      ]
-    }
-  ],
+  "contract_conflicts": [],
   "questions": [
     {
-      "description": "Le savePiece initial de start() est une écriture réussie de la fiche sans entrée save, et le journal stocké reste [] jusqu'à la première tranche (~5 s) ou au premier départ : « chaque écriture réussie » doit-il l'inclure, et 'start' doit-il être stocké dès le démarrage ?",
+      "id": "q01",
       "candidate_id": "p01",
-      "sources": [
-        "docs/fonctionnement.md:158",
-        "src/recorder.ts:385-391"
-      ]
+      "description": "Au plafond, quelle règle doit céder : garder l'entrée « save » déjà stockée (et refuser le repère noté pendant l'écriture), ou garder le repère et accepter la perte de l'entrée ? Le test ajouté (enregistreur.test.ts:939) n'affirme que la longueur et accepte les deux ; o01 exige la première.",
+      "source": {
+        "file": "src/recorder.ts",
+        "line": 347
+      }
     },
     {
-      "description": "Un départ pendant le rattrapage d'arrêt (ending) est noté mais n'écrit pas (!this.ending) : il ne sera stocké que par une écriture ultérieure du rattrapage ou la fiche finale. Le protocole dit que le départ déclenche toujours une écriture : est-ce voulu ?",
+      "id": "q02",
       "candidate_id": "p01",
-      "sources": [
-        "src/recorder.ts:288",
-        "docs/fonctionnement.md:160"
-      ]
+      "description": "Après clôture sur écritures bloquées (verrou rendu), les écritures en file continuent de modifier la fiche (S2 : 2 tranches écrites après release, sans entrée au journal). Est-ce voulu ? Comportement antérieur au diff, hors périmètre du diff.",
+      "source": {
+        "file": "src/recorder.ts",
+        "line": 472
+      }
     },
     {
-      "description": "Les énoncés ajoutés plus tard par catchup.ts (amendSession, sans entrée au journal) deviennent « non datés », que trace.ts:46 attribue à « journal tronqué, ou app arrêtée avant d'écrire » : faut-il les distinguer ?",
-      "candidate_id": "p01",
-      "sources": [
-        "src/catchup.ts:158-170",
-        "src/trace.ts:46",
-        "docs/protocoles/arriere-plan-telephone.md:64"
-      ]
-    },
-    {
-      "description": "Le rapport copié contient userAgent, date de création de la séance et les fins d'énoncés (segmentEnds) : ces horodatages sont-ils des « données de réunion » au sens du critère confidentialité de #20, le journal étant collé dans un ticket ?",
-      "candidate_id": "p01",
-      "sources": [
-        "gh issue 20 critère Accessibilité et confidentialité",
-        "src/trace.ts:183",
-        "src/diagnostic.ts:117"
-      ]
-    },
-    {
-      "description": "Le rattrapage d'un morceau coupé pendant l'absence doit-il être exclu de l'absence (fin de l'absence à 'ended'/'cut', ou écritures postérieures à 'cut' rangées à part) ? Choix de conception à trancher par Alex.",
-      "candidate_id": "a01",
-      "sources": [
-        "gh issue 20 body",
-        "docs/protocoles/arriere-plan-telephone.md:61"
-      ]
-    },
-    {
-      "description": "La ligne globale « audio non capté » doit-elle s'arrêter au dernier événement avant l'arrêt du micro (live.stop) ? Aucune source déclarée ne la définit.",
-      "candidate_id": "a01",
-      "sources": [
-        "src/trace.ts:48",
-        "src/trace.ts:170"
-      ]
-    },
-    {
-      "description": "Faut-il une marque de reprise de l'audio après 'stalled' (ou à la reprise après mute/freeze) pour borner l'interpolation de heardAt ?",
-      "candidate_id": "a01",
-      "sources": [
-        "src/recorder.ts (watchAudio)",
-        "src/trace.ts:67"
-      ]
-    },
-    {
-      "description": "Une absence sans retour devrait-elle afficher « durée inconnue » plutôt que 0 s quand le journal finit sur l'écriture du départ ?",
-      "candidate_id": "a01",
-      "sources": [
-        "docs/protocoles/arriere-plan-telephone.md:59,64"
-      ]
-    },
-    {
-      "description": "Le modèle est conservé aujourd'hui (missingBytes 0) mais le stockage peut être évincé plus tard si persisted() est refusé, ou après plusieurs jours sans visite dans un onglet Safari non installé. « Prête, hors connexion » décrit l'état présent : faut-il nuancer ? Réserve déjà notée dans #19.",
-      "candidate_id": "a02",
-      "sources": [
-        "issue #19",
-        "src/main.ts:1190"
-      ]
+      "id": "q03",
+      "candidate_id": "p02",
+      "description": "Si listSessions ne se règle jamais (base bloquée), le champ reste « Lecture du journal… » sans délai ni message ; faut-il un délai qui dise que le stockage ne répond pas ? Le bouton « copier le journal » copie alors ce texte d'attente.",
+      "source": {
+        "file": "src/diagnostic.ts",
+        "line": 107
+      }
     }
   ],
   "uncovered": [
     {
-      "description": "Ordre réel de ended/visible/freeze/resume sur iPhone et Android, et reprise d'une transaction IndexedDB après suspension : non mesurable ici (déclaré inconnu dans #20).",
+      "id": "u01",
+      "candidate_id": "p02",
+      "description": "Test e2e de l'ordre de démarrage non exécuté (Playwright exclu par la consigne) ; p02 est raisonné : showTrace non attendu, erreurs capturées dans son try, loadModel utilise la Cache API et non la base « oui-dire ».",
+      "file": "tests/e2e/diagnostic.spec.ts"
+    },
+    {
+      "id": "u02",
       "candidate_id": "p01",
-      "files": [
-        "src/recorder.ts"
-      ]
+      "description": "Vrai IndexedDB (store.ts, transactions, withPiece) non exercé : S1 et S2 tournent sur les doublures en mémoire, avec une retenue de savePiece ajoutée dans la copie.",
+      "file": "src/store.ts"
     },
     {
-      "description": "reconnecting() de store.ts : une première tentative qui aurait commité puis rapporté une perte de connexion, suivie d'un second échec, laisserait une entrée save stockée pour une écriture vue comme refusée (puis écrasée par la suivante). Non mesuré, hors doublures.",
+      "id": "u03",
+      "candidate_id": "a01",
+      "description": "Passage d'un morceau « recording » à « interrupted » à la réouverture (conservation de trace: []) non retracé ; hypothèse de logic-a01-101.",
+      "file": "src/sessions.ts"
+    },
+    {
+      "id": "u04",
       "candidate_id": "p01",
-      "files": [
-        "src/store.ts"
-      ]
-    },
-    {
-      "description": "Fenêtre entre la fin du dernier drainWrites et closed=true (await screen.stop()) : événements de piste notés en mémoire jamais stockés (point e) ; non mesuré à nouveau.",
-      "candidate_id": "p01",
-      "files": [
-        "src/recorder.ts"
-      ]
-    },
-    {
-      "description": "Tests e2e (diagnostic.spec.ts) et build non lancés (interdits par le cadrage) ; sélection de séance de diagnostic.ts non modélisée. Probe P6 (départ pendant le rattrapage) non conclusive : l'arrêt s'était terminé avant le départ simulé.",
-      "candidate_id": "p01",
-      "files": [
-        "tests/e2e/diagnostic.spec.ts",
-        "src/diagnostic.ts"
-      ]
-    },
-    {
-      "description": "Aucun test unitaire n'exerce ordered() (entrée non triée), les centiles avec n>1, deux absences, une égalité de t hidden/save, ni le rattrapage après coupure ; M7 et M8' mesurent qu'ordered() et le centile au rang le plus proche sont corrects sur les cas joués (n=1,2,3,20,21 ; entrée permutée).",
-      "candidate_id": "a01",
-      "files": [
-        "tests/unit/journal-essai.test.ts"
-      ]
-    },
-    {
-      "description": "Hypothèses non vérifiées : piece.segments (finals) est en ajout seul et son index i correspond au i+1-ième énoncé compté par save.segments ; live.total repart de 0 pour chaque morceau (segment.end et heard dans le même repère).",
-      "candidate_id": "a01",
-      "files": [
-        "src/recorder.ts",
-        "src/transcription.ts"
-      ]
-    },
-    {
-      "description": "Journal stocké malformé : une entrée sans heard donne « audio non capté NaN s » (M11) ; une entrée sans t rend lastNoted NaN et la séance est ignorée en silence par showTrace (raisonné, non exécuté : showTrace dépend du DOM et d'IndexedDB). Aucune obligation déclarée de validation.",
-      "candidate_id": "a01",
-      "files": [
-        "src/trace.ts",
-        "src/diagnostic.ts"
-      ]
-    },
-    {
-      "description": "showTrace (sélection de séance, numérotation, en-tête userAgent) n'a pas été exécuté : analyse par lecture seulement ; le test e2e n'a pas été lancé (consigne).",
-      "candidate_id": "a01",
-      "files": [
-        "src/diagnostic.ts",
-        "tests/e2e/diagnostic.spec.ts"
-      ]
+      "description": "Ordre réel des événements visibilitychange / freeze / resume sur iOS et Android non observé.",
+      "file": "src/recorder.ts"
     }
   ],
   "skipped": [
     {
-      "candidate": "docs, captures, CHANGELOG",
-      "reason": "sans logique exécutable"
+      "candidate": "CHANGELOG.md",
+      "reason": "texte seulement"
+    },
+    {
+      "candidate": "visual-tests/_results/*",
+      "reason": "résultats de recette, pas de logique"
     }
   ],
   "impacted_backend": [
     {
-      "endpoint": "src/trace.ts summarizeTrace",
-      "reason": "le rattrapage de fin est crédité au direct ; interpolation à travers une suspension",
+      "endpoint": "recorder:stamped",
+      "reason": "entrée « save » d'une écriture réussie perdue au plafond (départ compris)",
+      "severity": "low"
+    },
+    {
+      "endpoint": "recorder:stamp (closed)",
+      "reason": "écritures réussies après clôture sans entrée, et entrée précédente effacée",
       "severity": "medium"
     },
     {
-      "endpoint": "src/recorder.ts écritures du journal",
-      "reason": "départ mis en file derrière les écritures en cours ; plafond dépassé d'une entrée",
-      "severity": "medium"
+      "endpoint": "trace:summarizeTrace.truncated",
+      "reason": "troncature annoncée à exactement 5 000 entrées",
+      "severity": "low"
+    },
+    {
+      "endpoint": "trace:piecesTraceReport",
+      "reason": "explication « sans journal » fausse pour un morceau tué avant sa première tranche",
+      "severity": "low"
     }
   ],
   "impacted_ui_routes": [
     {
       "route": "/diagnostic.html",
-      "reason": "ligne Absence et audio non capté faussés",
-      "severity": "medium"
+      "reason": "champ « Essai en arrière-plan » : lignes du journal concernées par p01 et a01",
+      "severity": "low"
     }
-  ]
+  ],
+  "evidence_notes": "sondes jetables : scratchpad recette-shipguard/logique (tests/unit/sondes-logique.test.ts S1, S2 ; sonde-pure.ts P1, P2), copie de 64392a5, doublures copiées avec une retenue de savePiece ajoutée"
 }

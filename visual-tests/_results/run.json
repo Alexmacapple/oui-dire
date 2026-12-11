@@ -1,37 +1,42 @@
 {
   "schema_version": "1.0",
-  "run_id": "run-20261211-133911",
-  "timestamp": "2026-12-11T13:39:11+01:00",
+  "run_id": "run-20261211-recette-f34368a",
+  "timestamp": "2026-12-11T15:40:52Z",
   "scope": {
     "type": "diff",
-    "value": "e3f8f88",
-    "head_sha": "de6e794d29440196f79941f178941e4f1af82edd"
+    "value": "84cb9e9",
+    "base_sha": "84cb9e9",
+    "head_sha": "64392a54852df74e8bec5135a8850b03f5410c79"
   },
   "lanes": {
     "audit": {
       "status": "ran",
       "result": "visual-tests/_results/audit-results.json",
-      "run_id": "audit-20261211-123944447-de6e794d"
-    },
-    "user_rules": {
-      "status": "not-applicable",
-      "reason": "le diff n'ajoute aucune règle qui empêche une action : les gardes ajoutées (src/diagnostic.ts, src/recorder.ts, src/trace.ts) ne portent que sur le journal ; recherche des disabled, return, throw, hidden = true et if (!) sur les lignes ajoutées. Le seul effet de refus possible est l'alerte de sauvegarde quand l'écriture du départ échoue (process u02), qui ne bloque rien."
+      "reason": "0 critique/élevé, 7 moyens, 17 faibles (2 nouveaux), risque 10/100 ; une zone auditée sans sous-agent"
     },
     "logic": {
       "status": "ran",
-      "result": "visual-tests/_results/logic-results.json"
+      "result": "visual-tests/_results/logic-results.json",
+      "reason": "3 violations (1 medium antérieure au diff, 2 low), 3 risques, 3 questions, 4 non couverts"
     },
     "boundary": {
       "status": "ran",
-      "result": "visual-tests/_results/boundary-results.json"
+      "result": "visual-tests/_results/boundary-results.json",
+      "reason": "2 constats faibles préexistants (sortie : agent utilisateur et fins d'énoncés dans le journal copié)"
     },
     "process": {
       "status": "ran",
-      "result": "visual-tests/_results/process-results.json"
+      "result": "visual-tests/_results/process-results.json",
+      "reason": "3 unités changées, 0 erreur nouvelle, 0 surprise ; 6 mesurées, 3 raisonnées"
+    },
+    "user_rules": {
+      "status": "ran",
+      "result": "scratchpad recette-shipguard/regles/rapport-regles.md",
+      "reason": "3 règles, aucune ne bloque l'action ; R1 efface une entrée stockée au plafond (mineur) ; e2e non rejoué"
     },
     "visual": {
       "status": "skipped",
-      "reason": "no ShipGuard visual manifest in this project; before/after screenshots already captured in docs/preuves and Playwright e2e cover both screens"
+      "reason": "exclusion demandée : une suite Playwright npm test tourne sur ce dépôt, ni build ni navigateur"
     },
     "crawl": {
       "status": "not-applicable",

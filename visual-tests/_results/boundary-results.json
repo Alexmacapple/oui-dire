@@ -2,10 +2,10 @@
   "schema_version": "1.0",
   "scope": {
     "mode": "diff",
-    "base_ref": "e3f8f88",
-    "base_sha": "e3f8f889f0d33d5676cc24e9b81291591e14f17c",
-    "head_sha": "de6e794d29440196f79941f178941e4f1af82edd",
-    "base_evidence": "Périmètre demandé : ce qui a été livré et poussé depuis e3f8f88. GitHub Pages déploie main à chaque push : de6e794 est la version publiée (déploiement Pages réussi). Tranche récente seulement : les défauts antérieurs à e3f8f88 ne sont pas audités ici."
+    "base_ref": "84cb9e9",
+    "base_sha": "84cb9e9",
+    "head_sha": "64392a54852df74e8bec5135a8850b03f5410c79",
+    "base_evidence": "Base imposée par la demande de recette : git diff 84cb9e9...64392a5. Le travail non committé (visual-tests/_results/run.json) est hors du diff committé. Aucune preuve de déploiement consultée pour choisir la base."
   },
   "findings": [
     {
@@ -14,8 +14,8 @@
       "severity": "low",
       "file": "app/diagnostic.html",
       "line": 69,
-      "title": "La page promet « seulement des heures, des durées et des compteurs » ; le journal copié contient aussi l'agent utilisateur et les fins d'énoncés",
-      "trace": "bouton #copy-trace -> navigator.clipboard.writeText(trace-report) -> collage par la personne dans un ticket public. showTrace() ajoute navigator.userAgent (src/diagnostic.ts, première ligne) ; traceReport() ajoute « Données brutes » avec segmentEnds, la fin de chaque énoncé (src/trace.ts:183), soit le rythme de parole de la séance. Ni texte, ni audio, ni titre de séance : vérifié en lisant showTrace et traceReport.",
+      "title": "Le texte de la page affirme « seulement des heures, des durées et des compteurs », or le journal copié contient aussi l'agent utilisateur et les fins d'énoncés",
+      "trace": "piece.trace + piece.segments (IndexedDB) -> piecesTraceReport/traceReport (src/trace.ts:259, ligne « Données brutes » avec segmentEnds) + navigator.userAgent (src/diagnostic.ts:117) -> textarea#trace-report -> navigator.clipboard.writeText (src/diagnostic.ts:150) -> ticket public. Ni texte ni audio ni titre de séance dans la chaîne. Constat déjà présent avant le diff (non introduit par lui) ; le diff ajoute seulement des lignes « Morceau i sur N : sans journal » sans donnée.",
       "evidence": "reasoned",
       "confidence": "high",
       "fix_tier": "human-only"
@@ -25,9 +25,9 @@
       "boundary": "egress",
       "severity": "low",
       "file": "src/diagnostic.ts",
-      "line": 101,
-      "title": "La séance retenue est la plus récente avec journal, qui peut être une vraie réunion et non l'essai",
-      "trace": "showTrace() trie toutes les séances par dernière entrée de journal ; le journal est écrit pour toutes les séances (src/recorder.ts). Si une réunion réelle est enregistrée après l'essai, c'est son journal (horaires, modèle du téléphone, rythme de parole) qui est proposé à la copie. Seule garde : le texte d'avertissement (app/diagnostic.html:70), qui demande de vérifier la date.",
+      "line": 111,
+      "title": "La séance exportée est la plus récente ayant un journal : ce peut être une vraie réunion, la seule garde étant l'avertissement de la page",
+      "trace": "listSessions -> filtre latest(session) > 0 -> tri décroissant -> [0] (src/diagnostic.ts:110-112) -> en-tête avec date, heure de création et dernier enregistrement + rythme de parole (segmentEnds) -> copie presse-papiers. Aucune sélection de la séance par la personne ; l'avertissement (app/diagnostic.html:70) demande de vérifier la première ligne avant de coller. Le diff ne change pas ce choix.",
       "evidence": "reasoned",
       "confidence": "high",
       "fix_tier": "human-only"
@@ -35,51 +35,31 @@
   ],
   "egress": [
     {
-      "destination": "presse-papiers, puis ticket GitHub public collé par la personne",
-      "data": "date de création et dernier enregistrement de la séance, agent utilisateur (modèle et version du système), heures des passages à l'arrière-plan, compteurs de sauvegardes et d'énoncés, délais, fins d'énoncés (segmentEnds), état du morceau",
-      "approval": "action explicite de la personne (clic sur « Copier le journal ») et avertissement à lire avant de coller ; aucune rédaction de l'agent utilisateur ni des fins d'énoncés"
+      "destination": "Presse-papiers (navigator.clipboard.writeText, bouton « Copier le journal », src/diagnostic.ts:150), puis collage par la personne dans un ticket public",
+      "data": "Heures et durées d'événements du micro et de la page, compteurs d'écritures et d'énoncés, fins d'énoncés (rythme de parole), agent utilisateur, date de création de la séance. Ni audio, ni texte transcrit, ni titre de séance.",
+      "approval": "Action explicite de la personne (clic) et avertissement de page à lire avant collage ; aucun masquage de l'agent utilisateur ni des fins d'énoncés. Approbation établie pour le geste, non pour le contenu exact."
     },
     {
-      "destination": "réseau",
-      "data": "aucune",
-      "approval": "sans objet : le diff n'ajoute aucun fetch, sendBeacon ou postMessage (recherche sur les lignes ajoutées de src/ et app/ : seuls navigator.userAgent, navigator.clipboard et navigator.serviceWorker apparaissent)"
+      "destination": "Réseau (fetch, XHR, sendBeacon, WebSocket)",
+      "data": "Aucune sortie ajoutée par le diff. fetch dans src/diagnostic.ts:81 (extrait de référence, même origine) et dans src/transcription.ts, src/engine/*.ts : antérieurs au diff, hors fichiers modifiés ; le journal n'y est pas passé.",
+      "approval": "Sans objet : aucune donnée de réunion ni journal n'atteint un appel réseau. Recherche faite sur src/ avec les motifs fetch(, sendBeacon, XMLHttpRequest, WebSocket ; les 5 occurrences de fetch concernent des fichiers statiques ou le modèle. CSP des pages : connect-src limité à 'self' et aux hôtes du modèle, form-action 'none'."
     }
   ],
   "coverage": {
     "read_fully": [
-      "app/diagnostic.html (section Essai)",
-      "src/diagnostic.ts (showTrace, copyField)",
-      "src/install.ts (readyStatus)"
+      "src/trace.ts (en-tête, types, traceReport et piecesTraceReport)",
+      "src/diagnostic.ts (lignes 55-175)",
+      "tests/e2e/diagnostic.spec.ts (hunk ajouté)",
+      "app/diagnostic.html (lignes 55-85, hors diff, lu pour la frontière de rendu)"
     ],
     "read_by_diff": [
-      "src/main.ts",
-      "src/recorder.ts",
-      "src/sessions.ts",
-      "src/trace.ts"
+      "src/recorder.ts (hunk stamped, lignes 342-347 ; plafond du journal, aucune frontière)",
+      "tests/unit/enregistreur.test.ts (hunk ajouté)",
+      "tests/unit/journal-essai.test.ts (hunk ajouté)"
     ],
     "not_read": [
-      {
-        "path": "tests/",
-        "reason": "aucune frontière de confiance dans les tests"
-      }
+      {"path": "docs/, CHANGELOG.md, visual-tests/_results/*", "reason": "Documentation et sorties d'audit : pas de code exécuté ni de frontière."},
+      {"path": "src/store.ts (listSessions)", "reason": "Hors diff ; lu seulement via son usage. Le journal vient du stockage local de la même origine, aucun identifiant externe."}
     ]
-  },
-  "out_of_scope_boundaries": [
-    {
-      "boundary": "identity",
-      "reason": "aucune identité, rôle ou permission dans l'app ni dans le diff"
-    },
-    {
-      "boundary": "execution",
-      "reason": "le journal est rendu par textarea.value et textContent ; aucune insertion HTML, commande ou requête ajoutée (recherche innerHTML/insertAdjacent sur les lignes ajoutées : aucune)"
-    },
-    {
-      "boundary": "ownership",
-      "reason": "identifiants de séance lus dans IndexedDB local, aucun identifiant reçu d'une requête ou d'un fichier"
-    },
-    {
-      "boundary": "mode",
-      "reason": "aucun mode ni drapeau ajouté ; le journal n'a pas de mode essai (voir B-002)"
-    }
-  ]
+  }
 }
