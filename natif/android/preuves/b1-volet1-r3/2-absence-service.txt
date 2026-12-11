@@ -1,0 +1,2 @@
+  * ServiceRecord{ffc96c2 u0 fr.ouidire.natif/.CaptureService c:fr.ouidire.natif}
+    isForeground=true foregroundId=1 types=0x00000080 foregroundNoti=Notification(channel=enregistrement shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 actions=1 vis=PRIVATE)

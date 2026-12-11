@@ -1,0 +1,4 @@
+    NotificationRecord(0x00297d75: pkg=fr.ouidire.natif user=UserHandle{0} id=1 tag=null importance=2 key=0|fr.ouidire.natif|1|null|10214: Notification(channel=enregistrement shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 actions=1 vis=PRIVATE))
+      icon=Icon(typ=RESOURCE pkg=fr.ouidire.natif id=0x010800a4)
+                android.title=String (Ouï-dire enregistre)
+                android.text=String (Le micro est actif. Touchez pour revenir à l’app.)

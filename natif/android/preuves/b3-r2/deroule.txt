@@ -1,0 +1,6 @@
+[00:03:53] +1s essai b3-r2, cas b3 ; parole epoch_ms 1797030233013
+[00:04:08] +16s depart epoch_ms 1797030248288 : écran éteint
+[00:04:34] +42s retour epoch_ms 1797030274675
+[00:04:59] +67s fin de la parole epoch_ms 1797030299264
+[00:05:05] +73s arrêt
+[00:05:05] +73s séance 20261212-000343 ; lignes « silencing » dans logcat : 0
