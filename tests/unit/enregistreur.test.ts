@@ -934,28 +934,43 @@ test("#20 : le journal d'essai note l'arrière-plan (écriture tentée au dépar
   }
 });
 
-// Relecture du 11 décembre : le journal d'essai dépassait son plafond d'une entrée (5001 mesurées) quand un repère était
-// noté pendant une écriture déjà partie avec la dernière place. Mutation : stamped ajoute l'entrée sans regarder le plafond.
-test("#20 : le journal d'essai ne dépasse jamais son plafond, même si un repère arrive pendant une écriture", async () => {
-  // Arrange : le journal en mémoire à une place du plafond (le micro muet puis revenu, autant de fois qu'il faut)
+// #21 (relecture du 11 décembre, puis recette de f34368a) : au plafond, le journal dépassait d'abord 5 000 entrées (5001
+// mesurées), puis effaçait du stockage l'entrée d'une écriture réussie et refusait le repère d'arrêt. Mutations qui
+// doivent faire échouer ce test : plus de places réservées (repères
+// ordinaires admis jusqu'au plafond) ; plus de repère « journal plein » ; repère d'arrêt soumis à la limite ordinaire.
+test("#21 : au plafond, le journal garde les écritures réussies et le repère d'arrêt, dit qu'il est plein, et reste sous 5 000 entrées", async () => {
+  // Arrange : le journal en mémoire juste sous la limite des repères ordinaires (entrées synthétiques, plus rapide que
+  // 5 000 événements), puis une tranche retenue par le stockage
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
   const memory = () => recording.piece.trace ?? [];
-  for (let muted = true; memory().length < MAX_TRACE_EVENTS - 1; muted = !muted) track.dispatchEvent(new Event(muted ? "mute" : "unmute"));
-  track.dispatchEvent(new Event("unmute"));
-  while (memory().length > MAX_TRACE_EVENTS - 1) memory().pop(); // retombe exactement à une place du plafond
+  const stored = () => storage.sessions.get(recording.session.id)!.pieces[0].trace ?? [];
   let unblock: () => void = () => {};
-  storage.sliceHold = new Promise((resolve) => (unblock = resolve));
+  try {
+    const filler = memory()[0];
+    while (memory().length < MAX_TRACE_EVENTS - 4) memory().push({ ...filler, kind: "mute" });
+    storage.sliceHold = new Promise((resolve) => (unblock = resolve));
 
-  // Act : une tranche part avec la dernière place, un repère est noté pendant qu'elle s'écrit, puis elle aboutit
-  feed(lastLive(), silence(5));
-  await settle();
-  track.dispatchEvent(new Event("mute"));
-  storage.sliceHold = null;
-  unblock();
-  await settle();
-  await recording.stop();
+    // Act : une tranche part, quatre repères arrivent pendant qu'elle s'écrit, elle aboutit ; puis l'arrêt
+    feed(lastLive(), silence(5));
+    await settle();
+    for (const kind of ["mute", "unmute", "mute", "unmute"]) track.dispatchEvent(new Event(kind));
+    storage.sliceHold = null;
+    unblock();
+    await settle();
+    const savedAfterSlice = stored().filter((event) => event.kind === "save").length;
+    await recording.stop();
 
-  // Assert : jamais plus que le plafond, en mémoire comme dans le stockage
-  assert.equal(memory().length, MAX_TRACE_EVENTS);
-  assert.equal(storage.sessions.get(recording.session.id)!.pieces[0].trace?.length, MAX_TRACE_EVENTS);
+    // Assert : rien d'écrit n'est effacé, la troncature et l'arrêt sont notés, le plafond tient, mémoire = stockage
+    const saves = stored().filter((event) => event.kind === "save") as { saved: number }[];
+    assert.ok(saves.length >= savedAfterSlice, "une entrée déjà stockée a été effacée");
+    assert.ok(saves.some((save) => save.saved === 5), "l'écriture réussie de la tranche n'est pas dans le journal stocké");
+    assert.equal(stored().filter((event) => event.kind === "full").length, 1, "le journal ne dit pas qu'il est plein");
+    assert.ok(stored().some((event) => event.kind === "stop"), "le repère d'arrêt manque");
+    assert.ok(stored().length <= MAX_TRACE_EVENTS);
+    assert.deepEqual(stored(), memory());
+  } finally {
+    storage.sliceHold = null;
+    unblock();
+    await recording.stop().catch(() => {});
+  }
 });

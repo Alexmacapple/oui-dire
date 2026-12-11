@@ -4,7 +4,7 @@ import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
-import { MAX_TRACE_EVENTS, TRACE_VERSION } from "./trace.ts";
+import { MAX_TRACE_EVENTS, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
@@ -322,10 +322,22 @@ export class Recording {
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
   private note(kind: TraceKind): void {
     const trace = (this.piece.trace ??= []);
-    if (this.closed || trace.length >= MAX_TRACE_EVENTS) return;
+    if (this.closed) return;
+    // l'arrêt a sa place réservée jusqu'au plafond ; les autres repères s'arrêtent avant (TRACE_NOTE_LIMIT, #21)
+    if (trace.length >= (kind === "stop" ? MAX_TRACE_EVENTS : TRACE_NOTE_LIMIT)) return this.full();
+    trace.push(this.mark(kind));
+  }
+
+  private mark(kind: TraceKind): TraceMark {
     const mark: TraceMark = { t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length };
     if (kind === "start") mark.version = TRACE_VERSION; // la version du journal, pour le lire avec les bonnes règles
-    trace.push(mark);
+    return mark;
+  }
+
+  /** Le journal refuse une entrée faute de place : il le note une fois, à la place réservée à ce repère. */
+  private full(): void {
+    const trace = (this.piece.trace ??= []);
+    if (trace.length < MAX_TRACE_EVENTS && !trace.some((event) => event.kind === "full")) trace.push(this.mark("full"));
   }
 
   /**
@@ -334,7 +346,12 @@ export class Recording {
    */
   private stamp(piece: Piece, departure = false): TraceSave | null {
     const trace = this.piece.trace ?? [];
-    if (this.closed || trace.length >= MAX_TRACE_EVENTS) return null;
+    if (this.closed) return null;
+    // la place de l'entrée en route : jamais au-delà de TRACE_NOTE_LIMIT + 1, ce qui laisse « plein » et l'arrêt
+    if (trace.length > TRACE_NOTE_LIMIT) {
+      this.full();
+      return null;
+    }
     const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length };
     if (departure) entry.departure = true;
     piece.trace = [...trace, entry];
@@ -342,9 +359,8 @@ export class Recording {
   }
 
   private stamped(entry: TraceSave | null): void {
-    const trace = (this.piece.trace ??= []);
-    // un repère noté pendant l'écriture a pu prendre la dernière place : le plafond tient quand même
-    if (entry && !this.closed && trace.length < MAX_TRACE_EVENTS) trace.push(entry);
+    // sa place est réservée depuis stamp : les repères notés pendant l'écriture ne la prennent pas (#21)
+    if (entry && !this.closed) (this.piece.trace ??= []).push(entry);
   }
 
   private watchPage(on: boolean): void {

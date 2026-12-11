@@ -292,3 +292,21 @@ test("#20 : chaque morceau garde son rang dans la séance, et un morceau sans jo
   ]);
   assert.match(lines[2], /^Morceau commencé à/, "le rapport du morceau suit son titre");
 });
+
+// #21 ; mutations : la troncature déduite de la seule longueur ; le repère « journal plein » ignoré ; un morceau
+// interrompu au journal plein privé de la ligne « clos à la réouverture » alors que l'arrêt a une place réservée
+test("#21 : la troncature est le repère « journal plein », pas la longueur du journal", () => {
+  const before = [started(0), save(5, 5, 5, 5, 0)];
+  const fullAt = (seconds: number): TraceEvent => ({ t: at(seconds), kind: "full", heard: seconds, segments: 0 });
+
+  // Assert : un journal court qui a noté « plein » est tronqué ; le rapport dit à partir de quand, et que l'arrêt est noté
+  const marked = summarizeTrace(piece([...before, fullAt(8), mark(9, "stop", 9, 0)], []));
+  assert.equal(marked.truncated, true);
+  const report = traceReport(piece([...before, fullAt(8), mark(9, "stop", 9, 0)], [])).join("\n");
+  assert.match(report, /Journal plein à [\d:]+ : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont/);
+  assert.doesNotMatch(report, /Journal tronqué/);
+  // un journal complet sous le plafond, sans repère « plein », ne l'est pas
+  assert.equal(summarizeTrace(piece(Array.from({ length: MAX_TRACE_EVENTS - 1 }, (_, index) => save(index, index, index, index, 0)), [])).truncated, false);
+  // journal plein puis app arrêtée par le système : l'arrêt avait sa place, son absence dit la réouverture
+  assert.match(traceReport(piece([...before, fullAt(8)], [], "interrupted")).join("\n"), /clos à la réouverture/);
+});

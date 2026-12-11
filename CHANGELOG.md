@@ -10,6 +10,7 @@ Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail t
 
 ### Corrections
 
+- Au bout de près de 7 h d'enregistrement, quand le journal d'essai est plein, il n'efface plus une sauvegarde déjà notée, note toujours l'arrêt et dit « Journal plein à … » au lieu de déduire la troncature de sa longueur ([#21](https://github.com/Alexmacapple/oui-dire/issues/21)).
 - Le journal d'essai ne crédite plus au direct le texte transcrit au rattrapage de l'arrêt, ne compte plus ce rattrapage dans l'audio non capté, ne date plus une parole à travers une capture suspendue et ne compte plus l'écriture faite au départ à l'arrière-plan comme preuve que la capture a continué. Une absence sans retour ni arrêt notés est dite de durée inconnue, une app arrêtée par le système puis rouverte est dite telle quelle, et un journal tenu par la version précédente est signalé. Chaque morceau garde son rang dans la séance, un morceau sans journal est signalé, le journal ne dépasse plus ses 5 000 entrées et la page de diagnostic charge le moteur sans attendre sa lecture ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
 - Quand le modèle n'a pas pu être conservé, l'accueil n'annonce plus « Prête, hors connexion » à côté de l'avertissement contraire : il indique « Prête pour cette séance. Connexion nécessaire au prochain démarrage. » Si l'état du modèle ne peut pas être vérifié, il indique seulement « Prête. » ([#19](https://github.com/Alexmacapple/oui-dire/issues/19))
 

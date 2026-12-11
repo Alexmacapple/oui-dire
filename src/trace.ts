@@ -10,7 +10,7 @@
  * Ce qui arrive à la page ou au micro (événements du navigateur), le démarrage de la capture, ou son arrêt (stop :
  * noté à l'entrée de l'arrêt, avant le rattrapage ; ce qui est écrit ensuite n'est plus du direct).
  */
-export type TraceKind = "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut" | "stop";
+export type TraceKind = "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut" | "stop" | "full";
 
 /** segments : énoncés acquis par le moteur à cette heure, sauvegardés ou non. */
 export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number; version?: number };
@@ -31,6 +31,13 @@ export const TRACE_VERSION = 2;
 
 /** Au-delà, le journal ne grandit plus : une écriture toutes les 5 s, cela fait près de 7 h. */
 export const MAX_TRACE_EVENTS = 5000;
+
+/**
+ * Les repères ordinaires s'arrêtent trois places avant le plafond (#21) : restent l'entrée de l'écriture en route (une
+ * écriture à la fois), le repère « journal plein » et le repère d'arrêt. Ainsi une écriture réussie garde son entrée,
+ * l'arrêt est toujours noté et le journal ne dépasse jamais MAX_TRACE_EVENTS.
+ */
+export const TRACE_NOTE_LIMIT = MAX_TRACE_EVENTS - 3;
 
 /**
  * Un passage à l'arrière-plan, de « hidden » jusqu'au retour (« visible »), jusqu'à l'arrêt s'il vient avant le retour,
@@ -196,7 +203,8 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
     savedAtStop,
     legacy: trace.length > 0 && !trace.some((event) => event.kind === "start" && "version" in event && event.version !== undefined),
     missedAudio: first && final ? Math.max(0, (final.t - first.t) / 1000 - (final.heard - first.heard)) : 0,
-    truncated: trace.length >= MAX_TRACE_EVENTS,
+    // le repère « journal plein » le dit ; un journal plus ancien, sans ce repère, est tronqué s'il atteint le plafond
+    truncated: trace.some((event) => event.kind === "full") || trace.length >= MAX_TRACE_EVENTS,
   };
 }
 
@@ -212,6 +220,7 @@ const KIND_LABELS: Record<TraceKind, string> = {
   stalled: "plus d'audio",
   cut: "morceau clos",
   stop: "arrêt",
+  full: "journal plein",
 };
 
 const STATE_LINES: Record<string, string> = {
@@ -235,10 +244,13 @@ export function traceReport(piece: TracedPiece): string[] {
   const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}`];
   if (summary.legacy) lines.push("Journal d'une version antérieure de l'app : le rattrapage de l'arrêt et l'écriture du départ n'y sont pas distingués, ses chiffres peuvent les compter comme du direct");
   // interrompu sans repère d'arrêt : l'arrêt n'a pas tourné, c'est la réouverture qui a clos le morceau
-  const killed = piece.state === "interrupted" && !summary.legacy && !summary.truncated && !trace.some((event) => event.kind === "stop");
+  // un journal plein qui l'a noté garde une place pour l'arrêt (#21) : seul un journal tronqué plus ancien a pu le perdre
+  const full = trace.find((event) => event.kind === "full");
+  const killed = piece.state === "interrupted" && !summary.legacy && (!summary.truncated || !!full) && !trace.some((event) => event.kind === "stop");
   if (killed) lines.push(KILLED_LINE);
   else if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
-  if (summary.truncated) lines.push(`Journal tronqué à ${MAX_TRACE_EVENTS} entrées : la suite du morceau n'est pas notée`);
+  if (full) lines.push(`Journal plein à ${clockTime(full.t)} : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont`);
+  else if (summary.truncated) lines.push(`Journal tronqué à ${MAX_TRACE_EVENTS} entrées : la suite du morceau n'est pas notée`);
   if (!summary.absences.length) lines.push("Aucun passage à l'arrière-plan");
   summary.absences.forEach((absence, index) => {
     const duration = absence.until === "none" ? `durée inconnue (au moins ${seconds(absence.seconds)})` : absence.until === "stop" ? `${seconds(absence.seconds)} jusqu'à l'arrêt` : seconds(absence.seconds);
