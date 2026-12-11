@@ -20,9 +20,15 @@ test("la page de diagnostic affiche l'état du moteur et transcrit l'extrait de 
   expect(Number(await page.locator("#diag-cores").innerText())).toBeGreaterThan(0);
   await expect(page.locator("#diag-user-agent")).toHaveText(await page.evaluate(() => navigator.userAgent));
 
+  // #23 : le libellé du bouton de copie revient à l'état initial quand le résumé change (mutation : jamais remis)
+  const copySummary = page.locator("#copy");
+  await copySummary.click();
+  await expect(copySummary).not.toHaveText("Copier les résultats");
+
   // Act : mesurer
   await page.getByRole("button", { name: "Lancer la mesure" }).click();
   await expect(page.getByRole("status")).toHaveText("Mesure terminée", { timeout: 120_000 });
+  await expect(copySummary).toHaveText("Copier les résultats");
 
   // Assert : le texte, le temps et le rapport à la durée de parole
   const text = await page.locator("#diag-text").innerText();
@@ -105,7 +111,8 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
 
 // Relecture du 11 décembre : la page attendait la lecture du journal (toutes les séances du stockage) avant d'afficher
 // l'environnement et de charger le moteur. Ici l'ouverture de la base des séances reste en attente jusqu'au signal du
-// test. Mutation qui doit faire échouer ce test : remettre « await showTrace() » dans boot.
+// test. Mutations qui doivent faire échouer ce test : remettre « await showTrace() » dans boot ; (#23) le bouton de copie
+// du journal actif pendant la lecture ; pas de message quand le stockage tarde.
 test("#20 : la page de diagnostic charge le moteur sans attendre la lecture du journal d'essai", async ({ page }) => {
   // Arrange
   await page.addInitScript(() => {
@@ -134,7 +141,14 @@ test("#20 : la page de diagnostic charge le moteur sans attendre la lecture du j
   // Assert : moteur prêt et environnement affiché pendant que le journal est encore en lecture, puis le journal
   await expect(page.getByRole("status")).toHaveText("Prêt pour la mesure", { timeout: 120_000 });
   await expect(page.locator("#diag-user-agent")).toHaveText(await page.evaluate(() => navigator.userAgent));
-  await expect(page.locator("#trace-report")).toHaveValue("Lecture du journal…");
+  const report = page.locator("#trace-report");
+  const copyJournal = page.getByRole("button", { name: "Copier le journal" });
+  await expect(report).toHaveValue(/^Lecture du journal…/);
+  await expect(copyJournal).toBeDisabled();
+  // #23 : au bout de 10 s, la page dit que le stockage ne répond pas, sans abandonner la lecture
+  await expect(report).toHaveValue(/le stockage de l'app ne répond pas/, { timeout: 20_000 });
+  await expect(copyJournal).toBeDisabled();
   await page.evaluate(() => (window as unknown as { releaseJournal: () => void }).releaseJournal());
-  await expect(page.locator("#trace-report")).toHaveValue(/^Aucun enregistrement avec journal d'essai/);
+  await expect(report).toHaveValue(/^Aucun enregistrement avec journal d'essai/);
+  await expect(copyJournal).toBeEnabled();
 });

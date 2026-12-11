@@ -97,7 +97,7 @@ async function reconnecting<T>(run: () => Promise<T>): Promise<T> {
  * Une fiche qui ne migre pas est laissée telle quelle et comptée : `unreadable` si elle vient d'une version plus
  * récente de l'app, `damaged` sinon (fiche abîmée). Elle n'empêche pas d'afficher les autres.
  */
-export async function listSessions(): Promise<{ sessions: Session[]; unreadable: number; damaged: number }> {
+export async function listSessions(options: { persist?: boolean } = {}): Promise<{ sessions: Session[]; unreadable: number; damaged: number }> {
   const stored: { schema?: number }[] = await reconnecting(async () => settled((await database()).transaction(SESSIONS).objectStore(SESSIONS).getAll()));
   const sessions: Session[] = [];
   let unreadable = 0;
@@ -112,7 +112,8 @@ export async function listSessions(): Promise<{ sessions: Session[]; unreadable:
       continue;
     }
     // une écriture refusée (quota, connexion) n'est pas une fiche abîmée : elle remonte comme avant
-    if (migration.migrated) await putSession(migration.session);
+    // persist: false, pour une page qui ne fait que lire (diagnostic, #23) : la séance migrée n'est pas réécrite
+    if (migration.migrated && options.persist !== false) await putSession(migration.session);
     sessions.push(migration.session);
   }
   sessions.sort((a, b) => b.createdAt - a.createdAt);

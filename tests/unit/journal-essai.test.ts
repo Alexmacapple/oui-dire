@@ -286,9 +286,9 @@ test("#20 : chaque morceau garde son rang dans la séance, et un morceau sans jo
   const lines = piecesTraceReport([untraced, traced, { ...untraced, trace: [] }]);
 
   assert.deepEqual(lines.filter((line) => line.startsWith("Morceau ") && !line.startsWith("Morceau commencé")), [
-    "Morceau 1 sur 3 : sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie)",
+    "Morceau 1 sur 3 : sans journal d'essai (enregistré par une version antérieure de l'app)",
     "Morceau 2 sur 3",
-    "Morceau 3 sur 3 : sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie)",
+    "Morceau 3 sur 3 : sans journal d'essai (enregistré par une version antérieure de l'app)",
   ]);
   assert.match(lines[2], /^Morceau commencé à/, "le rapport du morceau suit son titre");
 });
@@ -321,14 +321,35 @@ test("#22 : le délai d'un énoncé court jusqu'à la réussite de l'écriture q
   assert.equal(summary.present.median, 5);
 });
 
-// #22 ; mutation : un journal stocké qui n'est pas un tableau lu sans garde
-test("#22 : un journal stocké qui n'est pas un tableau est lu comme absent", () => {
+// #22 ; mutations : un journal stocké qui n'est pas un tableau lu sans garde ; (relecture du 11 décembre, constat 6)
+// dit « sans journal », comme un morceau d'une version antérieure
+test("#22 : un journal stocké qui n'est pas un tableau est lu sans erreur et dit illisible, pas absent", () => {
   const damaged = { startedAt: T0, state: "done", segments: [], trace: { kind: "start" } as unknown as TraceEvent[] };
 
   assert.doesNotThrow(() => summarizeTrace(damaged));
-  assert.match(piecesTraceReport([damaged]).join("\n"), /Morceau 1 sur 1 : sans journal d'essai/);
+  assert.equal(piecesTraceReport([damaged]).join("\n"), "Morceau 1 sur 1 : journal illisible (format inattendu)");
 });
 
+// #23 ; mutation : un morceau au journal illisible fait tomber le rapport de toute la séance
+test("#23 : un journal illisible n'empêche pas de lire les autres morceaux", () => {
+  const broken: TracedPiece = { startedAt: T0, state: "done", segments: [], trace: [started(0), null as unknown as TraceEvent] };
+
+  const lines = piecesTraceReport([broken, piece([started(0), save(5, 5, 5, 5, 0)], [])]);
+
+  assert.match(lines[0], /^Morceau 1 sur 2 : journal illisible \(.+\)$/);
+  assert.equal(lines[1], "Morceau 2 sur 2");
+});
+
+// #23 ; mutation : un enregistrement en cours dans un autre onglet décrit comme une app arrêtée par le système
+test("#23 : un morceau en cours pendant qu'un onglet enregistre est dit en cours ailleurs, pas arrêté", () => {
+  const running = piece([started(0), save(5, 5, 5, 5, 0)], [], "recording");
+
+  const elsewhere = piecesTraceReport([running], { recordingElsewhere: true }).join("\n");
+
+  assert.match(elsewhere, /Morceau en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app/);
+  assert.doesNotMatch(elsewhere, /arrêtée par le système/);
+  assert.match(piecesTraceReport([running]).join("\n"), /fermée ou arrêtée par le système/);
+});
 
 // #24 ; mutation : le journal lu dans l'ordre stocké, pas par heure (une écriture partie avant un repère finit après)
 test("#24 : le journal est lu par heure, même stocké dans un autre ordre", () => {

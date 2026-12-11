@@ -4,7 +4,7 @@ import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
-import { MAX_TRACE_EVENTS, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
+import { MAX_TRACE_EVENTS, messageOf, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
@@ -229,8 +229,6 @@ export type RecordingOptions = {
   onView: (view: RecordingView) => void;
 };
 
-/** Le message d'une erreur quelconque, même null ou sans message (certaines erreurs d'IndexedDB). */
-const messageOf = (error: unknown): string => (error as Error | null)?.message ?? String(error);
 
 export class Recording {
   /** la séance enregistrée ; pour une reprise, la fiche relue dans le stockage au démarrage */
