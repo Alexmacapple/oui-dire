@@ -243,7 +243,15 @@ const delayLine = (label: string, value: Delays): string =>
   value.count ? `${label} : médiane ${seconds(value.median)}, 95e centile ${seconds(value.p95)} (${count(value.count, "énoncé", "énoncés")})` : `${label} : aucun énoncé`;
 
 /** Le journal en clair, à coller dans le ticket : le résumé, les événements, puis les données brutes. */
-export function traceReport(piece: TracedPiece): string[] {
+/**
+ * recordingElsewhere : un onglet ou une fenêtre de l'app tient le verrou d'enregistrement (#23). Le verrou ne dit pas
+ * quelle séance : la page lit la séance au journal le plus récent, et seul son dernier morceau peut être en cours.
+ */
+export type ReportOptions = { recordingElsewhere?: boolean };
+
+const ELSEWHERE_LINE = "Morceau en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app : le journal s'arrête à la dernière écriture";
+
+export function traceReport(piece: TracedPiece, options: ReportOptions = {}): string[] {
   const summary = summarizeTrace(piece);
   const trace = ordered(piece);
   const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}`];
@@ -253,6 +261,7 @@ export function traceReport(piece: TracedPiece): string[] {
   const full = trace.find((event) => event.kind === "full");
   const killed = piece.state === "interrupted" && !summary.legacy && (!summary.truncated || !!full) && !trace.some((event) => event.kind === "stop");
   if (killed) lines.push(KILLED_LINE);
+  else if (piece.state === "recording" && options.recordingElsewhere) lines.push(ELSEWHERE_LINE);
   else if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
   if (full) lines.push(`Journal plein à ${clockTime(full.t)} : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont`);
   else if (summary.truncated) lines.push(`Journal tronqué à ${MAX_TRACE_EVENTS} entrées : la suite du morceau n'est pas notée`);
@@ -277,12 +286,28 @@ export function traceReport(piece: TracedPiece): string[] {
   return lines;
 }
 
-const UNTRACED = "sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie)";
+// depuis #22, le repère de début part avec l'écriture initiale : seul un morceau d'une version antérieure en est privé
+const UNTRACED = "sans journal d'essai (enregistré par une version antérieure de l'app)";
 
-/** Les morceaux d'une séance, chacun sous son titre : son rang dans la séance, qu'il ait un journal ou non. */
-export function piecesTraceReport(pieces: TracedPiece[]): string[] {
+/** Le message d'une erreur quelconque, même null ou sans message (certaines erreurs d'IndexedDB). */
+export const messageOf = (error: unknown): string => (error as Error | null)?.message ?? String(error);
+
+/**
+ * Les morceaux d'une séance, chacun sous son titre : son rang dans la séance, qu'il ait un journal ou non. Un journal
+ * illisible est dit tel quel, sans empêcher de lire les autres morceaux (#23).
+ */
+export function piecesTraceReport(pieces: TracedPiece[], options: ReportOptions = {}): string[] {
   return pieces.flatMap((piece, index) => {
     const title = `Morceau ${index + 1} sur ${pieces.length}`;
-    return traceOf(piece).length ? [title, ...traceReport(piece)] : [`${title} : ${UNTRACED}`];
+    // un journal stocké qui n'est pas une liste est abîmé, pas absent
+    if (piece.trace != null && !Array.isArray(piece.trace)) return [`${title} : journal illisible (format inattendu)`];
+    if (!traceOf(piece).length) return [`${title} : ${UNTRACED}`];
+    // seul le dernier morceau peut être en cours ailleurs : un enregistrement ne reprend qu'en ajoutant un morceau
+    const own = index === pieces.length - 1 ? options : { ...options, recordingElsewhere: false };
+    try {
+      return [title, ...traceReport(piece, own)];
+    } catch (error) {
+      return [`${title} : journal illisible (${messageOf(error)})`];
+    }
   });
 }

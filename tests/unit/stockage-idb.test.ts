@@ -274,3 +274,17 @@ test("r1-z04-008 : une fiche abîmée est comptée à part, laissée telle quell
   assert.equal(listed.damaged, 1);
   assert.deepEqual(idb.sessions.get("damaged"), damaged, "la fiche abîmée n'est pas réécrite");
 });
+
+// #23 ; mutation : la lecture sans écriture réécrit quand même les séances à migrer
+test("#23 : la lecture des séances sans écriture ne réécrit pas une séance à migrer", async () => {
+  // Arrange : une séance au format le plus ancien, qui demande une migration
+  const old = { schema: 0, id: "ancienne", createdAt: T0, seconds: 5, text: "bonjour" };
+  idb.sessions.set("ancienne", structuredClone(old));
+
+  // Act
+  const listed = await listSessions({ persist: false });
+
+  // Assert : la séance est lue au format courant, la fiche stockée est intacte
+  assert.deepEqual(listed.sessions.map((session) => session.id), ["ancienne"]);
+  assert.deepEqual(idb.sessions.get("ancienne"), old);
+});

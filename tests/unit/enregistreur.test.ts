@@ -6,7 +6,7 @@ import { feed, FakeEngine, SAMPLE_RATE, heldLocks, installDoubles, lives, settle
 import { backlogSeconds, newPiece, newSession, sessionState } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
-import { MAX_TRACE_EVENTS, TRACE_VERSION } from "../../src/trace.ts";
+import { MAX_TRACE_EVENTS, summarizeTrace, TRACE_VERSION } from "../../src/trace.ts";
 
 installDoubles();
 const { LIVE_STOPPED, MAX_UNSAVED_SECONDS, MICROPHONE_CUT, Recording, RECORDING_LOCK, ScreenHold, STOP_TIMEOUT_MS, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
@@ -998,6 +998,60 @@ test("#21 : au plafond, le journal garde les écritures réussies et le repère 
 const storedTrace = (recording: { session: Session }) => storage.sessions.get(recording.session.id)!.pieces.at(-1)!.trace ?? [];
 
 // mutation : le repère de début noté après l'écriture initiale
+// relecture du 11 décembre, constat 1 ; mutation : « plein » noté seulement en mémoire quand la dernière écriture est refusée
+test("#21 : quand la dernière écriture de l'arrêt n'a plus de place, le journal stocké dit qu'il est plein", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  try {
+    // Arrange : le journal à la limite des repères ordinaires, sans audio en attente
+    const memory = () => recording.piece.trace ?? [];
+    const filler = memory()[0];
+    while (memory().length < MAX_TRACE_EVENTS - 3) memory().push({ ...filler, kind: "mute" });
+
+    // Act : l'arrêt prend sa place réservée ; sa dernière écriture n'en a plus pour son entrée
+    await recording.stop();
+
+    // Assert : la troncature est un fait stocké, pas seulement en mémoire
+    const piece = storage.sessions.get(recording.session.id)!.pieces[0];
+    const stored = piece.trace ?? [];
+    assert.ok(stored.some((event) => event.kind === "stop"), "le repère d'arrêt est stocké");
+    assert.ok(stored.some((event) => event.kind === "full"), "le repère « journal plein » est stocké");
+    assert.ok(stored.length <= MAX_TRACE_EVENTS);
+    assert.equal(summarizeTrace(piece).truncated, true);
+    assert.deepEqual(stored.map((event) => event.kind), memory().map((event) => event.kind), "le stockage et la mémoire disent la même chose");
+  } finally {
+    await recording.stop().catch(() => {});
+  }
+});
+
+// relecture du 11 décembre, constat 2 ; mutation : la garde de place de stamp portée au plafond (> TRACE_NOTE_LIMIT
+// remplacé par >= MAX_TRACE_EVENTS) laisse les tranches prendre la place de l'arrêt
+test("#21 : des tranches écrites journal plein ne prennent pas la place du repère d'arrêt", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  const memory = () => recording.piece.trace ?? [];
+  const stored = () => storage.sessions.get(recording.session.id)!.pieces[0].trace ?? [];
+  try {
+    // Arrange : des repères jusqu'à « journal plein »
+    const filler = memory()[0];
+    while (memory().length < MAX_TRACE_EVENTS - 4) memory().push({ ...filler, kind: "mute" });
+    track.dispatchEvent(new Event("mute"));
+    track.dispatchEvent(new Event("unmute"));
+    assert.ok(memory().some((event) => event.kind === "full"));
+
+    // Act : trois tranches, puis l'arrêt
+    for (let slice = 1; slice <= 3; slice++) {
+      feed(lastLive(), silence(5));
+      await until(() => storedSeconds() === 5 * slice, `la tranche ${slice}`);
+    }
+    await recording.stop();
+
+    // Assert
+    assert.ok(stored().some((event) => event.kind === "stop"), "le repère d'arrêt est stocké");
+    assert.ok(stored().length <= MAX_TRACE_EVENTS && memory().length <= MAX_TRACE_EVENTS);
+  } finally {
+    await recording.stop().catch(() => {});
+  }
+});
+
 test("#22 : le repère de début est dans le stockage dès l'écriture initiale", async () => {
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
   try {
@@ -1008,8 +1062,12 @@ test("#22 : le repère de début est dans le stockage dès l'écriture initiale"
 });
 
 // mutation : stamp ou stamped refusent une écriture parce que le morceau est clos
+// mutations : écoutes du micro ou de la page non retirées à la clôture (la seule garde depuis le retrait de « closed » dans note)
 test("#22 : les écritures qui réussissent après une clôture sur stockage bloqué sont notées, sans repère après la clôture", async (context) => {
-  // Arrange : deux tranches retenues par le stockage
+  // Arrange : une page dont le test déclenche les événements, deux tranches retenues par le stockage
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const previous = globalThis.document;
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
   let unblock: () => void = () => {};
   storage.sliceHold = new Promise((resolve) => (unblock = resolve));
@@ -1027,6 +1085,9 @@ test("#22 : les écritures qui réussissent après une clôture sur stockage blo
     context.mock.timers.reset();
     assert.equal(await outcome, "rejected");
     track.dispatchEvent(new Event("mute"));
+    page.visibilityState = "hidden";
+    page.dispatchEvent(new Event("visibilitychange"));
+    page.dispatchEvent(new Event("freeze"));
     storage.sliceHold = null;
     unblock();
     await until(() => storedSeconds() === 10, "les deux tranches débloquées");
@@ -1035,10 +1096,12 @@ test("#22 : les écritures qui réussissent après une clôture sur stockage blo
     const saves = storedTrace(recording).filter((event) => event.kind === "save") as { saved: number }[];
     assert.equal(storedSeconds(), 10);
     assert.deepEqual(saves.map((save) => save.saved), [5, 10]);
-    assert.equal(storedTrace(recording).some((event) => event.kind === "mute"), false);
+    const after = storedTrace(recording).filter((event) => ["mute", "hidden", "freeze"].includes(event.kind));
+    assert.deepEqual(after, [], "aucun repère du micro ni de la page après la clôture");
   } finally {
     storage.sliceHold = null;
     unblock();
+    Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
   }
 });
 

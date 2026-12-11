@@ -3,9 +3,10 @@
 import { decodeAudioFile, SAMPLE_RATE } from "./audio.ts";
 import { APP_BASE, localModels, requestedThreads } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
+import { recordingInProgress } from "./recorder.ts";
 import { listSessions } from "./store.ts";
 import type { Piece, Session } from "./sessions.ts";
-import { piecesTraceReport } from "./trace.ts";
+import { messageOf, piecesTraceReport, traceOf } from "./trace.ts";
 import { loadModel, transcribeFile } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -31,8 +32,17 @@ const facts = new Map<string, string>();
 /** Libellé de l'échec dans le résumé : le ticket doit dire ce qui a échoué, pas seulement ce qui a été mesuré. */
 const FAILURE = "Échec";
 
+/** Pour chaque champ copiable, de quoi remettre le libellé de son bouton : un « copié » ne vaut que pour ce contenu (#23). */
+const copyLabels = new Map<HTMLTextAreaElement, () => void>();
+
+/** Change le contenu d'un champ copiable et remet son bouton de copie à l'état initial. */
+function fill(field: HTMLTextAreaElement, value: string): void {
+  field.value = value;
+  copyLabels.get(field)?.();
+}
+
 function writeSummary(): void {
-  summary.value = [...facts].map(([name, text]) => `${name} : ${text}`).join("\n");
+  fill(summary, [...facts].map(([name, text]) => `${name} : ${text}`).join("\n"));
 }
 
 function show(id: string, label: string, value: string): void {
@@ -98,27 +108,41 @@ async function run(speech: Speech): Promise<void> {
 }
 
 /** La dernière heure notée dans le journal d'un morceau (0 sans journal). */
-const lastNoted = (piece: Piece): number => Math.max(0, ...(piece.trace ?? []).map((event) => event.t));
+const lastNoted = (piece: Piece): number => Math.max(0, ...traceOf(piece).map((event) => event.t));
 
 /** Issue #20 : le journal d'essai de la séance qui a le morceau enregistré le plus récemment (une séance reprise
  * compte à sa reprise, pas à sa création), morceau par morceau. Il ne dépend pas du moteur : il s'affiche même si le
  * modèle ne se charge pas, et la page ne l'attend pas : elle charge le moteur pendant la lecture du stockage. */
+/** Au-delà, la lecture du stockage est dite lente, sans être abandonnée (#23). */
+const TRACE_PATIENCE_MS = 10_000;
+
+/** Un onglet ou une fenêtre de l'app tient le verrou d'enregistrement : un morceau « en cours » y enregistre encore. */
+const recordingElsewhere = (): Promise<boolean> => recordingInProgress().catch(() => false);
+
 async function showTrace(): Promise<void> {
-  traceText.value = "Lecture du journal…";
+  // le bouton ne copie qu'un journal lu : pas le texte d'attente
+  copyTrace.disabled = true;
+  fill(traceText, "Lecture du journal…");
+  const slow = setTimeout(() => fill(traceText, "Lecture du journal… : le stockage de l'app ne répond pas encore. Fermez les autres onglets ou fenêtres de l'app ; la lecture continue."), TRACE_PATIENCE_MS);
   try {
-    const { sessions } = await listSessions();
+    // lecture seule : une séance à migrer n'est pas réécrite depuis cette page
+    const { sessions } = await listSessions({ persist: false });
     const latest = (session: Session) => Math.max(0, ...session.pieces.map(lastNoted));
     const traced = sessions.filter((session) => latest(session) > 0).sort((a, b) => latest(b) - latest(a))[0];
     if (!traced) {
-      traceText.value = "Aucun enregistrement avec journal d'essai sur cet appareil. Enregistrez avec cette version de l'app, puis revenez ici.";
+      fill(traceText, "Aucun enregistrement avec journal d'essai sur cet appareil. Enregistrez avec cette version de l'app, puis revenez ici.");
       return;
     }
-    traceText.value = [
+    const options = { recordingElsewhere: await recordingElsewhere() };
+    fill(traceText, [
       `Journal d'essai Ouï-dire : séance créée le ${new Date(traced.createdAt).toLocaleString("fr-FR")}, dernier enregistrement le ${new Date(latest(traced)).toLocaleString("fr-FR")}, ${navigator.userAgent}`,
-      ...piecesTraceReport(traced.pieces),
-    ].join("\n");
+      ...piecesTraceReport(traced.pieces, options),
+    ].join("\n"));
   } catch (error) {
-    traceText.value = `Journal illisible : ${(error as Error).message}`;
+    fill(traceText, `Journal illisible : ${messageOf(error)}`);
+  } finally {
+    clearTimeout(slow);
+    copyTrace.disabled = false;
   }
 }
 
@@ -145,10 +169,14 @@ async function boot(): Promise<void> {
 
 /** Copie le texte du champ ; presse-papiers refusé : le texte est sélectionné, prêt à être copié à la main. */
 function copyField(button: HTMLButtonElement, field: HTMLTextAreaElement, done: string): void {
+  const label = button.textContent;
+  copyLabels.set(field, () => (button.textContent = label));
   button.addEventListener("click", async () => {
+    const copied = field.value;
     try {
-      await navigator.clipboard.writeText(field.value);
-      button.textContent = done;
+      await navigator.clipboard.writeText(copied);
+      // le champ a changé pendant la copie : « copié » ne vaudrait que pour l'ancien contenu
+      if (field.value === copied) button.textContent = done;
     } catch {
       field.select();
       button.textContent = "Sélectionné : copier à la main";

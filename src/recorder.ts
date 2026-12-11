@@ -4,7 +4,7 @@ import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
-import { MAX_TRACE_EVENTS, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
+import { MAX_TRACE_EVENTS, messageOf, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
@@ -229,8 +229,6 @@ export type RecordingOptions = {
   onView: (view: RecordingView) => void;
 };
 
-/** Le message d'une erreur quelconque, même null ou sans message (certaines erreurs d'IndexedDB). */
-const messageOf = (error: unknown): string => (error as Error | null)?.message ?? String(error);
 
 export class Recording {
   /** la séance enregistrée ; pour une reprise, la fiche relue dans le stockage au démarrage */
@@ -326,7 +324,9 @@ export class Recording {
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
   private note(kind: TraceKind): void {
     const trace = (this.piece.trace ??= []);
-    if (this.closed || this.sealed) return;
+    // après le départ de la dernière écriture de l'arrêt, plus rien n'est noté ; après la clôture, plus rien ne peut
+    // l'être : les écoutes de la page et du micro sont retirées et le chien de garde arrêté (end)
+    if (this.sealed) return;
     // l'arrêt a sa place réservée jusqu'au plafond ; les autres repères s'arrêtent avant (TRACE_NOTE_LIMIT, #21)
     if (trace.length >= (kind === "stop" ? MAX_TRACE_EVENTS : TRACE_NOTE_LIMIT)) return this.full();
     trace.push(this.mark(kind));
@@ -338,7 +338,10 @@ export class Recording {
     return mark;
   }
 
-  /** Le journal refuse une entrée faute de place : il le note une fois, à la place réservée à ce repère. */
+  /**
+   * Le journal refuse une entrée faute de place : il le note une fois, à la place réservée à ce repère. Seul repère admis
+   * après le scellement de l'arrêt : il décrit le journal lui-même, et part avec l'écriture refusée (stamp).
+   */
   private full(): void {
     const trace = (this.piece.trace ??= []);
     if (trace.length < MAX_TRACE_EVENTS && !trace.some((event) => event.kind === "full")) trace.push(this.mark("full"));
@@ -354,6 +357,8 @@ export class Recording {
     // la place de l'entrée en route : jamais au-delà de TRACE_NOTE_LIMIT + 1, ce qui laisse « plein » et l'arrêt
     if (trace.length > TRACE_NOTE_LIMIT) {
       this.full();
+      // « plein » part aussi avec cette écriture : si c'est la dernière (arrêt), il est quand même stocké
+      piece.trace = [...(this.piece.trace ?? [])];
       return null;
     }
     const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length };
