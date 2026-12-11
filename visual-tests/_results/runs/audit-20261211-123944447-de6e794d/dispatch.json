@@ -1,0 +1,69 @@
+{
+  "run_id": "audit-20261211-123944447-de6e794d",
+  "base_sha": "de6e794d29440196f79941f178941e4f1af82edd",
+  "status": "completed",
+  "reset_at": null,
+  "mode": "standard",
+  "scope": {
+    "mode": "diff",
+    "ref": "e3f8f88"
+  },
+  "zones": {
+    "z01": "src/recorder.ts, src/trace.ts, src/sessions.ts, src/store.ts, src/catchup.ts",
+    "z02": "src/diagnostic.ts, app/diagnostic.html, src/install.ts, src/main.ts, src/share.ts, src/speakers.ts, src/import.ts",
+    "z03": "tests/unit/enregistreur.test.ts, tests/unit/journal-essai.test.ts, tests/unit/installation.test.ts, tests/unit/doublures-enregistreur.ts, tests/unit/enregistreur-file.test.ts, tests/unit/rattrapage.test.ts, tests/unit/doublures-rattrapage.ts",
+    "z04": "tests/e2e/diagnostic.spec.ts, tests/e2e/hors-connexion.spec.ts, tests/e2e/premier-lancement.spec.ts, tests/unit/sessions.test.ts, tests/unit/share.test.ts, tests/unit/stockage-idb.test.ts, tests/unit/stockage.test.ts, tests/unit/locuteurs-seance.test.ts"
+  },
+  "entries": [
+    {
+      "agent_id": "r1-z01-a1",
+      "zone_id": "z01",
+      "round": 1,
+      "status": "completed",
+      "dispatched_at": null,
+      "retry": 0,
+      "artifact": "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z01-r1-r1-z01-a1.json",
+      "superseded_by": null,
+      "worktree_path": ".claude/worktrees/agent-a90c76164c0f13d24"
+    },
+    {
+      "agent_id": "r1-z02-a1",
+      "zone_id": "z02",
+      "round": 1,
+      "status": "completed",
+      "dispatched_at": null,
+      "retry": 0,
+      "artifact": "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z02-r1-r1-z02-a1.json",
+      "superseded_by": null,
+      "worktree_path": ".claude/worktrees/agent-a4c83e7ef3001aa96"
+    },
+    {
+      "agent_id": "r1-z03-a1",
+      "zone_id": "z03",
+      "round": 1,
+      "status": "completed",
+      "dispatched_at": null,
+      "retry": 0,
+      "artifact": "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z03-r1-r1-z03-a1.json",
+      "superseded_by": null,
+      "worktree_path": ".claude/worktrees/agent-aad1e941fb10709b0"
+    },
+    {
+      "agent_id": "r1-z04-a1",
+      "zone_id": "z04",
+      "round": 1,
+      "status": "completed",
+      "dispatched_at": null,
+      "retry": 0,
+      "artifact": "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z04-r1-r1-z04-a1.json",
+      "superseded_by": null,
+      "worktree_path": ".claude/worktrees/agent-a110dc1479cc351ef"
+    }
+  ],
+  "accepted_artifacts": [
+    "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z04-r1-r1-z04-a1.json",
+    "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z02-r1-r1-z02-a1.json",
+    "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z01-r1-r1-z01-a1.json",
+    "visual-tests/_results/runs/audit-20261211-123944447-de6e794d/zone-z03-r1-r1-z03-a1.json"
+  ]
+}

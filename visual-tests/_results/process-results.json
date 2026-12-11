@@ -1,0 +1,326 @@
+{
+  "repo": "oui-dire",
+  "timestamp": "2026-12-11T12:49:18+00:00",
+  "mode": "reason",
+  "base_ref": "e3f8f88",
+  "head_ref": "de6e794d29440196f79941f178941e4f1af82edd",
+  "summary": {
+    "units_checked": 4,
+    "behavior_changes": 4,
+    "new_errors": 0,
+    "surprises": 0,
+    "evidence_mix": {
+      "reasoned": 9,
+      "measured": 0
+    },
+    "by_verdict": {
+      "unchanged": 0,
+      "behavior-changed": 4,
+      "new-error": 0
+    }
+  },
+  "units": [
+    {
+      "id": "u01",
+      "kind": "function",
+      "ref": "install.readyStatus + main.boot (message d'état)",
+      "file": "src/install.ts, src/main.ts:1189-1207",
+      "verdict": "behavior-changed",
+      "impacted_backend": {
+        "endpoint": "accueil : message d'état après chargement du moteur",
+        "reason": "le message dépend désormais aussi de la conservation du modèle",
+        "severity": "low"
+      },
+      "actions": [
+        {
+          "seed": 1,
+          "input_summary": "page contrôlée par le service worker, modèle conservé (missingBytes 0)",
+          "evidence": "reasoned",
+          "confidence": "high",
+          "assumptions": [
+            "modelStatus() se résout"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "« Prête, hors connexion. », avis masqué",
+            "effects": "aucun"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "« Prête, hors connexion. », avis masqué",
+            "effects": "aucun"
+          },
+          "delta": "identical",
+          "surprise": false,
+          "observation": "Témoin positif de #6 inchangé ; vu par le test e2e hors-connexion."
+        },
+        {
+          "seed": 2,
+          "input_summary": "page contrôlée, stockage du modèle refusé (missingBytes > 0)",
+          "evidence": "reasoned",
+          "confidence": "high",
+          "assumptions": [
+            "modelStatus() se résout avec missingBytes > 0"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "« Prête, hors connexion. » et avis « Hors connexion, l'app ne s'ouvrira pas » en même temps",
+            "effects": "aucun"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "« Prête pour cette séance. Connexion nécessaire au prochain démarrage. », avis affiché, cohérent",
+            "effects": "aucun"
+          },
+          "delta": "output-changed",
+          "surprise": false,
+          "observation": "Correctif voulu par #19 ; vu par le test e2e premier-lancement (PLAIN, stockage refusé)."
+        },
+        {
+          "seed": 3,
+          "input_summary": "modelStatus() rejeté (manifeste illisible) ou page non contrôlée (premier passage avant clients.claim)",
+          "evidence": "reasoned",
+          "confidence": "medium",
+          "assumptions": [
+            "clients.claim() peut arriver après la lecture de controller"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "rejet : « Prête, hors connexion. » si contrôlée ; non contrôlée : « Prête. »",
+            "effects": "aucun"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "« Prête. », avis masqué",
+            "effects": "aucun"
+          },
+          "delta": "output-changed",
+          "surprise": false,
+          "observation": "Ne promet plus rien quand la preuve manque. Le câblage du rejet vers null n'a pas de test (seul readyStatus est testé)."
+        }
+      ]
+    },
+    {
+      "id": "u02",
+      "kind": "pipeline-stage",
+      "ref": "Recording : écritures de tranche et de fiche (flush, save, writePiece)",
+      "file": "src/recorder.ts",
+      "verdict": "behavior-changed",
+      "impacted_backend": {
+        "endpoint": "IndexedDB : fiche du morceau (pieces)",
+        "reason": "chaque écriture porte le journal ; une écriture de plus à chaque départ",
+        "severity": "medium"
+      },
+      "actions": [
+        {
+          "seed": 1,
+          "input_summary": "enregistrement d'une heure au premier plan, une tranche toutes les 5 s",
+          "evidence": "reasoned",
+          "confidence": "medium",
+          "assumptions": [
+            "environ 720 écritures de tranche par heure",
+            "chaque entrée « save » fait environ 80 octets en JSON"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "fiche sans journal",
+            "effects": "saveSlice + savePiece par tranche"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "fiche avec trace[] croissante (environ 720 entrées par heure, plafond 5000 par morceau)",
+            "effects": "mêmes écritures, mais chaque savePiece recopie tout le journal : taille écrite croissante, coût cumulé quadratique (estimation, non mesurée)"
+          },
+          "delta": "cost-changed",
+          "surprise": false,
+          "observation": "Rejoint r1-z01-003 et la réserve I6 de Fable."
+        },
+        {
+          "seed": 2,
+          "input_summary": "passage à l'arrière-plan pendant l'enregistrement, sans fin engagée",
+          "evidence": "reasoned",
+          "confidence": "medium",
+          "assumptions": [
+            "visibilitychange émis par le navigateur avant la suspension"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "rien n'est écrit au départ ; l'audio en attente (jusqu'à 5 s) attend la tranche suivante",
+            "effects": "aucune écriture"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "marque hidden, puis écriture de la fiche via la file writes ; l'audio en attente n'est pas vidé et le texte n'est pas synchronisé",
+            "effects": "une écriture IndexedDB de plus par départ ; un refus affiche l'alerte de sauvegarde"
+          },
+          "delta": "output-changed",
+          "surprise": false,
+          "observation": "Effet nouveau sur le parcours d'enregistrement : une écriture au moment où iOS rend IndexedDB fragile. Rejoint M1 (Fable) et r1-z01-006."
+        },
+        {
+          "seed": 3,
+          "input_summary": "arrêt avec rattrapage (end)",
+          "evidence": "reasoned",
+          "confidence": "medium",
+          "assumptions": [
+            "le rattrapage écrit plusieurs fois après live.stop()"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "fiche finale sans journal",
+            "effects": "écritures du rattrapage"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "chaque écriture du rattrapage ajoute une entrée « save » ; les écouteurs de page sont retirés dans le finally ; les événements notés après la dernière écriture sont perdus",
+            "effects": "mêmes écritures, journal plus long"
+          },
+          "delta": "output-changed",
+          "surprise": false,
+          "observation": "Base de I1 et I2 (Fable) et de r1-z01-001 : le résumé confond rattrapage et direct."
+        }
+      ]
+    },
+    {
+      "id": "u03",
+      "kind": "function",
+      "ref": "sessionBytes (espace occupé affiché)",
+      "file": "src/sessions.ts:75",
+      "verdict": "behavior-changed",
+      "impacted_backend": {
+        "endpoint": "accueil et séance : « Espace occupé », « Cette séance occupe »",
+        "reason": "le journal compte dans la taille affichée et n'est jamais purgé",
+        "severity": "low"
+      },
+      "actions": [
+        {
+          "seed": 1,
+          "input_summary": "séance d'une heure enregistrée avec cette version",
+          "evidence": "reasoned",
+          "confidence": "medium",
+          "assumptions": [
+            "JSON.stringify de la séance inclut piece.trace"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "taille = audio + JSON de la séance",
+            "effects": "aucun"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "taille plus grande d'environ 50 Ko par heure (estimation)",
+            "effects": "aucun"
+          },
+          "delta": "output-changed",
+          "surprise": false,
+          "observation": "Après « supprimer l'audio », le journal reste et continue d'être compté comme du texte. Rejoint r1-z01-008."
+        }
+      ]
+    },
+    {
+      "id": "u04",
+      "kind": "function",
+      "ref": "diagnostic.boot + showTrace",
+      "file": "src/diagnostic.ts:101-127",
+      "verdict": "behavior-changed",
+      "impacted_backend": {
+        "endpoint": "page diagnostic.html",
+        "reason": "la lecture des séances précède le diagnostic du moteur",
+        "severity": "medium"
+      },
+      "actions": [
+        {
+          "seed": 1,
+          "input_summary": "ouverture de diagnostic.html avec des séances enregistrées",
+          "evidence": "reasoned",
+          "confidence": "medium",
+          "assumptions": [
+            "listSessions() migre et réécrit les fiches anciennes"
+          ],
+          "before": {
+            "outcome": "ok",
+            "output": "environnement puis chargement du moteur",
+            "effects": "aucune écriture dans les séances"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "journal de la séance la plus récente, puis environnement et moteur",
+            "effects": "lecture de toutes les séances ; réécriture possible par migration"
+          },
+          "delta": "latency-changed",
+          "surprise": false,
+          "observation": "Si IndexedDB ne répond pas, la page reste sur « Démarrage… » (non reproduit). Rejoint r1-z02-001 et M4."
+        },
+        {
+          "seed": 2,
+          "input_summary": "aucune séance avec journal",
+          "evidence": "reasoned",
+          "confidence": "high",
+          "assumptions": [],
+          "before": {
+            "outcome": "ok",
+            "output": "pas de section",
+            "effects": "aucun"
+          },
+          "after": {
+            "outcome": "ok",
+            "output": "« Aucun enregistrement avec journal d'essai sur cet appareil… »",
+            "effects": "lecture des séances"
+          },
+          "delta": "output-changed",
+          "surprise": false,
+          "observation": "Attendu."
+        }
+      ]
+    }
+  ],
+  "impacted_backend": [
+    {
+      "endpoint": "accueil : message d'état après chargement du moteur",
+      "reason": "le message dépend désormais aussi de la conservation du modèle",
+      "severity": "low"
+    },
+    {
+      "endpoint": "IndexedDB : fiche du morceau (pieces)",
+      "reason": "chaque écriture porte le journal ; une écriture de plus à chaque départ",
+      "severity": "medium"
+    },
+    {
+      "endpoint": "accueil et séance : « Espace occupé », « Cette séance occupe »",
+      "reason": "le journal compte dans la taille affichée et n'est jamais purgé",
+      "severity": "low"
+    },
+    {
+      "endpoint": "page diagnostic.html",
+      "reason": "la lecture des séances précède le diagnostic du moteur",
+      "severity": "medium"
+    }
+  ],
+  "impacted_ui_routes": [
+    {
+      "route": "/",
+      "reason": "message d'état #19 ; espace occupé grossi par le journal",
+      "severity": "low"
+    },
+    {
+      "route": "/diagnostic.html",
+      "reason": "nouvelle section Essai en arrière-plan ; ordre de démarrage modifié",
+      "severity": "medium"
+    }
+  ],
+  "skipped": [
+    {
+      "file": "docs/, CHANGELOG.md, GLOSSARY.md, docs/preuves/*.png",
+      "reason": "documentation et captures, sans unité exécutable"
+    },
+    {
+      "file": "tests/",
+      "reason": "tests, couverts par l'audit de code (zones z03, z04)"
+    }
+  ],
+  "uncovered": [
+    "Comportement réel d'iOS et d'Android (ordre ended/visible, émission de visibilitychange au verrouillage, gel puis reprise du flot audio) : non simulable par lecture.",
+    "Coût réel des écritures recopiant le journal sur téléphone : estimé, non mesuré.",
+    "catchup.ts : seulement lu sur la partie qui touche les fiches (zone z01)."
+  ]
+}

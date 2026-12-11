@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0",
+  "scope": {
+    "mode": "diff",
+    "base_ref": "e3f8f88",
+    "base_sha": "e3f8f889f0d33d5676cc24e9b81291591e14f17c",
+    "head_sha": "de6e794d29440196f79941f178941e4f1af82edd",
+    "base_evidence": "Périmètre demandé : ce qui a été livré et poussé depuis e3f8f88. GitHub Pages déploie main à chaque push : de6e794 est la version publiée (déploiement Pages réussi). Tranche récente seulement : les défauts antérieurs à e3f8f88 ne sont pas audités ici."
+  },
+  "findings": [
+    {
+      "id": "B-001",
+      "boundary": "egress",
+      "severity": "low",
+      "file": "app/diagnostic.html",
+      "line": 69,
+      "title": "La page promet « seulement des heures, des durées et des compteurs » ; le journal copié contient aussi l'agent utilisateur et les fins d'énoncés",
+      "trace": "bouton #copy-trace -> navigator.clipboard.writeText(trace-report) -> collage par la personne dans un ticket public. showTrace() ajoute navigator.userAgent (src/diagnostic.ts, première ligne) ; traceReport() ajoute « Données brutes » avec segmentEnds, la fin de chaque énoncé (src/trace.ts:183), soit le rythme de parole de la séance. Ni texte, ni audio, ni titre de séance : vérifié en lisant showTrace et traceReport.",
+      "evidence": "reasoned",
+      "confidence": "high",
+      "fix_tier": "human-only"
+    },
+    {
+      "id": "B-002",
+      "boundary": "egress",
+      "severity": "low",
+      "file": "src/diagnostic.ts",
+      "line": 101,
+      "title": "La séance retenue est la plus récente avec journal, qui peut être une vraie réunion et non l'essai",
+      "trace": "showTrace() trie toutes les séances par dernière entrée de journal ; le journal est écrit pour toutes les séances (src/recorder.ts). Si une réunion réelle est enregistrée après l'essai, c'est son journal (horaires, modèle du téléphone, rythme de parole) qui est proposé à la copie. Seule garde : le texte d'avertissement (app/diagnostic.html:70), qui demande de vérifier la date.",
+      "evidence": "reasoned",
+      "confidence": "high",
+      "fix_tier": "human-only"
+    }
+  ],
+  "egress": [
+    {
+      "destination": "presse-papiers, puis ticket GitHub public collé par la personne",
+      "data": "date de création et dernier enregistrement de la séance, agent utilisateur (modèle et version du système), heures des passages à l'arrière-plan, compteurs de sauvegardes et d'énoncés, délais, fins d'énoncés (segmentEnds), état du morceau",
+      "approval": "action explicite de la personne (clic sur « Copier le journal ») et avertissement à lire avant de coller ; aucune rédaction de l'agent utilisateur ni des fins d'énoncés"
+    },
+    {
+      "destination": "réseau",
+      "data": "aucune",
+      "approval": "sans objet : le diff n'ajoute aucun fetch, sendBeacon ou postMessage (recherche sur les lignes ajoutées de src/ et app/ : seuls navigator.userAgent, navigator.clipboard et navigator.serviceWorker apparaissent)"
+    }
+  ],
+  "coverage": {
+    "read_fully": [
+      "app/diagnostic.html (section Essai)",
+      "src/diagnostic.ts (showTrace, copyField)",
+      "src/install.ts (readyStatus)"
+    ],
+    "read_by_diff": [
+      "src/main.ts",
+      "src/recorder.ts",
+      "src/sessions.ts",
+      "src/trace.ts"
+    ],
+    "not_read": [
+      {
+        "path": "tests/",
+        "reason": "aucune frontière de confiance dans les tests"
+      }
+    ]
+  },
+  "out_of_scope_boundaries": [
+    {
+      "boundary": "identity",
+      "reason": "aucune identité, rôle ou permission dans l'app ni dans le diff"
+    },
+    {
+      "boundary": "execution",
+      "reason": "le journal est rendu par textarea.value et textContent ; aucune insertion HTML, commande ou requête ajoutée (recherche innerHTML/insertAdjacent sur les lignes ajoutées : aucune)"
+    },
+    {
+      "boundary": "ownership",
+      "reason": "identifiants de séance lus dans IndexedDB local, aucun identifiant reçu d'une requête ou d'un fichier"
+    },
+    {
+      "boundary": "mode",
+      "reason": "aucun mode ni drapeau ajouté ; le journal n'a pas de mode essai (voir B-002)"
+    }
+  ]
+}
