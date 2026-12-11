@@ -243,7 +243,10 @@ const delayLine = (label: string, value: Delays): string =>
   value.count ? `${label} : médiane ${seconds(value.median)}, 95e centile ${seconds(value.p95)} (${count(value.count, "énoncé", "énoncés")})` : `${label} : aucun énoncé`;
 
 /** Le journal en clair, à coller dans le ticket : le résumé, les événements, puis les données brutes. */
-/** recordingElsewhere : un onglet ou une fenêtre de l'app tient le verrou d'enregistrement (#23). */
+/**
+ * recordingElsewhere : un onglet ou une fenêtre de l'app tient le verrou d'enregistrement (#23). Le verrou ne dit pas
+ * quelle séance : la page lit la séance au journal le plus récent, et seul son dernier morceau peut être en cours.
+ */
 export type ReportOptions = { recordingElsewhere?: boolean };
 
 const ELSEWHERE_LINE = "Morceau en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app : le journal s'arrête à la dernière écriture";
@@ -299,8 +302,10 @@ export function piecesTraceReport(pieces: TracedPiece[], options: ReportOptions 
     // un journal stocké qui n'est pas une liste est abîmé, pas absent
     if (piece.trace != null && !Array.isArray(piece.trace)) return [`${title} : journal illisible (format inattendu)`];
     if (!traceOf(piece).length) return [`${title} : ${UNTRACED}`];
+    // seul le dernier morceau peut être en cours ailleurs : un enregistrement ne reprend qu'en ajoutant un morceau
+    const own = index === pieces.length - 1 ? options : { ...options, recordingElsewhere: false };
     try {
-      return [title, ...traceReport(piece, options)];
+      return [title, ...traceReport(piece, own)];
     } catch (error) {
       return [`${title} : journal illisible (${messageOf(error)})`];
     }

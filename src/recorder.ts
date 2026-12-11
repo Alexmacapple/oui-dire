@@ -324,7 +324,9 @@ export class Recording {
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
   private note(kind: TraceKind): void {
     const trace = (this.piece.trace ??= []);
-    if (this.closed || this.sealed) return;
+    // après le départ de la dernière écriture de l'arrêt, plus rien n'est noté ; après la clôture, plus rien ne peut
+    // l'être : les écoutes de la page et du micro sont retirées et le chien de garde arrêté (end)
+    if (this.sealed) return;
     // l'arrêt a sa place réservée jusqu'au plafond ; les autres repères s'arrêtent avant (TRACE_NOTE_LIMIT, #21)
     if (trace.length >= (kind === "stop" ? MAX_TRACE_EVENTS : TRACE_NOTE_LIMIT)) return this.full();
     trace.push(this.mark(kind));

@@ -1062,8 +1062,12 @@ test("#22 : le repère de début est dans le stockage dès l'écriture initiale"
 });
 
 // mutation : stamp ou stamped refusent une écriture parce que le morceau est clos
+// mutations : écoutes du micro ou de la page non retirées à la clôture (la seule garde depuis le retrait de « closed » dans note)
 test("#22 : les écritures qui réussissent après une clôture sur stockage bloqué sont notées, sans repère après la clôture", async (context) => {
-  // Arrange : deux tranches retenues par le stockage
+  // Arrange : une page dont le test déclenche les événements, deux tranches retenues par le stockage
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const previous = globalThis.document;
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
   let unblock: () => void = () => {};
   storage.sliceHold = new Promise((resolve) => (unblock = resolve));
@@ -1081,6 +1085,9 @@ test("#22 : les écritures qui réussissent après une clôture sur stockage blo
     context.mock.timers.reset();
     assert.equal(await outcome, "rejected");
     track.dispatchEvent(new Event("mute"));
+    page.visibilityState = "hidden";
+    page.dispatchEvent(new Event("visibilitychange"));
+    page.dispatchEvent(new Event("freeze"));
     storage.sliceHold = null;
     unblock();
     await until(() => storedSeconds() === 10, "les deux tranches débloquées");
@@ -1089,10 +1096,12 @@ test("#22 : les écritures qui réussissent après une clôture sur stockage blo
     const saves = storedTrace(recording).filter((event) => event.kind === "save") as { saved: number }[];
     assert.equal(storedSeconds(), 10);
     assert.deepEqual(saves.map((save) => save.saved), [5, 10]);
-    assert.equal(storedTrace(recording).some((event) => event.kind === "mute"), false);
+    const after = storedTrace(recording).filter((event) => ["mute", "hidden", "freeze"].includes(event.kind));
+    assert.deepEqual(after, [], "aucun repère du micro ni de la page après la clôture");
   } finally {
     storage.sliceHold = null;
     unblock();
+    Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
   }
 });
 

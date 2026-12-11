@@ -387,3 +387,17 @@ test("#24 : un « hidden » répété sans retour prolonge la même absence", ()
   assert.equal(absences.length, 1);
   assert.deepEqual([absences[0].from, absences[0].seconds], [at(5), 7]);
 });
+
+// relecture du 11 décembre, constat 7 ; mutation : tout morceau « en cours » dit enregistré ailleurs, pas seulement le dernier
+test("#23 : seul le dernier morceau de la séance peut être en cours ailleurs ; un morceau plus ancien resté en cours a été arrêté", () => {
+  const dead = piece([started(0), save(5, 5, 5, 5, 0)], [], "recording");
+  const running = piece([started(60), save(65, 5, 5, 5, 0)], [], "recording");
+
+  const lines = piecesTraceReport([dead, running], { recordingElsewhere: true });
+  const first = lines.slice(0, lines.indexOf("Morceau 2 sur 2")).join("\n");
+  const second = lines.slice(lines.indexOf("Morceau 2 sur 2")).join("\n");
+
+  assert.match(first, /fermée ou arrêtée par le système/);
+  assert.doesNotMatch(first, /autre onglet/);
+  assert.match(second, /dans un autre onglet ou une autre fenêtre de l'app/);
+});
