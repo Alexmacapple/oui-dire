@@ -41,8 +41,10 @@ const MUTED_VERSION = 3;
  * Issue #27 : Android rend le micro muet à une app passée à l'arrière-plan en livrant des échantillons nuls ; l'audio
  * reçu avance et rien ne manque à l'horloge. Une suite de zéros exacts d'au moins cette durée est comptée « muette ».
  * 3 s : au-delà des pauses entre phrases (1,8 s de zéros mesurées au premier plan avec une entrée numérique sans bruit),
- * bien en deçà du silence imposé mesuré sur émulateur (24,8 s). Ce n'est qu'un indice : une entrée sans aucun bruit, ou
- * le traitement du navigateur, en produit aussi ; un vrai micro garde d'ordinaire un bruit de fond (non vérifié).
+ * bien en deçà du silence imposé mesuré sur émulateur : 24,6 s de zéros exacts reçus par la page pendant l'essai B1
+ * (Chrome 133, Android 16), pour 24,8 s entre « silencing » et « unsilencing » dans logcat. Ce n'est qu'un indice : une
+ * entrée sans aucun bruit, ou le traitement du navigateur, en produit aussi ; un vrai micro garde d'ordinaire un bruit
+ * de fond (non vérifié).
  */
 export const MUTED_RUN_SECONDS = 3;
 
@@ -106,8 +108,9 @@ export type Absence = {
   audioSaved: number;
   /** au retour, secondes d'audio reçu pas encore dans le texte sauvegardé ; null sans retour ou sans sauvegarde */
   lagAtReturn: number | null;
-  /** audio reçu pendant l'absence en suites de zéros exacts (#27), compté à la fin de chaque suite près ; null si le
-   * journal ne le mesure pas */
+  /** audio reçu pendant l'absence en suites de zéros exacts (#27), une suite est comptée en entier dès qu'elle atteint le
+   * seuil, si bien qu'une suite commencée jusqu'à 3 s avant le départ est comptée dans l'absence ; null si le journal ne
+   * le mesure pas */
   mutedAudio: number | null;
 };
 
