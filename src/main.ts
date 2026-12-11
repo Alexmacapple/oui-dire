@@ -6,7 +6,7 @@ import { catchUp, markInterrupted } from "./catchup.ts";
 import type { CatchUpProgress } from "./catchup.ts";
 import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } from "./format.ts";
 import { onHold } from "./hold.ts";
-import { importFile } from "./import.ts";
+import { IMPORT_AUDIO_DELETED, importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
 import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
 import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "./install.ts";
@@ -299,6 +299,9 @@ async function importChosenFile(file: File): Promise<void> {
     showFailure(error instanceof UnsupportedAudioError
       ? `« ${file.name} » n'a pas pu être lu : ce navigateur ne sait pas en extraire le son (${error.message}). Les formats habituels du téléphone fonctionnent : m4a, mp3, wav, mp4, mov.`
       : `L'import de « ${file.name} » a échoué : ${(error as Error).message}`);
+    // audio supprimé pendant l'import (#26) : la séance existe encore, sans audio ni texte ; elle n'est pas ouverte
+    // (rien à transcrire), l'accueil reste affiché avec l'alerte et sa liste est relue pour qu'on la voie et la supprime
+    if ((error as Error | null)?.message === IMPORT_AUDIO_DELETED && shown === "home") void renderHome(false).catch(() => {});
   } finally {
     importing = false;
     importButton.disabled = false;

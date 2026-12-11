@@ -12,6 +12,9 @@ export const IMPORT_SLICE_SECONDS = 30;
 /** La séance de l'import a été supprimée pendant son enregistrement (autre onglet) : l'import s'arrête. */
 export const IMPORT_DELETED = "la séance a été supprimée pendant l'import, qui s'est arrêté ; importez de nouveau le fichier pour la recréer";
 
+/** L'audio de la séance de l'import a été supprimé pendant son enregistrement (autre onglet) : l'import s'arrête (#26). */
+export const IMPORT_AUDIO_DELETED = "l'audio de la séance a été supprimé pendant l'import, qui s'est arrêté ; importez de nouveau le fichier pour retrouver l'audio";
+
 /** Les étapes d'un import, pour l'affichage. */
 export type ImportStep = "reading" | "decoding" | "saving";
 
@@ -34,8 +37,11 @@ export async function importFile(file: File, language: string, onStep: (step: Im
     piece.savedSeconds += slice.length / SAMPLE_RATE;
     piece.slices++;
     // la première tranche crée la séance ; les suivantes ne recréent pas une séance supprimée pendant l'import (#25) :
-    // l'import s'arrête et le dit, plutôt que d'ouvrir une séance qui n'existe plus
-    if ((await saveSlice(session, piece.id, piece.slices - 1, toPcm16(slice), { create: piece.slices === 1 })) === "session-gone") throw new Error(IMPORT_DELETED);
+    // l'import s'arrête et le dit, plutôt que d'ouvrir une séance qui n'existe plus ; de même si l'audio de la séance
+    // a été supprimé (#26) : les tranches seraient jetées, et la transcription annoncée n'aurait pas lieu
+    const saved = await saveSlice(session, piece.id, piece.slices - 1, toPcm16(slice), { create: piece.slices === 1 });
+    if (saved === "session-gone") throw new Error(IMPORT_DELETED);
+    if (saved === "audio-deleted") throw new Error(IMPORT_AUDIO_DELETED);
   }
   return session;
 }

@@ -3,7 +3,7 @@
 // fiche, une transaction qui se valide quand ses requêtes sont finies, l'abandon, et une connexion perdue.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { newPiece, newSession, SCHEMA_VERSION } from "../../src/sessions.ts";
+import { dropAudio, newPiece, newSession, SCHEMA_VERSION } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 
 type Request = { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void };
@@ -409,7 +409,7 @@ Object.defineProperty(globalThis, "OfflineAudioContext", {
     }
   },
 });
-const { importFile, IMPORT_SLICE_SECONDS } = await import("../../src/import.ts");
+const { IMPORT_AUDIO_DELETED, importFile, IMPORT_SLICE_SECONDS } = await import("../../src/import.ts");
 const audioFile = { name: "reunion.wav", arrayBuffer: async () => new ArrayBuffer(8) } as unknown as File;
 
 // mutation : l'import n'écrit pas sa première tranche comme écriture initiale (create)
@@ -449,6 +449,35 @@ test("#25 : une séance supprimée pendant l'import n'est pas recréée par ses 
   assert.equal(idb.sessions.size, 0, "l'import a recréé une séance supprimée");
   assert.equal(idb.slices.size, 0);
   assert.match(outcome, /supprimée pendant l'import/, "l'import d'une séance supprimée a été annoncé comme réussi");
+});
+
+// #26 ; mutation : l'import ne s'arrête que sur "session-gone" et va au bout en annonçant une transcription
+test("#26 : l'audio supprimé pendant l'import arrête l'import, qui le dit, sans réécrire d'audio", async () => {
+  // Arrange : l'audio de la séance est supprimé (deleteAudio, autre onglet) juste après l'écriture de sa première tranche
+  decoded = 2 * IMPORT_SLICE_SECONDS + 5;
+  let writes = 0;
+  const set = idb.sessions.set.bind(idb.sessions);
+  idb.sessions.set = (key: string, value: unknown) => {
+    set(key, value);
+    if (++writes === 1) {
+      queueMicrotask(() => {
+        dropAudio(idb.sessions.get(key) as Session);
+        for (const slice of [...idb.slices.keys()]) if (slice.startsWith(`${key}/`)) idb.slices.delete(slice);
+      });
+    }
+    return idb.sessions;
+  };
+
+  // Act
+  const outcome = await importFile(audioFile, "fr", () => {}).then(() => "importé", (error: Error) => error.message);
+  idb.sessions.set = set;
+
+  // Assert : l'import s'arrête à la première tranche jetée et le dit ; la séance reste, sans audio
+  assert.equal(outcome, IMPORT_AUDIO_DELETED, "l'import d'un audio supprimé a été annoncé comme réussi");
+  assert.equal(writes, 2, "l'import a continué après la tranche jetée");
+  assert.equal(idb.slices.size, 0, "de l'audio a été réécrit");
+  const [stored] = [...idb.sessions.values()] as Session[];
+  assert.deepEqual([stored.pieces[0].audioDeleted, stored.pieces[0].slices], [true, 0]);
 });
 
 // #25, audio supprimé : une écriture tardive ne réécrit pas d'audio sur un morceau dont l'audio a été supprimé
