@@ -6,30 +6,51 @@
 // correspondance entre les deux date la parole. Les délais ne partent donc ni de la création du morceau (avant
 // l'ouverture du micro) ni d'une horloge qui aurait couru pendant une capture suspendue.
 
-/** Ce qui arrive à la page ou au micro (événements du navigateur), ou le démarrage de la capture. */
-export type TraceKind = "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut";
+/**
+ * Ce qui arrive à la page ou au micro (événements du navigateur), le démarrage de la capture, ou son arrêt (stop :
+ * noté à l'entrée de l'arrêt, avant le rattrapage ; ce qui est écrit ensuite n'est plus du direct).
+ */
+export type TraceKind = "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut" | "stop";
 
 /** segments : énoncés acquis par le moteur à cette heure, sauvegardés ou non. */
-export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number };
+export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number; version?: number };
 
-/** Une écriture réussie de la fiche (tranche d'audio, ou texte seul) : ce que le stockage garde alors du morceau. */
-export type TraceSave = { t: number; kind: "save"; heard: number; saved: number; transcribed: number; segments: number };
+/**
+ * Une écriture réussie de la fiche (tranche d'audio, ou texte seul) : ce que le stockage garde alors du morceau.
+ * departure : l'écriture tentée au départ en arrière-plan ; elle dit que le départ est stocké, pas que la capture a continué.
+ */
+export type TraceSave = { t: number; kind: "save"; heard: number; saved: number; transcribed: number; segments: number; departure?: true };
 
 export type TraceEvent = TraceMark | TraceSave;
+
+/**
+ * La version du journal, portée par le repère « start » : 2 sépare l'écriture du départ et note le repère d'arrêt. Un
+ * journal sans version vient de la première livraison : ses chiffres mêlent le rattrapage de l'arrêt et le direct.
+ */
+export const TRACE_VERSION = 2;
 
 /** Au-delà, le journal ne grandit plus : une écriture toutes les 5 s, cela fait près de 7 h. */
 export const MAX_TRACE_EVENTS = 5000;
 
-/** Un passage à l'arrière-plan, de « hidden » à « visible » (to : null si l'app n'est pas revenue avant la fin). */
+/**
+ * Un passage à l'arrière-plan, de « hidden » jusqu'au retour (« visible »), jusqu'à l'arrêt s'il vient avant le retour,
+ * sinon jusqu'à la dernière entrée du journal : l'app a pu être arrêtée par le système, la durée est alors un minimum.
+ */
 export type Absence = {
   from: number;
+  /** le retour ou l'arrêt ; null sans l'un ni l'autre */
   to: number | null;
-  /** durée à l'horloge, et audio que le micro n'a pas livré pendant cette durée */
+  until: "return" | "stop" | "none";
+  /** durée à l'horloge (un minimum si until vaut none), et audio que le micro n'a pas livré pendant cette durée
+   * (inconnu si until vaut none : on ne sait pas jusqu'où l'absence a duré) */
   seconds: number;
-  missedAudio: number;
-  /** écritures réussies pendant l'absence */
+  missedAudio: number | null;
+  /** l'écriture tentée au départ a réussi */
+  departureSaved: boolean;
+  /** écritures réussies pendant l'absence, hors écriture du départ */
   saves: number;
-  /** énoncés transcrits après le départ et sauvegardés avant le retour ; audio sauvegardé pendant l'absence */
+  /** énoncés transcrits après le départ et sauvegardés avant le retour (jusqu'à l'arrêt : acquis avant l'arrêt et écrits
+   * par lui) ; audio sauvegardé pendant l'absence */
   segmentsSaved: number;
   audioSaved: number;
   /** au retour, secondes d'audio reçu pas encore dans le texte sauvegardé ; null sans retour ou sans sauvegarde */
@@ -43,9 +64,16 @@ export type TraceSummary = {
   /** délai parole -> texte sauvegardé, selon que l'énoncé est entré dans le stockage au premier plan ou à l'arrière-plan */
   present: Delays;
   away: Delays;
-  /** énoncés qu'aucune écriture notée ne couvre (journal tronqué, ou app arrêtée avant d'écrire) */
+  /** énoncés qu'aucune écriture notée ne couvre (journal tronqué, app arrêtée avant d'écrire), ou dont la fin de parole
+   * tombe entre deux entrées où l'horloge et l'audio reçu divergent (capture suspendue ou audio livré d'un coup) */
   undated: number;
-  /** du premier au dernier événement : durée à l'horloge moins audio reçu du micro */
+  /** énoncés transcrits par le rattrapage de l'arrêt : ni du direct ni de l'arrière-plan, sans délai */
+  atStop: number;
+  /** énoncés transcrits en direct mais écrits seulement par l'arrêt : sans délai (l'arrêt n'est pas une écriture du direct) */
+  savedAtStop: number;
+  /** journal de la première livraison (sans version) : rattrapage et écriture du départ n'y sont pas distingués */
+  legacy: boolean;
+  /** du premier événement à l'arrêt (sinon au dernier événement) : durée à l'horloge moins audio reçu du micro */
   missedAudio: number;
   truncated: boolean;
 };
@@ -63,13 +91,21 @@ function delays(values: number[]): Delays {
   return { count: sorted.length, median: percentile(sorted, 0.5), p95: percentile(sorted, 0.95) };
 }
 
-/** L'heure à laquelle le micro avait livré `position` secondes d'audio, par interpolation entre les entrées ; null au-delà. */
+/** Au-delà de cet écart entre l'horloge et l'audio reçu, deux entrées ne se relient plus par interpolation. */
+const GAP_SECONDS = 1;
+
+/**
+ * L'heure à laquelle le micro avait livré `position` secondes d'audio, par interpolation entre les entrées ; null
+ * au-delà, ou si l'horloge et l'audio reçu divergent entre les deux entrées (capture suspendue sans événement, ou audio
+ * livré d'un coup au réveil) : l'heure de la parole y est inconnue.
+ */
 function heardAt(trace: TraceEvent[], position: number): number | null {
   const index = trace.findIndex((event) => event.heard >= position);
   if (index < 0) return null;
   const next = trace[index];
   const previous = trace[index - 1];
   if (!previous || next.heard === previous.heard) return next.t;
+  if (Math.abs((next.t - previous.t) / 1000 - (next.heard - previous.heard)) > GAP_SECONDS) return null;
   return previous.t + ((position - previous.heard) / (next.heard - previous.heard)) * (next.t - previous.t);
 }
 
@@ -80,30 +116,42 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
   const trace = ordered(piece);
   const saves = trace.filter(isSave);
   const lastSaveBefore = (t: number): TraceSave | undefined => saves.findLast((save) => save.t <= t);
+  // l'arrêt clôt la capture : ce qui est écrit ensuite vient du rattrapage, jamais du direct
+  const stop = trace.find((event) => event.kind === "stop");
 
   const absences: Absence[] = [];
   let left: TraceMark | null = null;
   const close = (back: TraceEvent | null) => {
     if (!left) return;
     const start = left;
-    const end = back ?? trace.at(-1)!;
-    const during = saves.filter((save) => save.t > start.t && save.t <= end.t);
+    left = null;
+    if (stop && stop.t <= start.t) return; // parti pendant le rattrapage : la capture était déjà finie
+    const until = back && (!stop || back.t <= stop.t) ? "return" : stop ? "stop" : "none";
+    const end = until === "return" ? back! : until === "stop" ? stop! : trace.at(-1)!;
+    const during = saves.filter((save) => !save.departure && save.t > start.t && save.t <= end.t);
+    // l'écriture du départ part après les écritures en route : elle peut finir après un retour rapide, jamais après
+    // le départ suivant
+    const next = trace.find((event) => event.kind === "hidden" && event.t > start.t);
+    const departed = saves.some((save) => save.departure === true && save.t >= start.t && (!next || save.t < next.t));
     const before = lastSaveBefore(start.t);
     const last = during.at(-1);
+    // jusqu'à l'arrêt : les énoncés acquis en direct avant lui sont écrits par lui, s'il a pu écrire
+    const acquired = until === "stop" && saves.some((save) => save.t > end.t && save.segments >= end.segments) ? end.segments : (last?.segments ?? start.segments);
     const seconds = Math.max(0, end.t - start.t) / 1000;
-    const atReturn = back ? lastSaveBefore(back.t) : undefined;
+    const atReturn = until === "return" ? lastSaveBefore(end.t) : undefined;
     absences.push({
       from: start.t,
-      to: back?.t ?? null,
+      to: until === "none" ? null : end.t,
+      until,
       seconds,
-      missedAudio: Math.max(0, seconds - (end.heard - start.heard)),
+      missedAudio: until === "none" ? null : Math.max(0, seconds - (end.heard - start.heard)),
+      departureSaved: departed,
       saves: during.length,
       // un énoncé acquis avant le départ mais écrit après ne prouve pas que la transcription a continué
-      segmentsSaved: last ? Math.max(0, last.segments - start.segments) : 0,
+      segmentsSaved: Math.max(0, acquired - start.segments),
       audioSaved: last ? last.saved - (before?.saved ?? 0) : 0,
-      lagAtReturn: back && atReturn ? back.heard - atReturn.transcribed : null,
+      lagAtReturn: atReturn ? end.heard - atReturn.transcribed : null,
     });
-    left = null;
   };
   for (const event of trace) {
     if (event.kind === "hidden" && !left) left = event as TraceMark;
@@ -111,28 +159,42 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
   }
   close(null);
 
-  // un énoncé est sauvegardé à la première écriture qui le compte ; son délai court depuis la fin de sa parole
+  // un énoncé est sauvegardé à la première écriture qui le compte ; son délai court depuis la fin de sa parole ;
+  // ceux que le moteur n'avait pas encore acquis à l'arrêt viennent du rattrapage
   const present: number[] = [];
   const away: number[] = [];
   let undated = 0;
+  let atStop = 0;
+  let savedAtStop = 0;
   piece.segments.forEach((segment, index) => {
+    if (stop && index >= stop.segments) {
+      atStop++;
+      return;
+    }
     const save = saves.find((candidate) => candidate.segments > index);
+    if (stop && save && save.t > stop.t) {
+      savedAtStop++;
+      return;
+    }
     const spoken = heardAt(trace, segment.end);
     if (!save || spoken === null) {
       undated++;
       return;
     }
-    const hidden = absences.some((absence) => save.t > absence.from && (absence.to === null || save.t <= absence.to));
+    const hidden = absences.some((absence) => save.t > absence.from && (absence.to === null || save.t <= absence.to) && !save.departure);
     (hidden ? away : present).push((save.t - spoken) / 1000);
   });
 
   const first = trace[0];
-  const final = trace.at(-1);
+  const final = stop ?? trace.at(-1);
   return {
     absences,
     present: delays(present),
     away: delays(away),
     undated,
+    atStop,
+    savedAtStop,
+    legacy: trace.length > 0 && !trace.some((event) => event.kind === "start" && "version" in event && event.version !== undefined),
     missedAudio: first && final ? Math.max(0, (final.t - first.t) / 1000 - (final.heard - first.heard)) : 0,
     truncated: trace.length >= MAX_TRACE_EVENTS,
   };
@@ -149,12 +211,15 @@ const KIND_LABELS: Record<TraceKind, string> = {
   ended: "micro coupé",
   stalled: "plus d'audio",
   cut: "morceau clos",
+  stop: "arrêt",
 };
 
 const STATE_LINES: Record<string, string> = {
   recording: "Morceau resté « en cours » : l'app a été fermée ou arrêtée par le système sans arrêt demandé ; le journal s'arrête à la dernière écriture",
   interrupted: "Morceau interrompu sans arrêt demandé (micro coupé, plus d'audio ou sauvegarde impossible)",
 };
+
+const KILLED_LINE = "Morceau clos à la réouverture : l'app a été arrêtée par le système pendant l'enregistrement, sans arrêt demandé ; le journal s'arrête à la dernière écriture";
 
 const seconds = (value: number | null): string => (value === null ? "inconnu" : `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} s`);
 /** Un compte accordé : 0 et 1 au singulier, comme en français. */
@@ -168,16 +233,27 @@ export function traceReport(piece: TracedPiece): string[] {
   const summary = summarizeTrace(piece);
   const trace = ordered(piece);
   const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}`];
-  if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
+  if (summary.legacy) lines.push("Journal d'une version antérieure de l'app : le rattrapage de l'arrêt et l'écriture du départ n'y sont pas distingués, ses chiffres peuvent les compter comme du direct");
+  // interrompu sans repère d'arrêt : l'arrêt n'a pas tourné, c'est la réouverture qui a clos le morceau
+  const killed = piece.state === "interrupted" && !summary.legacy && !summary.truncated && !trace.some((event) => event.kind === "stop");
+  if (killed) lines.push(KILLED_LINE);
+  else if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
   if (summary.truncated) lines.push(`Journal tronqué à ${MAX_TRACE_EVENTS} entrées : la suite du morceau n'est pas notée`);
   if (!summary.absences.length) lines.push("Aucun passage à l'arrière-plan");
   summary.absences.forEach((absence, index) => {
-    const back = absence.to === null ? "pas de retour avant la fin du journal" : `retard du texte au retour ${seconds(absence.lagAtReturn)}`;
-    lines.push(`Absence ${index + 1} à ${clockTime(absence.from)} : ${seconds(absence.seconds)}, audio non capté ${seconds(absence.missedAudio)}, ${count(absence.saves, "sauvegarde", "sauvegardes")}, ${count(absence.segmentsSaved, "énoncé transcrit", "énoncés transcrits")} et ${seconds(absence.audioSaved)} d'audio sauvegardés pendant l'absence ; ${back}`);
+    const duration = absence.until === "none" ? `durée inconnue (au moins ${seconds(absence.seconds)})` : absence.until === "stop" ? `${seconds(absence.seconds)} jusqu'à l'arrêt` : seconds(absence.seconds);
+    const back = {
+      return: `retard du texte au retour ${seconds(absence.lagAtReturn)}`,
+      stop: "arrêt avant le retour : le rattrapage de l'arrêt n'est pas compté",
+      none: "ni retour ni arrêt notés : l'app a pu être arrêtée par le système",
+    }[absence.until];
+    lines.push(`Absence ${index + 1} à ${clockTime(absence.from)} : ${duration}, audio non capté ${seconds(absence.missedAudio)}, ${absence.departureSaved ? "départ écrit" : "départ non écrit"}, ${count(absence.saves, "sauvegarde", "sauvegardes")}, ${count(absence.segmentsSaved, "énoncé transcrit", "énoncés transcrits")} et ${seconds(absence.audioSaved)} d'audio sauvegardés pendant l'absence ; ${back}`);
   });
   lines.push(delayLine("Délai parole -> texte sauvegardé, premier plan", summary.present));
   lines.push(delayLine("Délai parole -> texte sauvegardé, arrière-plan", summary.away));
-  if (summary.undated) lines.push(`Énoncés non datés : ${summary.undated}`);
+  if (summary.savedAtStop) lines.push(`Énoncés transcrits en direct mais écrits seulement à l'arrêt : ${summary.savedAtStop} (sans délai)`);
+  if (summary.atStop) lines.push(`Énoncés transcrits au rattrapage de l'arrêt : ${summary.atStop} (ni direct ni arrière-plan)`);
+  if (summary.undated) lines.push(`Énoncés non datés : ${summary.undated} (journal incomplet, ou capture suspendue ou reprise d'un coup autour de leur fin)`);
   const events = trace.filter((event) => !isSave(event));
   lines.push(`Événements : ${events.length ? events.map((event) => `${clockTime(event.t)} ${KIND_LABELS[event.kind as TraceKind]}`).join(", ") : "aucun"}`);
   lines.push(`Données brutes : ${JSON.stringify({ startedAt: piece.startedAt, state: piece.state, segmentEnds: piece.segments.map((segment) => segment.end), trace })}`);

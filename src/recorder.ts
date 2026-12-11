@@ -4,8 +4,8 @@ import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
-import { MAX_TRACE_EVENTS } from "./trace.ts";
-import type { TraceKind, TraceSave } from "./trace.ts";
+import { MAX_TRACE_EVENTS, TRACE_VERSION } from "./trace.ts";
+import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
 
@@ -284,8 +284,10 @@ export class Recording {
   private readonly onVisibility = () => {
     const hidden = document.visibilityState === "hidden";
     this.note(hidden ? "hidden" : "visible");
-    // le départ est écrit tout de suite : si le système arrête l'app ensuite, la fiche garde au moins cela
-    if (hidden && this.ready && !this.ending) this.write(() => this.writePiece(), false);
+    // l'écriture du départ est tentée tout de suite, après les écritures déjà en route (une écriture en parallèle
+    // pourrait remettre dans le stockage une fiche plus ancienne) : si le système arrête l'app ensuite, la fiche garde
+    // au moins le départ. Elle est marquée : elle ne prouve pas que la capture a continué
+    if (hidden && this.ready && !this.ending) this.write(() => this.writePiece(true), false);
   };
   private readonly onFreeze = () => this.note("freeze");
   private readonly onResume = () => this.note("resume");
@@ -320,17 +322,21 @@ export class Recording {
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
   private note(kind: TraceKind): void {
     const trace = (this.piece.trace ??= []);
-    if (!this.closed && trace.length < MAX_TRACE_EVENTS) trace.push({ t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length });
+    if (this.closed || trace.length >= MAX_TRACE_EVENTS) return;
+    const mark: TraceMark = { t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length };
+    if (kind === "start") mark.version = TRACE_VERSION; // la version du journal, pour le lire avec les bonnes règles
+    trace.push(mark);
   }
 
   /**
    * L'entrée « save » de l'écriture qui part, mise dans la copie écrite : le stockage la garde si et seulement si
    * l'écriture réussit. Elle n'entre au journal en mémoire qu'après la réussite (stamped). Son heure est celle du départ.
    */
-  private stamp(piece: Piece): TraceSave | null {
+  private stamp(piece: Piece, departure = false): TraceSave | null {
     const trace = this.piece.trace ?? [];
     if (this.closed || trace.length >= MAX_TRACE_EVENTS) return null;
     const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length };
+    if (departure) entry.departure = true;
     piece.trace = [...trace, entry];
     return entry;
   }
@@ -417,6 +423,8 @@ export class Recording {
     let timer: ReturnType<typeof setTimeout> | undefined;
     clearInterval(this.watchdog);
     try {
+      // le journal d'essai : la capture s'arrête ici ; ce qui sera écrit ensuite vient du rattrapage, pas du direct
+      this.note("stop");
       // l'écran reste allumé pendant la fin de la transcription : il n'est rendu qu'à la fin (finally)
       const finished = this.live.stop(); // clôt l'énoncé ouvert et le met dans la file
       this.flush(); // l'audio est en sécurité avant le rattrapage, qui peut durer
@@ -693,10 +701,10 @@ export class Recording {
     this.write(() => this.writePiece());
   }
 
-  /** Écrit la fiche (sans tranche), avec son entrée au journal d'essai. */
-  private async writePiece(): Promise<void> {
+  /** Écrit la fiche (sans tranche), avec son entrée au journal d'essai ; departure : l'écriture tentée au départ. */
+  private async writePiece(departure = false): Promise<void> {
     const snapshot = structuredClone(this.session);
-    const entry = this.stamp(snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!);
+    const entry = this.stamp(snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!, departure);
     await savePiece(snapshot, this.piece.id);
     this.stamped(entry);
   }

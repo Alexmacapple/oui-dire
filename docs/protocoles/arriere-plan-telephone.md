@@ -40,7 +40,7 @@ Sur iPhone :
 
 - **T1**, le témoin : app ouverte depuis l'icône de l'écran d'accueil, on reste dans l'app.
 - **A1** : app ouverte depuis l'icône, on passe à Notes.
-- **A2** : app ouverte dans un onglet Safari (adresse tapée dans Safari), on passe à Notes.
+- **A2** : app ouverte dans un onglet Safari (adresse tapée dans Safari), on passe à Notes. L'onglet Safari a un stockage séparé de celui de l'app de l'écran d'accueil : s'il n'a jamais servi, l'app y montre d'abord le guide d'installation (toucher « Utiliser dans le navigateur quand même ») et télécharge le modèle une fois de plus. Faire ce téléchargement avant l'essai.
 - **A3** : app ouverte depuis l'icône, on verrouille l'écran avec le bouton latéral.
 
 Sur Android :
@@ -54,18 +54,27 @@ Pendant chaque absence sur Android, noter la notification affichée, s'il y en a
 
 ## Lire le journal
 
-Chaque entrée du journal porte l'heure et l'audio déjà reçu du micro : la parole est datée par l'audio, pas par l'horloge. Pour chaque absence, le journal donne une ligne « Absence 1 … », avec :
+Chaque entrée du journal porte l'heure et l'audio déjà reçu du micro : la parole est datée par l'audio, pas par l'horloge. Un repère « arrêt » est noté dès que l'arrêt commence : ce qui est écrit ensuite vient du rattrapage de l'arrêt, pas du direct.
 
-- l'**audio non capté** : la durée de l'absence moins l'audio que le micro a livré pendant ce temps ;
+Pour chaque absence, le journal donne une ligne « Absence 1 … », avec :
+
+- la **durée** de l'absence, qui se termine au retour dans l'app ; à l'arrêt s'il vient avant le retour (« N s jusqu'à l'arrêt ») ; sinon elle est d'une « durée inconnue (au moins N s) », mesurée jusqu'à la dernière entrée du journal ;
+- l'**audio non capté** : la durée de l'absence moins l'audio que le micro a livré pendant ce temps ; « inconnu » quand la durée l'est ;
+- « départ écrit » ou « départ non écrit » : l'écriture de la fiche est tentée dès le départ à l'arrière-plan, mais seulement après les écritures déjà en route. Elle dit que le départ est stocké, pas que la capture a continué, et ne compte pas parmi les sauvegardes ;
 - les **sauvegardes** faites pendant l'absence, et les secondes d'audio entrées dans le stockage ;
-- les **énoncés transcrits** pendant l'absence : seulement ceux que le moteur a produits après le départ et qui ont été sauvegardés avant le retour. Un énoncé transcrit avant le départ et écrit juste après ne compte pas ;
-- le **retard du texte au retour** : l'audio reçu qui n'était pas encore dans le texte sauvegardé quand l'app est revenue.
+- les **énoncés transcrits** pendant l'absence : seulement ceux que le moteur a produits après le départ et qui ont été sauvegardés avant le retour, ou, pour une absence « jusqu'à l'arrêt », produits avant l'arrêt et écrits par lui. Un énoncé transcrit avant le départ et écrit juste après ne compte pas ;
+- la fin de ligne : le **retard du texte au retour** (l'audio reçu qui n'était pas encore dans le texte sauvegardé quand l'app est revenue) ; ou « arrêt avant le retour : le rattrapage de l'arrêt n'est pas compté » ; ou « ni retour ni arrêt notés : l'app a pu être arrêtée par le système ».
 
-Suivent les **délais parole -> texte sauvegardé**, médiane et 95e centile, au premier plan et à l'arrière-plan, puis les événements. « Énoncés non datés » compte le texte qu'aucune écriture notée ne couvre. Le départ à l'arrière-plan est écrit aussitôt : si le système arrête l'app ensuite, le journal le montre, et le morceau est signalé « resté en cours ».
+Suivent les **délais parole -> texte sauvegardé**, médiane et 95e centile, au premier plan et à l'arrière-plan, puis les événements. « Énoncés transcrits en direct mais écrits seulement à l'arrêt : N (sans délai) » compte le texte produit avant le repère d'arrêt mais écrit après lui. « Énoncés transcrits au rattrapage de l'arrêt : N (ni direct ni arrière-plan) » compte le texte que le moteur n'avait pas encore produit au repère d'arrêt. Ni l'un ni l'autre n'a de délai. « Énoncés non datés » compte le texte qu'aucune écriture notée ne couvre, et celui dont la fin de parole tombe entre deux entrées où l'horloge et l'audio reçu divergent de plus d'une seconde (capture suspendue sans événement, ou audio livré d'un coup au réveil) : son heure y est inconnue. L'audio non capté du morceau entier s'arrête au repère d'arrêt. Un passage à l'arrière-plan pendant le rattrapage de l'arrêt figure dans les événements, sans ligne « Absence » : la capture était déjà finie.
+
+Si le système arrête l'app pendant l'enregistrement, aucun arrêt ne tourne : à la réouverture, l'accueil clôt le morceau et le journal le dit « clos à la réouverture : l'app a été arrêtée par le système ». Si la page de diagnostic est ouverte avant, le morceau est encore signalé resté « en cours ». Dans les deux cas, le journal s'arrête à la dernière écriture réussie. Un journal tenu par la première livraison de cette page est signalé « d'une version antérieure » : ses chiffres peuvent compter le rattrapage de l'arrêt et l'écriture du départ comme du direct, refaire l'essai.
 
 ## Ce que chaque résultat décide
 
-- De l'audio non capté pendant l'absence, « micro coupé » ou « morceau clos » dans les événements, ou un morceau resté en cours : la version web ne tient pas dans cette configuration.
+- Un morceau resté « en cours » ou « clos à la réouverture » sans absence notée, ou une absence « départ non écrit » sans aucune sauvegarde : l'essai ne conclut pas, car le système a pu arrêter l'app avant toute écriture. Refaire l'essai.
+- De l'audio non capté pendant l'absence, « micro coupé » ou « morceau clos » dans les événements, une absence de « durée inconnue » (« ni retour ni arrêt notés »), ou un morceau resté « en cours » ou « clos à la réouverture » après une absence notée et écrite : la version web ne tient pas dans cette configuration.
+- Une absence « jusqu'à l'arrêt » (micro coupé par le système, par exemple) se juge sur les événements « micro coupé » et « morceau clos », pas sur le texte obtenu ensuite. Le rattrapage de l'arrêt n'est jamais une preuve de transcription en direct.
 - De l'audio sauvegardé pendant l'absence mais zéro énoncé transcrit : la capture tient mais pas la transcription en direct. Le temps réel n'est pas qualifié.
+- Des énoncés transcrits pendant l'absence mais aucun délai à l'arrière-plan, avec des énoncés non datés : la capture a été suspendue ou reprise d'un coup, le temps réel n'est pas qualifié et la configuration n'est pas candidate.
 - Des énoncés transcrits pendant l'absence, des délais à l'arrière-plan proches de ceux du témoin et presque pas d'audio non capté : la configuration est candidate. Refaire l'essai sur 10 minutes, puis sur une heure en utilisant le téléphone normalement. Relever la batterie, la chauffe et l'espace occupé, puis faire l'essai en mode avion après préparation du modèle.
 - Un résultat sur un téléphone ne vaut pas pour l'autre. Si aucune configuration iPhone ne tient, le ticket passe au prototype natif iOS, comme le prévoit #20.

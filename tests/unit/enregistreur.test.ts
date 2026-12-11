@@ -6,6 +6,7 @@ import { feed, FakeEngine, SAMPLE_RATE, heldLocks, installDoubles, lives, settle
 import { backlogSeconds, newPiece, newSession, sessionState } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
+import { TRACE_VERSION } from "../../src/trace.ts";
 
 installDoubles();
 const { LIVE_STOPPED, MAX_UNSAVED_SECONDS, MICROPHONE_CUT, Recording, RECORDING_LOCK, ScreenHold, STOP_TIMEOUT_MS, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
@@ -879,9 +880,10 @@ test("r1-z04-005 : deux demandes de Wake Lock concurrentes ne laissent pas fuir 
 });
 
 // Issue #20 : le journal d'essai. Mutations qui doivent faire échouer ce test : plus d'écoute de visibilitychange,
-// plus d'écriture au départ en arrière-plan, plus d'entrée « save » pour une tranche ou pour la fiche écrite à l'arrêt,
+// plus d'écriture au départ en arrière-plan (ni de marque « départ » sur elle), plus d'entrée « save » pour une tranche ou
+// pour la fiche écrite à l'arrêt, plus de repère « stop » avant les écritures de l'arrêt,
 // ou des entrées notées après l'arrêt (retrait des écoutes et garde closed ôtés ensemble : chacun suffit seul).
-test("#20 : le journal d'essai note l'arrière-plan (écrit aussitôt), les écritures faites pendant, le micro, et l'arrêt", async () => {
+test("#20 : le journal d'essai note l'arrière-plan (écriture tentée au départ), les écritures faites pendant, le micro, et l'arrêt", async () => {
   // Arrange : une page dont le test déclenche la visibilité
   const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const previous = globalThis.document;
@@ -918,9 +920,13 @@ test("#20 : le journal d'essai note l'arrière-plan (écrit aussitôt), les écr
     const trace = stored();
     const marks = trace.filter((event) => event.kind !== "save");
     // le moteur en direct compte l'audio par blocs : 4,98 s pour 5 s données
-    assert.deepEqual(marks.map((event) => [event.kind, Math.round(event.heard)]), [["start", 0], ["hidden", 5], ["visible", 15], ["mute", 15], ["unmute", 15]]);
-    const saves = trace.filter((event) => event.kind === "save").map((event) => (event as { saved: number }).saved);
-    assert.deepEqual(saves.slice(0, 4), [5, 5, 10, 15], "tranche, départ, deux tranches pendant l'absence");
+    assert.deepEqual(marks.map((event) => [event.kind, Math.round(event.heard)]), [["start", 0], ["hidden", 5], ["visible", 15], ["mute", 15], ["unmute", 15], ["stop", 15]]);
+    const saves = trace.filter((event) => event.kind === "save") as { saved: number; departure?: boolean }[];
+    assert.deepEqual(saves.slice(0, 4).map((event) => [event.saved, event.departure ?? false]), [[5, false], [5, true], [10, false], [15, false]], "tranche, départ (marqué), deux tranches pendant l'absence");
+    // relecture du 11 décembre (I1, I2) ; mutation : plus de repère « stop » à l'entrée de l'arrêt
+    assert.equal((trace[0] as { version?: number }).version, TRACE_VERSION, "le journal dit sa version");
+    const stop = trace.findIndex((event) => event.kind === "stop");
+    assert.ok(stop > 0 && trace.slice(stop + 1).some((event) => event.kind === "save"), "le repère d'arrêt précède les écritures de l'arrêt");
     assert.equal(trace.at(-1)?.kind, "save", "la fiche écrite à l'arrêt est notée dans le journal stocké");
     assert.equal(recording.piece.trace?.length, trace.length);
   } finally {

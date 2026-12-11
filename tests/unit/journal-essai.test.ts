@@ -3,7 +3,7 @@
 // Mutations qui doivent faire échouer ces tests : voir chaque test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_TRACE_EVENTS, summarizeTrace, traceReport } from "../../src/trace.ts";
+import { MAX_TRACE_EVENTS, summarizeTrace, TRACE_VERSION, traceReport } from "../../src/trace.ts";
 import type { TraceEvent, TraceKind, TracedPiece } from "../../src/trace.ts";
 
 const T0 = Date.UTC(2026, 11, 11, 9, 0);
@@ -11,6 +11,13 @@ const at = (seconds: number) => T0 + seconds * 1000;
 const mark = (seconds: number, kind: TraceKind, heard: number, segments: number): TraceEvent => ({ t: at(seconds), kind, heard, segments });
 const save = (seconds: number, heard: number, saved: number, transcribed: number, segments: number): TraceEvent =>
   ({ t: at(seconds), kind: "save", heard, saved, transcribed, segments });
+
+/** L'écriture de la fiche lancée au départ en arrière-plan : elle ne prouve pas que la capture a continué. */
+const departure = (seconds: number, heard: number, saved: number, transcribed: number, segments: number): TraceEvent =>
+  ({ t: at(seconds), kind: "save", heard, saved, transcribed, segments, departure: true });
+
+/** Le début de capture d'un journal tenu par cette version (repère d'arrêt, écriture du départ marquée). */
+const started = (seconds: number): TraceEvent => ({ t: at(seconds), kind: "start", heard: 0, segments: 0, version: TRACE_VERSION });
 
 const piece = (trace: TraceEvent[], ends: number[], state = "done"): TracedPiece => ({ startedAt: T0, state, segments: ends.map((end) => ({ end })), trace });
 
@@ -29,7 +36,7 @@ test("#20 : la transcription a continué en arrière-plan : écritures, énoncé
   const [absence] = summarizeTrace(piece(trace, [4, 9, 14, 19, 24])).absences;
 
   // Assert : retard au retour = 23 s d'audio reçu - 20 s de texte sauvegardé
-  assert.deepEqual(absence, { from: at(13), to: at(25), seconds: 12, missedAudio: 0, saves: 2, segmentsSaved: 2, audioSaved: 10, lagAtReturn: 3 });
+  assert.deepEqual(absence, { from: at(13), to: at(25), until: "return", seconds: 12, missedAudio: 0, departureSaved: false, saves: 2, segmentsSaved: 2, audioSaved: 10, lagAtReturn: 3 });
 });
 
 // relecture du 11 décembre (bloquant) ; mutation : segmentsSaved compté depuis la dernière écriture avant le départ
@@ -96,14 +103,89 @@ test("#20 : les énoncés qu'aucune écriture ne couvre sont comptés « non dat
   assert.match(report, /\(1 énoncé\)/, "accord : 1 énoncé, pas 1 énoncés");
 });
 
-test("#20 : une absence sans retour avant la fin du journal dure jusqu'au dernier événement, sans retard au retour", () => {
-  const trace = [mark(0, "start", 0, 0), save(5, 5, 5, 5, 1), mark(50, "hidden", 50, 1), mark(55, "cut", 55, 1)];
+// relecture du 11 décembre ; mutation : une absence sans retour ni arrêt affichée avec une durée mesurée
+test("#20 : une absence sans retour ni arrêt noté a une durée inconnue (au moins jusqu'au dernier événement)", () => {
+  // l'app est partie à 50 s, une écriture à 52 s, puis plus rien : le système l'a probablement arrêtée
+  const trace = [mark(0, "start", 0, 0), save(5, 5, 5, 5, 1), mark(50, "hidden", 50, 1), save(52, 52, 50, 50, 1)];
+  const record = piece(trace, [3], "recording");
 
-  const [absence] = summarizeTrace(piece(trace, [3], "interrupted")).absences;
+  const [absence] = summarizeTrace(record).absences;
 
   assert.equal(absence.to, null);
-  assert.equal(absence.seconds, 5);
+  assert.equal(absence.until, "none");
+  assert.equal(absence.seconds, 2, "au moins 2 s : jusqu'à la dernière entrée");
+  assert.equal(absence.missedAudio, null, "durée inconnue : audio non capté inconnu aussi");
   assert.equal(absence.lagAtReturn, null);
+  assert.match(traceReport(record).join("\n"), /Absence 1 à [0-9:]+ : durée inconnue \(au moins 2 s\), audio non capté inconnu/);
+});
+
+// relecture du 11 décembre (I1) ; mutation : écritures faites après le repère « stop » comptées dans l'absence
+test("#20 : le rattrapage de l'arrêt n'est jamais crédité au direct, même quand le micro est coupé avant le retour", () => {
+  // Arrange : départ à 6 s, une tranche à 10 s sans nouvel énoncé, iOS coupe le micro à 12 s (ended, puis arrêt) ;
+  // le rattrapage écrit deux énoncés à 20 s, la fiche finale à 21 s ; le retour (visible) arrive pendant le rattrapage
+  const trace = [
+    mark(0, "start", 0, 0), save(5, 5, 5, 5, 1),
+    mark(6, "hidden", 6, 1),
+    save(10, 10, 10, 6, 1),
+    mark(12, "ended", 12, 1), mark(12, "stop", 12, 1),
+    mark(15, "visible", 12, 1),
+    save(20, 12, 12, 12, 3), save(21, 12, 12, 12, 3),
+  ];
+
+  // Act
+  const summary = summarizeTrace(piece(trace, [4, 8, 11], "interrupted"));
+  const [absence] = summary.absences;
+
+  // Assert : l'absence s'arrête à l'arrêt ; les énoncés du rattrapage sont comptés à part, ni direct ni arrière-plan
+  assert.deepEqual(absence, { from: at(6), to: at(12), until: "stop", seconds: 6, missedAudio: 0, departureSaved: false, saves: 1, segmentsSaved: 0, audioSaved: 5, lagAtReturn: null });
+  assert.equal(summary.away.count, 0, "aucun délai arrière-plan tiré du rattrapage");
+  assert.equal(summary.atStop, 2);
+  assert.equal(summary.missedAudio, 0, "l'audio non capté s'arrête à l'arrêt");
+  assert.match(traceReport(piece(trace, [4, 8, 11], "interrupted")).join("\n"), /Énoncés transcrits au rattrapage de l'arrêt : 2/);
+});
+
+// relecture du 11 décembre (I2) ; mutation : audio non capté compté jusqu'à la dernière entrée, rattrapage compris
+test("#20 : un témoin sans absence n'affiche aucun audio non capté, même avec un long rattrapage à l'arrêt", () => {
+  const trace = [
+    mark(0, "start", 0, 0), save(5, 5, 5, 5, 1), save(10, 10, 10, 8, 1),
+    mark(12, "stop", 12, 1),
+    save(20, 12, 12, 12, 3), save(30, 12, 12, 12, 4),
+  ];
+
+  const summary = summarizeTrace(piece(trace, [3, 9, 11, 11.5]));
+
+  assert.equal(summary.missedAudio, 0);
+  assert.equal(summary.atStop, 3);
+  assert.deepEqual(summary.present, { count: 1, median: 2, p95: 2 }, "seul l'énoncé du direct a un délai");
+});
+
+// relecture du 11 décembre (I4) ; mutation : interpolation à travers une suspension ou un afflux d'audio
+test("#20 : une parole entre deux entrées où l'horloge et l'audio divergent n'est pas datée", () => {
+  // de 5 s à 40 s d'horloge, 5 s d'audio seulement (capture suspendue sans événement) ; de 40 à 45 s, 10 s d'audio
+  // arrivées d'un coup au réveil
+  const trace = [mark(0, "start", 0, 0), save(5, 5, 5, 5, 1), save(40, 10, 10, 10, 2), save(45, 20, 20, 20, 3)];
+
+  const summary = summarizeTrace(piece(trace, [4, 8, 15]));
+
+  assert.deepEqual(summary.present, { count: 1, median: 1, p95: 1 });
+  assert.equal(summary.undated, 2);
+});
+
+// relecture du 11 décembre (I3) ; mutation : l'écriture lancée au départ comptée parmi les sauvegardes de l'absence
+test("#20 : l'écriture lancée au départ est dite à part et ne compte pas comme sauvegarde pendant l'absence", () => {
+  // la même milliseconde que le départ, puis une milliseconde après : aucune des deux ne prouve que la capture a continué
+  for (const offset of [0, 0.001]) {
+    const trace = [mark(0, "start", 0, 0), save(5, 5, 5, 5, 1), mark(6, "hidden", 6, 1), departure(6 + offset, 6, 5, 5, 1), mark(8, "visible", 8, 1)];
+
+    const record = piece(trace, [4]);
+    const [absence] = summarizeTrace(record).absences;
+
+    assert.equal(absence.saves, 0, `départ à +${offset} s`);
+    assert.equal(absence.departureSaved, true);
+    assert.match(traceReport(record).join("\n"), /départ écrit, 0 sauvegarde/);
+  }
+  const [unsaved] = summarizeTrace(piece([mark(0, "start", 0, 0), mark(6, "hidden", 6, 0), mark(8, "visible", 8, 0)], [])).absences;
+  assert.equal(unsaved.departureSaved, false);
 });
 
 // mutation : la troncature n'est pas signalée
@@ -123,4 +205,74 @@ test("#20 : le rapport ne contient ni texte ni audio, seulement des heures, des 
   assert.doesNotMatch(report, /confidentielle/);
   assert.match(report, /Aucun passage à l'arrière-plan/);
   assert.match(report, /Données brutes : \{"startedAt":/);
+});
+
+// revue indépendante du correctif (1) ; mutation : un morceau clos à la réouverture décrit comme une coupure du micro
+test("#20 : l'app arrêtée par le système puis rouverte est dite telle quelle, pas comme une coupure du micro", () => {
+  // Arrange : journal de cette version, départ écrit, deux tranches, puis plus rien ; la réouverture a clos le morceau
+  // « interrompu » (markInterrupted) sans que l'arrêt ait tourné : aucun repère d'arrêt
+  const trace = [started(0), save(5, 5, 5, 5, 1), mark(6, "hidden", 6, 1), departure(6, 6, 5, 5, 1), save(10, 10, 10, 10, 2), save(15, 15, 15, 15, 3)];
+
+  const report = traceReport(piece(trace, [4, 9, 14], "interrupted")).join("\n");
+
+  assert.match(report, /clos à la réouverture : l'app a été arrêtée par le système/);
+  assert.doesNotMatch(report, /micro coupé, plus d'audio/);
+  assert.match(report, /durée inconnue \(au moins 9 s\), audio non capté inconnu/);
+  // un arrêt qui a tourné (repère d'arrêt) garde la ligne de la coupure
+  const ended = traceReport(piece([...trace, mark(16, "ended", 16, 3), mark(16, "stop", 16, 3)], [4, 9, 14], "interrupted")).join("\n");
+  assert.match(ended, /Morceau interrompu sans arrêt demandé/);
+});
+
+// revue indépendante du correctif (5) ; mutation : un journal d'une version antérieure lu sans avertissement
+test("#20 : un journal d'une version antérieure est signalé : ses chiffres ne distinguent ni rattrapage ni départ", () => {
+  const old = [mark(0, "start", 0, 0), save(5, 5, 5, 5, 1)];
+
+  assert.match(traceReport(piece(old, [4])).join("\n"), /version antérieure/);
+  assert.doesNotMatch(traceReport(piece([started(0), save(5, 5, 5, 5, 1)], [4])).join("\n"), /version antérieure/);
+});
+
+// revue indépendante du correctif (2) ; mutation : un énoncé du direct écrit seulement à l'arrêt rangé au premier plan
+test("#20 : un énoncé transcrit en direct mais écrit seulement à l'arrêt n'a pas de délai et compte dans l'absence", () => {
+  // Arrange : un énoncé acquis à l'arrière-plan à 10,5 s ; iOS coupe le micro, l'arrêt commence à 11,5 s et l'écrit
+  const trace = [
+    started(0), save(5, 5, 5, 5, 1),
+    mark(6, "hidden", 6, 1), departure(6, 6, 5, 5, 1),
+    save(10, 10, 10, 10, 1),
+    mark(11.5, "ended", 11.5, 2), mark(11.5, "stop", 11.5, 2),
+    save(11.6, 11.5, 11.5, 11.5, 2), save(20, 11.5, 11.5, 11.5, 2),
+  ];
+
+  const summary = summarizeTrace(piece(trace, [4, 10], "interrupted"));
+
+  assert.equal(summary.absences[0].until, "stop");
+  assert.equal(summary.absences[0].segmentsSaved, 1, "transcrit en direct pendant l'absence, écrit à l'arrêt");
+  assert.deepEqual([summary.present.count, summary.away.count, summary.savedAtStop, summary.atStop], [1, 0, 1, 0]);
+  assert.match(traceReport(piece(trace, [4, 10], "interrupted")).join("\n"), /Énoncés transcrits en direct mais écrits seulement à l'arrêt : 1/);
+});
+
+// revue indépendante du correctif (3, M7) ; mutation : l'écriture du départ prise pour une preuve d'arrière-plan
+test("#20 : un énoncé acquis avant le départ et écrit par l'écriture du départ compte au premier plan", () => {
+  const trace = [started(0), save(5, 5, 5, 5, 0), mark(6, "hidden", 6, 1), departure(6.001, 6, 5, 5, 1), mark(8, "visible", 8, 1)];
+
+  const summary = summarizeTrace(piece(trace, [5.5]));
+
+  assert.deepEqual([summary.present.count, summary.away.count], [1, 0]);
+});
+
+// revue indépendante du correctif (3, M8) ; mutation : un départ pendant le rattrapage de l'arrêt compté en absence
+test("#20 : un passage à l'arrière-plan pendant le rattrapage de l'arrêt ne crée pas d'absence", () => {
+  const trace = [started(0), save(5, 5, 5, 5, 1), mark(10, "stop", 10, 1), mark(12, "hidden", 10, 1), mark(14, "visible", 10, 1), save(15, 10, 10, 10, 2)];
+
+  assert.deepEqual(summarizeTrace(piece(trace, [4, 9])).absences, []);
+});
+
+// revue indépendante du correctif (4) ; mutation : l'écriture du départ cherchée seulement avant le retour
+test("#20 : l'écriture du départ finie après un retour rapide est quand même dite écrite, pour cette absence seulement", () => {
+  // sortie et retour en 1 s pendant une écriture en route : l'écriture du départ part après le retour
+  const trace = [started(0), save(5, 5, 5, 5, 1), mark(6, "hidden", 6, 1), mark(7, "visible", 7, 1), departure(8, 8, 5, 5, 1), mark(10, "hidden", 10, 1), mark(12, "visible", 12, 1)];
+
+  const [first, second] = summarizeTrace(piece(trace, [4])).absences;
+
+  assert.equal(first.departureSaved, true);
+  assert.equal(second.departureSaved, false);
 });

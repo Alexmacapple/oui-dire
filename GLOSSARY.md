@@ -11,5 +11,5 @@ Vocabulaire du domaine, à employer tel quel dans l'interface, le code commenté
 - **Rattrapage** : la transcription de l'arriéré, à l'arrêt, à la réouverture après une coupure, ou pour un fichier importé. Code : `src/catchup.ts`.
 - **Guide d'installation** : l'écran qui, dans un onglet de téléphone neuf, montre comment ajouter l'app à l'écran d'accueil avant tout téléchargement ; dans un onglet déjà utilisé, un bandeau. Code : `src/install.ts`.
 - **Dictée** : une séance ordinaire, simplement courte. Pas de mode à part.
-- **Journal d'essai** : pour chaque morceau, les heures des passages à l'arrière-plan, des événements du micro et des sauvegardes, sans audio ni texte ; lu dans la page de diagnostic. Code : `src/trace.ts`.
+- **Journal d'essai** : pour chaque morceau, les heures des passages à l'arrière-plan, des événements du micro, de l'entrée dans l'arrêt et des sauvegardes, sans audio ni texte ; lu dans la page de diagnostic. Code : `src/trace.ts`.
 - **Locuteur** : une voix reconnue dans une séance, numérotée « Locuteur 1 », « Locuteur 2 », puis renommable. Fonction livrée masquée derrière un drapeau.
