@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.pcm
+*.wav
+essais/
+outils/ui.xml
+__pycache__/
