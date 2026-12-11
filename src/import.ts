@@ -35,7 +35,7 @@ export async function importFile(file: File, language: string, onStep: (step: Im
     piece.slices++;
     // la première tranche crée la séance ; les suivantes ne recréent pas une séance supprimée pendant l'import (#25) :
     // l'import s'arrête et le dit, plutôt que d'ouvrir une séance qui n'existe plus
-    if (!(await saveSlice(session, piece.id, piece.slices - 1, toPcm16(slice), { create: piece.slices === 1 }))) throw new Error(IMPORT_DELETED);
+    if ((await saveSlice(session, piece.id, piece.slices - 1, toPcm16(slice), { create: piece.slices === 1 })) === "session-gone") throw new Error(IMPORT_DELETED);
   }
   return session;
 }

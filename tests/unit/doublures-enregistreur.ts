@@ -10,7 +10,7 @@ import type { ChunkResult, ChunkTranscriber, TranscribeOptions } from "../../src
 import { migrate } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import { keepsAudio, pieceRecord } from "../../src/store.ts";
-import type { PieceWrite } from "../../src/store.ts";
+import type { PieceSaved, PieceWrite } from "../../src/store.ts";
 
 export const SAMPLE_RATE = 16_000;
 
@@ -47,16 +47,16 @@ const copy = <T>(value: T): T => structuredClone(value);
 /**
  * Écrit ce que le vrai writePiece écrirait : la fiche de pieceRecord (src/store.ts, appelé et non recopié : la fusion
  * du morceau et la règle de création sont celles du code livré) et, si elle est donnée et que la fiche garde l'audio
- * du morceau (keepsAudio), la tranche, avant la fiche
- * (les tests voient la fiche écrite comme la fin de la transaction). Rend false si rien n'est écrit (séance absente,
- * pas de création) : ni fiche ni tranche.
+ * du morceau (keepsAudio), la tranche, avant la fiche (les tests voient la fiche écrite comme la fin de la
+ * transaction). Rend ce que rend le vrai writePiece (PieceSaved).
  */
-function writeRecord(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): boolean {
+function writeRecord(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): PieceSaved {
   const record = pieceRecord(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId, write);
-  if (!record) return false;
-  if (slice && keepsAudio(record, pieceId)) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
+  if (!record) return "session-gone";
+  const dropped = slice !== undefined && !keepsAudio(record, pieceId);
+  if (slice && !dropped) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
   storage.sessions.set(session.id, record);
-  return true;
+  return dropped ? "audio-deleted" : "saved";
 }
 
 // --- le faux src/store.ts (mêmes noms d'export que le vrai, anciens compris) ---
@@ -79,14 +79,14 @@ export async function putSession(session: Session): Promise<void> {
   storage.sessions.set(session.id, copy(session));
 }
 
-export async function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<boolean> {
+export async function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<PieceSaved> {
   storage.pieceCalls++;
   if (storage.pieceHold) await storage.pieceHold;
   pieceFailure();
   return writeRecord(session, pieceId, write);
 }
 
-export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array, write: PieceWrite = {}): Promise<boolean> {
+export async function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array, write: PieceWrite = {}): Promise<PieceSaved> {
   storage.sliceCalls++;
   if (storage.sliceHold) await storage.sliceHold;
   if (storage.sliceFailures.length) {

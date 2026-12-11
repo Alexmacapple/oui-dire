@@ -12,7 +12,7 @@ import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
 import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "./install.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
-import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold, SESSION_DELETED, StaleSessionError } from "./recorder.ts";
+import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError, stopOutcome } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
 import { audioBytes, backlogSeconds, hasAudio, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
@@ -1010,28 +1010,27 @@ async function stopRecording(): Promise<void> {
   element("catch-up").hidden = false;
   show("recording", "Fin de la transcription", false);
   announce("Enregistrement arrêté. Fin de la transcription en cours.");
+  let error: unknown;
   try {
     await current.stop(renderCatchUp);
-    const ended = current.view();
-    if (ended.interrupted) {
-      justStopped = null; // la séance est interrompue, pas terminée : le message reste sous les yeux, avec la reprise
-      stopFailure = ended.failure ?? MICROPHONE_CUT;
-    } else {
-      announce("Séance terminée et sauvegardée.");
-      justStopped = current.session.id; // la proposition « terminée et sauvegardée » ne vaut que si c'est vrai
-    }
-  } catch (error) {
-    justStopped = null;
-    // la cause dit déjà ce qui s'est passé (« Plus de place… Puis le micro a été coupé… ») : sans son point final
-    const cause = (error as Error).message.replace(/[.\s]+$/, "");
-    stopFailure = `La fin de la séance a échoué : ${cause}. Ce qui était déjà sauvegardé est conservé.`;
-    showFailure(stopFailure);
+  } catch (rejection) {
+    error = rejection ?? new Error("échec");
   } finally {
     recording = null;
     stopping = false;
   }
-  // une séance supprimée ailleurs n'a plus de page : l'accueil garde le message (#25)
-  navigate(stopFailure === SESSION_DELETED ? "#" : `#seance/${encodeURIComponent(current.session.id)}`);
+  // la décision est dans stopOutcome (testée) : message, page, séance terminée ou non ; une séance supprimée ailleurs
+  // renvoie à l'accueil avec son message tel quel (#25)
+  const outcome = stopOutcome(current.view(), current.session.id, error);
+  stopFailure = outcome.failure;
+  if (outcome.finished) {
+    announce("Séance terminée et sauvegardée.");
+    justStopped = current.session.id; // la proposition « terminée et sauvegardée » ne vaut que si c'est vrai
+  } else {
+    justStopped = null; // interrompue ou en échec : le message reste sous les yeux, avec la reprise s'il y a lieu
+    if (error !== undefined && outcome.failure) showFailure(outcome.failure);
+  }
+  navigate(outcome.route);
 }
 
 record.addEventListener("click", () => void startRecording());

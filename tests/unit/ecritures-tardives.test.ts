@@ -16,7 +16,7 @@ import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
 
 installDoubles();
-const { Recording, RECORDING_LOCK, SESSION_DELETED, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
+const { AUDIO_DELETED, MICROPHONE_CUT, Recording, RECORDING_LOCK, SESSION_DELETED, STOP_TIMEOUT_MS, stopOutcome, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
 
 const noView = () => {};
 /** L'identifiant de la séance enregistrée (le seul du stockage). */
@@ -219,6 +219,7 @@ test("Direct : une séance supprimée ailleurs pendant l'enregistrement l'arrêt
   assert.equal(recording.view().interrupted, true, "l'enregistrement continue sur une séance supprimée");
   assert.equal(recording.view().failure, SESSION_DELETED);
   assert.equal(recording.view().savedAt, null, "une tranche non écrite est annoncée sauvegardée");
+  assert.deepEqual([recording.piece.savedSeconds, recording.piece.slices], [0, 0], "le morceau compte une tranche non écrite");
   assert.equal(heldLocks.has(RECORDING_LOCK), false, "le verrou est encore tenu");
   assert.equal(lives[lives.length - 1].running, false, "le micro est encore ouvert");
   await recording.stop();
@@ -269,4 +270,107 @@ test("Ordinaire : le recul de transcribedSeconds dû au pré-roll d'un énoncé 
   assert.ok(kept < first, `la sonde suppose un recul (${first} puis ${kept})`);
   assert.equal(storage.sessions.get(id)!.pieces[0].transcribedSeconds, kept, "le stockage a gardé un texte acquis trop loin : le rattrapage couperait le début de l'énoncé");
   await recording.stop();
+});
+
+const quota = () => Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+
+// seconde relecture (sonde Q1) ; mutations : l'arrêt rejette malgré la suppression ; le message est recomposé
+test("Direct : après un refus de tranche, une séance supprimée ailleurs garde son message exact et l'arrêt renvoie à l'accueil", async () => {
+  // Arrange : une tranche refusée (quota) pose un échec de sauvegarde, puis la séance est supprimée ailleurs
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  storage.sliceFailures = [quota()];
+  feed(lives[lives.length - 1], silence(5));
+  await settle();
+  assert.match(recording.view().failure ?? "", /Plus de place/, "la sonde suppose un échec de sauvegarde antérieur");
+  storage.sessions.delete(id);
+
+  // Act : la tranche suivante ne trouve plus la séance
+  feed(lives[lives.length - 1], silence(5));
+  await settle();
+  const outcome = await recording.stop().then(() => undefined, (error: unknown) => error ?? new Error("rejet"));
+
+  // Assert : ce que main.ts lit
+  assert.equal(outcome, undefined, "l'arrêt rejette : main.ts enroberait le message dans « La fin de la séance a échoué »");
+  const view = recording.view();
+  assert.deepEqual([view.deleted, view.failure, view.interrupted], ["session", SESSION_DELETED, true]);
+  assert.deepEqual(stopOutcome(view, id, outcome), { failure: SESSION_DELETED, route: "#", finished: false });
+  assert.equal(storage.sessions.has(id), false);
+});
+
+// seconde relecture ; mutation : le moteur muet à l'arrêt remplace le message de la suppression
+test("Direct : un moteur muet après la suppression de la séance ne remplace pas son message", async (context) => {
+  // Arrange : la transcription d'un énoncé ne revient jamais ; la séance est supprimée ailleurs
+  const engine = new FakeEngine();
+  engine.commits = [new Promise(() => {})];
+  const recording = await Recording.start(engine as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(1));
+  feed(live, voice(1));
+  feed(live, silence(1));
+  await settle();
+  storage.sessions.delete(id);
+
+  // Act : la tranche de 5 s ne trouve plus la séance, la clôture attend le moteur jusqu'au délai de garde
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  feed(live, silence(2));
+  await drainMicrotasks();
+  context.mock.timers.tick(STOP_TIMEOUT_MS + 1);
+  await drainMicrotasks();
+  context.mock.timers.reset();
+  const outcome = await recording.stop().then(() => undefined, (error: unknown) => error ?? new Error("rejet"));
+
+  // Assert
+  assert.equal(outcome, undefined, "l'arrêt rejette");
+  assert.deepEqual([recording.view().deleted, recording.view().failure], ["session", SESSION_DELETED]);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
+// seconde relecture (sonde Q3) ; mutations : saveSlice ne distingue pas l'audio supprimé ; l'enregistreur l'ignore
+test("Direct : l'audio supprimé ailleurs pendant l'enregistrement l'arrête proprement et le dit, sans réécrire d'audio", async () => {
+  // Arrange : une première tranche écrite, puis « Supprimer l'audio » dans un autre onglet (navigateur sans Web Locks)
+  const views: { deleted: string | null; savedAt: number | null }[] = [];
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: (view) => views.push(view) });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(5));
+  await settle();
+  const savedAt = recording.view().savedAt;
+  dropAudio(storage.sessions.get(id)!);
+  for (const key of [...storage.slices.keys()]) if (key.startsWith(`${id}/`)) storage.slices.delete(key);
+
+  // Act : la tranche suivante
+  feed(live, silence(5));
+  await settle();
+  await settle();
+
+  // Assert : clos de lui-même, message propre, verrou et micro rendus, aucun audio réécrit, la séance reste
+  const view = recording.view();
+  assert.deepEqual([view.deleted, view.failure, view.interrupted], ["audio", AUDIO_DELETED, true], "l'audio est jeté sans rien dire");
+  // la fiche finale de la clôture est réellement écrite ensuite : c'est la vue qui annonce la suppression qui compte
+  assert.equal(views.find((shown) => shown.deleted === "audio")?.savedAt, savedAt, "une tranche jetée est annoncée sauvegardée");
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+  assert.equal(live.running, false);
+  await recording.stop();
+  await settle();
+  assert.deepEqual(lastSlices(), []);
+  const piece = storage.sessions.get(id)!.pieces[0];
+  assert.deepEqual([piece.audioDeleted, piece.slices, piece.state], [true, 0, "interrupted"]);
+  assert.deepEqual(stopOutcome(recording.view(), id), { failure: AUDIO_DELETED, route: `#seance/${id}`, finished: false });
+});
+
+// la décision de main.ts à l'arrêt (stopRecording), sans le DOM
+test("stopOutcome : la fin de l'arrêt selon la vue de l'enregistreur", () => {
+  const view = { deleted: null, failure: null, interrupted: false } as Parameters<typeof stopOutcome>[0];
+  // ordinaire : terminée, retour à la séance
+  assert.deepEqual(stopOutcome(view, "s"), { failure: null, route: "#seance/s", finished: true });
+  // micro coupé : interrompue, le message de l'enregistreur ou celui de la coupure
+  assert.deepEqual(stopOutcome({ ...view, interrupted: true }, "s"), { failure: MICROPHONE_CUT, route: "#seance/s", finished: false });
+  // échec de l'arrêt : le message est enrobé
+  assert.deepEqual(stopOutcome(view, "s", new Error("plus de place.")), { failure: "La fin de la séance a échoué : plus de place. Ce qui était déjà sauvegardé est conservé.", route: "#seance/s", finished: false });
+  // séance supprimée, même avec un rejet : message exact, accueil
+  assert.deepEqual(stopOutcome({ ...view, deleted: "session", failure: SESSION_DELETED, interrupted: true }, "s", new Error("autre")), { failure: SESSION_DELETED, route: "#", finished: false });
+  // l'identifiant est encodé dans l'adresse
+  assert.equal(stopOutcome(view, "a b").route, "#seance/a%20b");
 });

@@ -4,6 +4,7 @@ import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
+import type { PieceSaved } from "./store.ts";
 import { MAX_TRACE_EVENTS, messageOf, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
@@ -45,6 +46,14 @@ export const MICROPHONE_CUT = "Le micro a été coupé (appel, Siri ou autre app
 
 /** Une écriture n'a rien écrit : la séance a été supprimée ailleurs (autre onglet), l'enregistrement est arrêté (#25). */
 export const SESSION_DELETED = "La séance a été supprimée ailleurs (autre onglet ou fenêtre de l'app) : l'enregistrement est arrêté.";
+
+/** Une tranche n'a pas été écrite : l'audio de la séance a été supprimé ailleurs, l'enregistrement est arrêté (#25). */
+export const AUDIO_DELETED = "L'audio de cette séance a été supprimé ailleurs (autre onglet ou fenêtre de l'app) : l'enregistrement est arrêté.";
+
+/** Ce qui a été supprimé ailleurs pendant l'enregistrement : la séance, ou l'audio du morceau. */
+export type Deleted = "session" | "audio";
+
+const DELETED_MESSAGES: Record<Deleted, string> = { session: SESSION_DELETED, audio: AUDIO_DELETED };
 
 /** Ajouté à la cause d'un échec antérieur quand le micro est ensuite coupé : rien n'y affirme une sauvegarde. */
 const MICROPHONE_CUT_AFTER_FAILURE = "Puis le micro a été coupé (appel, Siri ou autre app) : l'enregistrement s'est arrêté.";
@@ -117,11 +126,30 @@ export type RecordingView = {
   failure: string | null;
   /** le morceau a été clos sans arrêt demandé (micro coupé, audio non sauvegardable) : l'écran d'enregistrement n'a plus lieu d'être */
   interrupted: boolean;
+  /** la séance ou l'audio du morceau a été supprimé ailleurs : le morceau est clos, failure le dit et n'est plus remplacé */
+  deleted: Deleted | null;
   /** le micro est rendu muet par le système (appel, Siri) : l'enregistrement continue */
   microphoneMuted: boolean;
 };
 
 export type StopProgress = { remainingSeconds: number; totalSeconds: number };
+
+/**
+ * Ce que l'app fait à la fin d'un arrêt (main.ts, stopRecording), d'après la vue de l'enregistreur et le rejet de
+ * l'arrêt s'il y en a un : le message à garder sous les yeux, la page où aller, et si la séance est terminée et
+ * sauvegardée. Une séance supprimée ailleurs n'a plus de page : retour à l'accueil, avec son message tel quel (#25).
+ */
+export function stopOutcome(view: Pick<RecordingView, "deleted" | "failure" | "interrupted">, sessionId: string, error?: unknown): { failure: string | null; route: string; finished: boolean } {
+  const page = `#seance/${encodeURIComponent(sessionId)}`;
+  if (view.deleted) return { failure: view.failure, route: view.deleted === "session" ? "#" : page, finished: false };
+  if (error !== undefined) {
+    // la cause dit déjà ce qui s'est passé (« Plus de place… Puis le micro a été coupé… ») : sans son point final
+    const cause = messageOf(error).replace(/[.\s]+$/, "");
+    return { failure: `La fin de la séance a échoué : ${cause}. Ce qui était déjà sauvegardé est conservé.`, route: page, finished: false };
+  }
+  if (view.interrupted) return { failure: view.failure ?? MICROPHONE_CUT, route: page, finished: false };
+  return { failure: null, route: page, finished: true };
+}
 
 /** Prend le verrou d'enregistrement s'il est libre. Rend de quoi le relâcher, ou null si un autre onglet le tient. */
 function holdRecordingLock(): Promise<(() => void) | null> {
@@ -266,8 +294,8 @@ export class Recording {
   private microphoneCut = false;
   /** le morceau a été clos sans arrêt demandé */
   private interrupted = false;
-  /** une écriture n'a rien écrit : la séance n'existe plus dans le stockage */
-  private deleted = false;
+  /** une écriture n'a pas écrit : la séance n'existe plus, ou l'audio du morceau a été supprimé (voir gone) */
+  private deleted: Deleted | null = null;
   /** le morceau a été clos parce que trop d'audio attendait d'être écrit : l'échec de sauvegarde reste dit */
   private overflowed = false;
   /** la piste du micro est signalée muette (mute) */
@@ -425,7 +453,7 @@ export class Recording {
       // la séance existe dans le stockage dès le démarrage. Seule cette écriture crée une séance neuve : les suivantes,
       // tardives comprises (arrêt abandonné), ne recréent pas une séance supprimée (#25). Une reprise ne crée rien : sa
       // séance, supprimée depuis sa relecture, ne se reprend plus
-      if (!(await savePiece(structuredClone(recording.session), recording.piece.id, { create: !options.session }))) throw new StaleSessionError();
+      if ((await savePiece(structuredClone(recording.session), recording.piece.id, { create: !options.session })) !== "saved") throw new StaleSessionError();
     } catch (error) {
       // rien ne doit rester tenu : ni le verrou (sinon BusyError à chaque essai, suppressions bloquées), ni le micro
       release();
@@ -501,7 +529,8 @@ export class Recording {
       this.sealed = true;
       this.save();
       await this.drainWrites();
-      if (this.failed) throw new Error(this.failure ?? "échec");
+      // séance ou audio supprimés ailleurs : la clôture a abouti, le message de la suppression suffit (view)
+      if (this.failed && !this.deleted) throw new Error(this.failure ?? "échec");
     } finally {
       clearTimeout(timer);
       this.watchPage(false);
@@ -637,8 +666,10 @@ export class Recording {
       tentative: this.tentative,
       screenHeld: this.screen.held,
       screenLost: this.screen.lost,
-      failure: this.failure,
+      // une suppression faite ailleurs garde son message : ni un échec antérieur ni le moteur muet ne le remplacent
+      failure: this.deleted ? DELETED_MESSAGES[this.deleted] : this.failure,
       interrupted: this.interrupted,
+      deleted: this.deleted,
       microphoneMuted: this.trackMuted || this.stalled,
     };
   }
@@ -716,9 +747,9 @@ export class Recording {
       piece.endedAt = Date.now();
       this.syncText(piece);
       const entry = this.stamp(piece);
-      let written: boolean;
+      let saved: PieceSaved;
       try {
-        written = await saveSlice(snapshot, piece.id, index, audio);
+        saved = await saveSlice(snapshot, piece.id, index, audio);
       } catch (error) {
         this.unsaved = audio; // gardé pour la tranche suivante
         // le texte, lui, peut encore passer sans l'audio (quelques Ko) : il ne reste pas seulement en mémoire
@@ -731,8 +762,8 @@ export class Recording {
         }
         throw error;
       }
-      if (!written) {
-        this.gone();
+      if (saved !== "saved") {
+        this.gone(saved === "session-gone" ? "session" : "audio");
         return false;
       }
       Object.assign(this.piece, { savedSeconds: piece.savedSeconds, slices: piece.slices, endedAt: piece.endedAt });
@@ -752,8 +783,8 @@ export class Recording {
     const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
     if (departure) this.syncText(piece); // le départ écrit le texte acquis à cet instant (#22)
     const entry = this.stamp(piece, departure);
-    if (!(await savePiece(snapshot, this.piece.id))) {
-      this.gone();
+    if ((await savePiece(snapshot, this.piece.id)) !== "saved") {
+      this.gone("session"); // une fiche seule ne rend que "saved" ou "session-gone"
       return false;
     }
     this.stamped(entry);
@@ -761,18 +792,18 @@ export class Recording {
   }
 
   /**
-   * La séance a été supprimée ailleurs pendant l'enregistrement (une écriture n'a rien écrit) : le morceau est clos
-   * comme une coupure (verrou, micro et écran rendus) et l'écran le dit. Rien n'est recréé : les écritures de la fin
-   * n'écrivent rien non plus. Après la clôture (écriture tardive), il n'y a plus d'écran à prévenir.
+   * La séance, ou l'audio du morceau, a été supprimé ailleurs pendant l'enregistrement (une écriture n'a rien écrit, ou
+   * pas sa tranche) : le morceau est clos comme une coupure (verrou, micro et écran rendus) et l'écran le dit (view).
+   * Rien n'est recréé ni réécrit. Après la clôture (écriture tardive), il n'y a plus d'écran à prévenir.
    */
-  private gone(): void {
+  private gone(what: Deleted): void {
     if (this.deleted || this.closed) return;
-    this.deleted = true;
-    this.failure = SESSION_DELETED;
+    this.deleted = what;
     this.interrupted = true; // l'arrêt déjà demandé est dit interrompu aussi : la séance n'est ni terminée ni sauvegardée
     this.interrupt();
     this.emit();
   }
+
 
   /**
    * slice : l'écriture valide de l'audio (savedAt, « sauvegardé il y a N s », la suit). Une action qui rend false n'a

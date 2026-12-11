@@ -212,6 +212,12 @@ export function keepsAudio(record: Session, pieceId: string): boolean {
 export type PieceWrite = { create?: boolean };
 
 /**
+ * Ce qu'une écriture de morceau a fait : tout écrit ; rien, la séance n'existant plus (et l'écriture ne la créant
+ * pas) ; ou la fiche sans la tranche, l'audio du morceau ayant été supprimé (#25).
+ */
+export type PieceSaved = "saved" | "session-gone" | "audio-deleted";
+
+/**
  * La fiche à écrire (voir withPiece), ou null s'il n'y a rien à écrire : sans fiche stockée, seule une écriture qui
  * crée la séance l'écrit. Une écriture tardive ne recrée donc pas une séance supprimée entre-temps (#25).
  */
@@ -222,9 +228,9 @@ export function pieceRecord(stored: Session | null, mine: Session, pieceId: stri
 
 /**
  * Écrit le morceau pieceId de la séance, et, si elle est donnée, une tranche de son audio, dans la même transaction.
- * Rend false si rien n'est écrit : la séance n'existe pas et l'écriture ne la crée pas (voir pieceRecord).
+ * Voir PieceSaved pour ce qu'elle rend, pieceRecord pour la création et keepsAudio pour la tranche.
  */
-async function writePiece(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): Promise<boolean> {
+async function writePiece(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): Promise<PieceSaved> {
   const db = await database();
   const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
   const done = committed(transaction);
@@ -248,28 +254,30 @@ async function writePiece(session: Session, pieceId: string, write: PieceWrite, 
   if (!record) {
     // séance supprimée : ni fiche ni tranche, la transaction se termine sans rien écrire
     await done;
-    return false;
+    return "session-gone";
   }
   // la lecture d'abord, les écritures ensuite : un refus d'écriture (quota) arrive par la transaction, avec son nom
-  if (slice && keepsAudio(record, pieceId)) {
+  const dropped = slice !== undefined && !keepsAudio(record, pieceId);
+  if (slice && !dropped) {
     const { index, pcm } = slice;
     transaction.objectStore(SLICES).put(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), [session.id, pieceId, index]);
   }
   sessions.put(record);
   await done;
-  return true;
+  return dropped ? "audio-deleted" : "saved";
 }
 
 /**
- * Écrit une tranche d'audio et le morceau qui la compte, dans la même transaction (voir withPiece). Rend false si la
- * séance n'existe pas et que write.create n'est pas donné : rien n'est écrit (voir pieceRecord).
+ * Écrit une tranche d'audio et le morceau qui la compte, dans la même transaction (voir withPiece). Rend
+ * "session-gone" si la séance n'existe pas et que write.create n'est pas donné (rien n'est écrit), "audio-deleted"
+ * si l'audio du morceau a été supprimé (la fiche est écrite, pas la tranche).
  */
-export function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array, write: PieceWrite = {}): Promise<boolean> {
+export function saveSlice(session: Session, pieceId: string, index: number, pcm: Int16Array, write: PieceWrite = {}): Promise<PieceSaved> {
   return reconnecting(() => writePiece(session, pieceId, write, { index, pcm }));
 }
 
 /** Écrit le morceau pieceId de la séance sans toucher au reste de la fiche stockée (voir withPiece et saveSlice). */
-export function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<boolean> {
+export function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<PieceSaved> {
   return reconnecting(() => writePiece(session, pieceId, write));
 }
 

@@ -322,7 +322,7 @@ test("#25 : séance absente et écriture non initiale : ni fiche ni tranche ne s
   // Assert
   assert.equal(idb.sessions.has("s"), false, "la séance supprimée a été recréée");
   assert.equal(idb.slices.size, 0, "une tranche d'une séance supprimée a été écrite");
-  assert.deepEqual([slice, piece], [false, false], "l'écrivain doit savoir que rien n'a été écrit");
+  assert.deepEqual([slice, piece], ["session-gone", "session-gone"], "l'écrivain doit savoir que rien n'a été écrit");
 });
 
 // mutation : l'indicateur de création n'est pas suivi (la séance absente n'est jamais créée)
@@ -337,7 +337,7 @@ test("#25 : séance absente et écriture initiale : la séance est créée, fich
   assert.equal((idb.sessions.get("s") as Session).pieces[0].state, "recording");
   assert.equal((idb.sessions.get("i") as Session).pieces[0].savedSeconds, 30);
   assert.deepEqual([...new Int16Array(idb.slices.get("i/p1/0")!)], [7, 8]);
-  assert.deepEqual([recorded, first], [true, true]);
+  assert.deepEqual([recorded, first], ["saved", "saved"]);
 });
 
 for (const state of ["interrupted", "done"] as const) {
@@ -359,7 +359,7 @@ for (const state of ["interrupted", "done"] as const) {
     assert.equal(piece.state, state, "l'écriture tardive a remis le morceau « en cours »");
     assert.deepEqual(piece.segments, caughtUp, "le texte rattrapé a été effacé");
     assert.equal(piece.transcribedSeconds, 5);
-    assert.equal(written, true);
+    assert.equal(written, "saved");
   });
 }
 
@@ -471,7 +471,7 @@ test("#25 : audio supprimé après l'abandon : la tranche tardive n'est pas écr
   assert.equal(piece.slices, 0, "le morceau compte des tranches absentes");
   assert.deepEqual([piece.savedSeconds, piece.endedAt], [6, T0 + 6000]);
   assert.deepEqual(piece.trace, mine.pieces[0].trace);
-  assert.equal(written, true);
+  assert.equal(written, "audio-deleted", "l'écrivain doit savoir que sa tranche n'a pas été écrite");
 });
 
 test("#25 (contrôle) : la reprise d'une séance dont l'audio a été supprimé enregistre l'audio de son nouveau morceau", async () => {
