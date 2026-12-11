@@ -478,6 +478,78 @@ test("#26 : moteur muet à l'arrêt, audio supprimé après la dernière tranche
   assert.equal(heldLocks.has(RECORDING_LOCK), false);
 });
 
+/**
+ * Un enregistrement de 5 s (une tranche écrite, silence seul : aucun texte en retard) sur une page dont le test
+ * déclenche la visibilité et un faux Wake Lock ; deleteAudio, s'il est vrai, supprime l'audio dans le stockage, puis
+ * la page passe à l'arrière-plan sans nouvelle tranche. Rend l'enregistreur, ce qu'ont fait les écritures du départ et
+ * le nombre de libérations de l'écran ; restaure la page et le Wake Lock.
+ */
+async function departure(deleteAudio: boolean) {
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const previous = globalThis.document;
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
+  let released = 0;
+  const nav = navigator as unknown as { wakeLock?: unknown };
+  nav.wakeLock = { request: async () => ({ release: async () => void released++, addEventListener() {} }) };
+  try {
+    const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: noView });
+    id = recording.session.id;
+    const live = lives[lives.length - 1];
+    feed(live, silence(5));
+    await settle();
+    assert.deepEqual(lastSlices(), ["0"]);
+    if (deleteAudio) {
+      dropAudio(storage.sessions.get(id)!);
+      for (const key of [...storage.slices.keys()]) if (key.startsWith(`${id}/`)) storage.slices.delete(key);
+    }
+    const [sliceCalls, pieceCalls] = [storage.sliceCalls, storage.pieceCalls];
+    page.visibilityState = "hidden";
+    page.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    await settle();
+    return { recording, live, slicesDuring: storage.sliceCalls - sliceCalls, piecesDuring: storage.pieceCalls - pieceCalls, released: () => released };
+  } finally {
+    Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
+    delete nav.wakeLock;
+  }
+}
+
+// cinquième relecture de #26 ; mutations : l'écriture du départ n'arrête pas l'enregistrement sur "audio-deleted" ;
+// la doublure rend "saved" pour une fiche seule
+test("#26 : l'audio supprimé découvert par l'écriture du départ en arrière-plan arrête l'enregistrement et le dit", async () => {
+  // Arrange et Act : audio supprimé ailleurs, puis départ à l'arrière-plan, sans tranche entre les deux
+  const { recording, live, slicesDuring, piecesDuring, released } = await departure(true);
+
+  // Assert : c'est bien la fiche du départ qui l'a découvert ; clos « interrompu », tout est rendu, rien n'est réécrit
+  assert.equal(slicesDuring, 0, "une tranche a été écrite après la suppression : ce n'est pas le départ qui l'a découverte");
+  assert.ok(piecesDuring >= 1, "l'écriture du départ n'a pas été tentée");
+  const view = recording.view();
+  assert.deepEqual([view.deleted, view.failure, view.interrupted], ["audio", AUDIO_DELETED, true], "l'audio supprimé n'arrête pas l'enregistrement au départ");
+  assert.equal(heldLocks.has(RECORDING_LOCK), false, "le verrou est gardé");
+  assert.equal(live.running, false, "le micro est gardé");
+  assert.equal(released(), 1, "l'écran est gardé allumé");
+  const piece = storage.sessions.get(id)!.pieces[0];
+  assert.deepEqual([piece.state, piece.audioDeleted, piece.slices, lastSlices()], ["interrupted", true, 0, []]);
+  await recording.stop();
+  assert.deepEqual(stopOutcome(recording.view(), id), { failure: AUDIO_DELETED, route: `#seance/${id}`, finished: false });
+});
+
+// cinquième relecture de #26 ; mutation : l'écriture du départ arrête l'enregistrement quel que soit son résultat
+test("#26 (contrôle) : un départ à l'arrière-plan ordinaire n'arrête pas l'enregistrement", async () => {
+  // Arrange et Act : audio intact, départ à l'arrière-plan
+  const { recording, live, slicesDuring, piecesDuring, released } = await departure(false);
+
+  // Assert : la fiche du départ est écrite, l'enregistrement continue
+  assert.deepEqual([slicesDuring, piecesDuring >= 1], [0, true]);
+  assert.deepEqual([recording.view().deleted, recording.view().failure, recording.view().interrupted], [null, null, false]);
+  assert.deepEqual([heldLocks.has(RECORDING_LOCK), live.running, released()], [true, true, 0]);
+  assert.equal(storage.sessions.get(id)!.pieces[0].state, "recording");
+  feed(live, silence(5));
+  await settle();
+  assert.deepEqual(lastSlices(), ["0", "1"], "la tranche suivante n'est pas écrite");
+  await recording.stop();
+});
+
 // relecture de #26 ; mutation : le texte perdu est dit dès que de l'audio attend sa transcription (lagSeconds > 0)
 test("#26 (contrôle) : audio supprimé pendant que le moteur transcrit encore sa file : pas de texte perdu annoncé", async () => {
   // Arrange : la transcription du premier énoncé est retenue, puis rendue
