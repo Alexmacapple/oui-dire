@@ -18,8 +18,9 @@ export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: n
 /**
  * Une écriture réussie de la fiche (tranche d'audio, ou texte seul) : ce que le stockage garde alors du morceau.
  * departure : l'écriture tentée au départ en arrière-plan ; elle dit que le départ est stocké, pas que la capture a continué.
+ * t : le départ de l'écriture ; committed : sa réussite, connue à partir de l'écriture suivante (#22).
  */
-export type TraceSave = { t: number; kind: "save"; heard: number; saved: number; transcribed: number; segments: number; departure?: true };
+export type TraceSave = { t: number; kind: "save"; heard: number; saved: number; transcribed: number; segments: number; departure?: true; committed?: number };
 
 export type TraceEvent = TraceMark | TraceSave;
 
@@ -117,7 +118,10 @@ function heardAt(trace: TraceEvent[], position: number): number | null {
 }
 
 /** Le journal par ordre d'heure : une écriture partie avant un événement peut finir après lui. */
-const ordered = (piece: TracedPiece): TraceEvent[] => [...(piece.trace ?? [])].sort((a, b) => a.t - b.t);
+/** Un journal stocké abîmé (pas un tableau) est lu comme absent. */
+export const traceOf = (piece: TracedPiece): TraceEvent[] => (Array.isArray(piece.trace) ? piece.trace : []);
+
+const ordered = (piece: TracedPiece): TraceEvent[] => [...traceOf(piece)].sort((a, b) => a.t - b.t);
 
 export function summarizeTrace(piece: TracedPiece): TraceSummary {
   const trace = ordered(piece);
@@ -189,7 +193,8 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
       return;
     }
     const hidden = absences.some((absence) => save.t > absence.from && (absence.to === null || save.t <= absence.to) && !save.departure);
-    (hidden ? away : present).push((save.t - spoken) / 1000);
+    // jusqu'à la réussite de l'écriture quand elle est connue (#22) : un stockage lent allonge le délai
+    (hidden ? away : present).push(((save.committed ?? save.t) - spoken) / 1000);
   });
 
   const first = trace[0];
@@ -278,6 +283,6 @@ const UNTRACED = "sans journal d'essai (enregistré avant le journal, ou aucune 
 export function piecesTraceReport(pieces: TracedPiece[]): string[] {
   return pieces.flatMap((piece, index) => {
     const title = `Morceau ${index + 1} sur ${pieces.length}`;
-    return piece.trace?.length ? [title, ...traceReport(piece)] : [`${title} : ${UNTRACED}`];
+    return traceOf(piece).length ? [title, ...traceReport(piece)] : [`${title} : ${UNTRACED}`];
   });
 }

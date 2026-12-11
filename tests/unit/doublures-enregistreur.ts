@@ -22,6 +22,8 @@ export const storage = {
   pieceFailure: undefined as unknown,
   /** si donnée, chaque écriture de tranche attend cette promesse avant d'écrire (transaction IndexedDB bloquée) */
   sliceHold: null as Promise<void> | null,
+  /** si donnée, chaque écriture de fiche sans tranche attend cette promesse avant d'écrire */
+  pieceHold: null as Promise<void> | null,
   sliceCalls: 0,
   reset(): void {
     this.sessions.clear();
@@ -29,6 +31,7 @@ export const storage = {
     this.sliceFailures = [];
     this.pieceFailure = undefined;
     this.sliceHold = null;
+    this.pieceHold = null;
     this.sliceCalls = 0;
   },
 };
@@ -67,6 +70,7 @@ export async function putSession(session: Session): Promise<void> {
 }
 
 export async function savePiece(session: Session, pieceId: string): Promise<void> {
+  if (storage.pieceHold) await storage.pieceHold;
   pieceFailure();
   storage.sessions.set(session.id, withPiece(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId));
 }

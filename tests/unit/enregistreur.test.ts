@@ -974,3 +974,141 @@ test("#21 : au plafond, le journal garde les écritures réussies et le repère 
     await recording.stop().catch(() => {});
   }
 });
+
+// --- #22 : chaque écriture réussie notée, datée et complète ---
+
+const storedTrace = (recording: { session: Session }) => storage.sessions.get(recording.session.id)!.pieces.at(-1)!.trace ?? [];
+
+// mutation : le repère de début noté après l'écriture initiale
+test("#22 : le repère de début est dans le stockage dès l'écriture initiale", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  try {
+    assert.deepEqual(storedTrace(recording).map((event) => event.kind), ["start"]);
+  } finally {
+    await recording.stop();
+  }
+});
+
+// mutation : stamp ou stamped refusent une écriture parce que le morceau est clos
+test("#22 : les écritures qui réussissent après une clôture sur stockage bloqué sont notées, sans repère après la clôture", async (context) => {
+  // Arrange : deux tranches retenues par le stockage
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  let unblock: () => void = () => {};
+  storage.sliceHold = new Promise((resolve) => (unblock = resolve));
+  try {
+    feed(lastLive(), silence(5));
+    feed(lastLive(), silence(5));
+    await settle();
+
+    // Act : l'arrêt abandonne l'attente et clôt le morceau, un repère arrive, puis le stockage se débloque
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const outcome = recording.stop().then(() => "resolved", () => "rejected");
+    await drainMicrotasks();
+    context.mock.timers.tick(WRITES_TIMEOUT_MS + 1);
+    await drainMicrotasks();
+    context.mock.timers.reset();
+    assert.equal(await outcome, "rejected");
+    track.dispatchEvent(new Event("mute"));
+    storage.sliceHold = null;
+    unblock();
+    await settle();
+
+    // Assert : la dernière écriture notée couvre tout l'audio stocké ; rien n'est noté après la clôture
+    const saves = storedTrace(recording).filter((event) => event.kind === "save") as { saved: number }[];
+    assert.equal(storedSeconds(), 10);
+    assert.deepEqual(saves.map((save) => save.saved), [5, 10]);
+    assert.equal(storedTrace(recording).some((event) => event.kind === "mute"), false);
+  } finally {
+    storage.sliceHold = null;
+    unblock();
+  }
+});
+
+// mutation : l'entrée d'une écriture n'est pas complétée par son heure de réussite
+test("#22 : une écriture réussie est datée à son départ et à sa réussite", async (context) => {
+  context.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  let unblock: () => void = () => {};
+  storage.sliceHold = new Promise((resolve) => (unblock = resolve));
+  try {
+    // Act : une tranche part, le stockage met 3 s à l'écrire
+    feed(lastLive(), silence(5));
+    await settle();
+    context.mock.timers.tick(3000);
+    storage.sliceHold = null;
+    unblock();
+    await settle();
+
+    // Assert
+    const save = (recording.piece.trace ?? []).find((event) => event.kind === "save") as { t: number; committed?: number };
+    assert.equal(save.committed! - save.t, 3000);
+  } finally {
+    storage.sliceHold = null;
+    unblock();
+    await recording.stop();
+  }
+});
+
+// mutations : l'écriture du départ sans le texte acquis ; un repère noté pendant la dernière écriture de l'arrêt
+test("#22 : l'écriture du départ contient le texte acquis, et l'arrêt ne note plus rien après sa dernière écriture", async () => {
+  // Arrange : une page dont le test déclenche la visibilité, et une parole transcrite avant la première tranche
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const previous = globalThis.document;
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  let unblock: () => void = () => {};
+  try {
+    feed(lastLive(), silence(0.5));
+    feed(lastLive(), voice(1));
+    feed(lastLive(), silence(2));
+    await settle();
+    assert.ok(lastLive().finals.length > 0, "le faux moteur doit avoir rendu un énoncé");
+
+    // Act 1 : départ à l'arrière-plan
+    page.visibilityState = "hidden";
+    page.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+
+    // Assert 1 : la fiche écrite au départ a le texte
+    assert.ok(storage.sessions.get(recording.session.id)!.pieces[0].segments.length > 0, "le texte acquis n'est pas écrit au départ");
+
+    // Act 2 : retour, arrêt dont la dernière écriture reste en route, repère pendant ce temps
+    page.visibilityState = "visible";
+    page.dispatchEvent(new Event("visibilitychange"));
+    storage.pieceHold = new Promise((resolve) => (unblock = resolve));
+    const stopping = recording.stop();
+    await settle();
+    track.dispatchEvent(new Event("mute"));
+    storage.pieceHold = null;
+    unblock();
+    await stopping;
+
+    // Assert 2 : le journal en mémoire est celui du stockage, à l'heure de réussite près (celle de la dernière
+    // écriture n'est stockée par aucune écriture suivante)
+    const events = (trace: object[] = []) => trace.map((event) => ({ ...event, committed: undefined }));
+    assert.deepEqual(events(storedTrace(recording)), events(recording.piece.trace));
+  } finally {
+    storage.pieceHold = null;
+    unblock();
+    Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
+  }
+});
+
+// mutation : les écoutes de la piste du micro ne sont pas retirées à la fin
+test("#22 : les écoutes de la piste du micro sont retirées à la fin du morceau", async () => {
+  const signals: (AbortSignal | undefined)[] = [];
+  const listen = track.addEventListener.bind(track);
+  track.addEventListener = (type: string, listener: EventListenerOrEventListenerObject | null, options?: AddEventListenerOptions | boolean) => {
+    signals.push(typeof options === "object" ? options.signal : undefined);
+    listen(type, listener, options);
+  };
+  try {
+    const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+    await recording.stop();
+
+    assert.equal(signals.length, 3, "ended, mute, unmute");
+    assert.ok(signals.every((signal) => signal?.aborted), "une écoute reste en place après la fin");
+  } finally {
+    track.addEventListener = listen;
+  }
+});

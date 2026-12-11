@@ -278,6 +278,10 @@ export class Recording {
   private unsaved: Int16Array | null = null;
   /** le morceau est clos et le verrou rendu : le moteur, s'il répond encore, n'écrit plus rien */
   private closed = false;
+  /** la dernière écriture de l'arrêt est partie : plus aucun repère, pour que le journal stocké soit le journal entier */
+  private sealed = false;
+  /** retire les écoutes de la piste du micro à la fin du morceau */
+  private readonly listening = new AbortController();
   /** suit le rattrapage de l'arrêt ; peut être donné après coup (arrêt demandé après une coupure du micro) */
   private progress: ((progress: StopProgress) => void) | null = null;
   /** le journal d'essai (issue #20) : la page passe à l'arrière-plan ou revient, est gelée ou relancée */
@@ -322,7 +326,7 @@ export class Recording {
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
   private note(kind: TraceKind): void {
     const trace = (this.piece.trace ??= []);
-    if (this.closed) return;
+    if (this.closed || this.sealed) return;
     // l'arrêt a sa place réservée jusqu'au plafond ; les autres repères s'arrêtent avant (TRACE_NOTE_LIMIT, #21)
     if (trace.length >= (kind === "stop" ? MAX_TRACE_EVENTS : TRACE_NOTE_LIMIT)) return this.full();
     trace.push(this.mark(kind));
@@ -345,8 +349,8 @@ export class Recording {
    * l'écriture réussit. Elle n'entre au journal en mémoire qu'après la réussite (stamped). Son heure est celle du départ.
    */
   private stamp(piece: Piece, departure = false): TraceSave | null {
+    // une écriture qui réussit après une clôture (stockage débloqué) est notée comme les autres (#22)
     const trace = this.piece.trace ?? [];
-    if (this.closed) return null;
     // la place de l'entrée en route : jamais au-delà de TRACE_NOTE_LIMIT + 1, ce qui laisse « plein » et l'arrêt
     if (trace.length > TRACE_NOTE_LIMIT) {
       this.full();
@@ -359,8 +363,10 @@ export class Recording {
   }
 
   private stamped(entry: TraceSave | null): void {
+    if (!entry) return;
+    entry.committed = Date.now(); // l'heure de la réussite, stockée par l'écriture suivante (#22)
     // sa place est réservée depuis stamp : les repères notés pendant l'écriture ne la prennent pas (#21)
-    if (entry && !this.closed) (this.piece.trace ??= []).push(entry);
+    (this.piece.trace ??= []).push(entry);
   }
 
   private watchPage(on: boolean): void {
@@ -404,6 +410,8 @@ export class Recording {
         recording.session = structuredClone(fresh);
         recording.session.pieces.push(recording.piece);
       }
+      // le repère de début part avec l'écriture initiale (#22) : un morceau tué avant sa première tranche garde son journal
+      recording.note("start");
       await savePiece(structuredClone(recording.session), recording.piece.id); // la séance existe dans le stockage dès le démarrage
     } catch (error) {
       // rien ne doit rester tenu : ni le verrou (sinon BusyError à chaque essai, suppressions bloquées), ni le micro
@@ -412,7 +420,6 @@ export class Recording {
       throw error;
     }
     recording.ready = true;
-    recording.note("start");
     recording.watchPage(true);
     recording.screen.start(); // avant watchMicrophone : un micro déjà coupé clôt aussitôt, écran rendu compris
     recording.watchAudio(); // avant watchMicrophone : la fin d'un micro déjà coupé arrête aussi le chien de garde
@@ -478,6 +485,7 @@ export class Recording {
       // sans échec du moteur, tout l'audio sauvegardé est transcrit ; sinon, la suite reste de l'arriéré à rattraper
       this.syncText();
       this.piece.endedAt = Date.now();
+      this.sealed = true;
       this.save();
       await this.drainWrites();
       if (this.failed) throw new Error(this.failure ?? "échec");
@@ -486,6 +494,7 @@ export class Recording {
       this.watchPage(false);
       await this.screen.stop();
       this.closed = true;
+      this.listening.abort();
       this.onStopProgress = null;
       this.release();
     }
@@ -525,11 +534,10 @@ export class Recording {
   }
 
   /**
-   * Un appel, Siri ou une autre app peuvent couper le micro (« ended ») : le morceau est alors clos « interrompu »,
-   * reprenable. Un micro rendu muet ne clôt rien : l'enregistrement continue (la chronologie reste celle de l'audio
-   * sauvegardé, même silencieux) et l'écran le signale jusqu'au retour du son.
+   * Le micro est coupé : un appel, Siri ou une autre app peuvent couper le micro (« ended ») ; le morceau est alors clos
+   * « interrompu », reprenable. Un micro rendu muet ne clôt rien : l'enregistrement continue (la chronologie reste celle
+   * de l'audio sauvegardé, même silencieux) et l'écran le signale jusqu'au retour du son.
    */
-  /** Le micro est coupé : le morceau est clos « interrompu », reprenable. */
   private cut(): void {
     if (this.ending) return;
     this.microphoneCut = true;
@@ -567,12 +575,13 @@ export class Recording {
       this.trackMuted = value;
       this.emit();
     };
+    const { signal } = this.listening;
     track.addEventListener("ended", () => {
       this.note("ended");
       cut();
-    });
-    track.addEventListener("mute", () => muted(true));
-    track.addEventListener("unmute", () => muted(false));
+    }, { signal });
+    track.addEventListener("mute", () => muted(true), { signal });
+    track.addEventListener("unmute", () => muted(false), { signal });
     // déjà coupé ou muet pendant le démarrage (relecture de la fiche, première écriture) : aucun événement ne viendra
     if (track.readyState === "ended") cut();
     else if (track.muted) muted(true);
@@ -722,7 +731,9 @@ export class Recording {
   /** Écrit la fiche (sans tranche), avec son entrée au journal d'essai ; departure : l'écriture tentée au départ. */
   private async writePiece(departure = false): Promise<void> {
     const snapshot = structuredClone(this.session);
-    const entry = this.stamp(snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!, departure);
+    const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
+    if (departure) this.syncText(piece); // le départ écrit le texte acquis à cet instant (#22)
+    const entry = this.stamp(piece, departure);
     await savePiece(snapshot, this.piece.id);
     this.stamped(entry);
   }

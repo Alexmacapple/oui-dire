@@ -310,3 +310,21 @@ test("#21 : la troncature est le repère « journal plein », pas la longueur du
   // journal plein puis app arrêtée par le système : l'arrêt avait sa place, son absence dit la réouverture
   assert.match(traceReport(piece([...before, fullAt(8)], [], "interrupted")).join("\n"), /clos à la réouverture/);
 });
+
+// #22 ; mutation : le délai parole -> texte sauvegardé compté jusqu'au départ de l'écriture, pas jusqu'à sa réussite
+test("#22 : le délai d'un énoncé court jusqu'à la réussite de l'écriture quand elle est connue", () => {
+  // une parole finie à 4 s, écrite par une écriture partie à 5 s et réussie à 9 s
+  const slow: TraceEvent = { ...save(5, 5, 5, 5, 1), committed: at(9) } as TraceEvent;
+
+  const summary = summarizeTrace(piece([started(0), slow], [4]));
+
+  assert.equal(summary.present.median, 5);
+});
+
+// #22 ; mutation : un journal stocké qui n'est pas un tableau lu sans garde
+test("#22 : un journal stocké qui n'est pas un tableau est lu comme absent", () => {
+  const damaged = { startedAt: T0, state: "done", segments: [], trace: { kind: "start" } as unknown as TraceEvent[] };
+
+  assert.doesNotThrow(() => summarizeTrace(damaged));
+  assert.match(piecesTraceReport([damaged]).join("\n"), /Morceau 1 sur 1 : sans journal d'essai/);
+});
