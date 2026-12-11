@@ -12,7 +12,7 @@ import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
 import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "./install.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
-import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError } from "./recorder.ts";
+import { BusyError, MICROPHONE_CUT, MicrophoneError, Recording, recordingInProgress, ScreenHold, SESSION_DELETED, StaleSessionError } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
 import { audioBytes, backlogSeconds, hasAudio, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
@@ -1030,7 +1030,8 @@ async function stopRecording(): Promise<void> {
     recording = null;
     stopping = false;
   }
-  navigate(`#seance/${encodeURIComponent(current.session.id)}`);
+  // une séance supprimée ailleurs n'a plus de page : l'accueil garde le message (#25)
+  navigate(stopFailure === SESSION_DELETED ? "#" : `#seance/${encodeURIComponent(current.session.id)}`);
 }
 
 record.addEventListener("click", () => void startRecording());

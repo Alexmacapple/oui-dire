@@ -182,7 +182,9 @@ export function withPiece(stored: Session | null, mine: Session, pieceId: string
  * l'enregistreur (arrêt abandonné, stockage débloqué ensuite) porte un morceau « en cours » : si le stockage le dit
  * déjà clos (interrompu à la réouverture, fini), son état et son texte restent ceux du stockage, et le rattrapage
  * transcrira l'audio ajouté. Un texte stocké plus avancé (rattrapage) n'est pas remplacé par un texte qui l'est
- * moins. L'audio, son décompte (savedSeconds, slices), endedAt et le journal d'essai sont toujours ceux de l'écrivain.
+ * moins. Un audio supprimé (deleteAudio) le reste : audioDeleted et slices restent ceux du stockage, et la tranche
+ * n'est pas écrite (voir keepsAudio). Sinon, l'audio, son décompte (savedSeconds, slices), endedAt et le journal
+ * d'essai sont ceux de l'écrivain.
  */
 export function mergedPiece(stored: Piece, mine: Piece): Piece {
   const late = stored.state !== "recording" && mine.state === "recording";
@@ -192,7 +194,16 @@ export function mergedPiece(stored: Piece, mine: Piece): Piece {
     merged.segments = stored.segments;
     merged.transcribedSeconds = stored.transcribedSeconds;
   }
+  if (stored.audioDeleted) {
+    merged.audioDeleted = true;
+    merged.slices = stored.slices;
+  }
   return merged;
+}
+
+/** La fiche à écrire garde-t-elle l'audio du morceau ? Sinon (audio supprimé), sa tranche n'est pas écrite (#25). */
+export function keepsAudio(record: Session, pieceId: string): boolean {
+  return !record.pieces.find((piece) => piece.id === pieceId)?.audioDeleted;
 }
 
 /** Pour l'écrivain d'un morceau : create, la séance peut être créée (écriture initiale d'un enregistrement ou d'un import). */
@@ -238,7 +249,7 @@ async function writePiece(session: Session, pieceId: string, write: PieceWrite, 
     return false;
   }
   // la lecture d'abord, les écritures ensuite : un refus d'écriture (quota) arrive par la transaction, avec son nom
-  if (slice) {
+  if (slice && keepsAudio(record, pieceId)) {
     const { index, pcm } = slice;
     transaction.objectStore(SLICES).put(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength), [session.id, pieceId, index]);
   }

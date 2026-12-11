@@ -43,6 +43,9 @@ const WATCH_EVERY_MS = 1000;
 /** Ce que l'écran d'enregistrement affiche quand le micro a été coupé par le système. */
 export const MICROPHONE_CUT = "Le micro a été coupé (appel, Siri ou autre app) : l'enregistrement s'est arrêté et ce qui a été capté est sauvegardé. Pour continuer, touchez « Reprendre l'enregistrement ».";
 
+/** Une écriture n'a rien écrit : la séance a été supprimée ailleurs (autre onglet), l'enregistrement est arrêté (#25). */
+export const SESSION_DELETED = "La séance a été supprimée ailleurs (autre onglet ou fenêtre de l'app) : l'enregistrement est arrêté.";
+
 /** Ajouté à la cause d'un échec antérieur quand le micro est ensuite coupé : rien n'y affirme une sauvegarde. */
 const MICROPHONE_CUT_AFTER_FAILURE = "Puis le micro a été coupé (appel, Siri ou autre app) : l'enregistrement s'est arrêté.";
 
@@ -263,6 +266,8 @@ export class Recording {
   private microphoneCut = false;
   /** le morceau a été clos sans arrêt demandé */
   private interrupted = false;
+  /** une écriture n'a rien écrit : la séance n'existe plus dans le stockage */
+  private deleted = false;
   /** le morceau a été clos parce que trop d'audio attendait d'être écrit : l'échec de sauvegarde reste dit */
   private overflowed = false;
   /** la piste du micro est signalée muette (mute) */
@@ -711,8 +716,9 @@ export class Recording {
       piece.endedAt = Date.now();
       this.syncText(piece);
       const entry = this.stamp(piece);
+      let written: boolean;
       try {
-        await saveSlice(snapshot, piece.id, index, audio);
+        written = await saveSlice(snapshot, piece.id, index, audio);
       } catch (error) {
         this.unsaved = audio; // gardé pour la tranche suivante
         // le texte, lui, peut encore passer sans l'audio (quelques Ko) : il ne reste pas seulement en mémoire
@@ -725,6 +731,7 @@ export class Recording {
         }
         throw error;
       }
+      if (!written) return this.gone();
       Object.assign(this.piece, { savedSeconds: piece.savedSeconds, slices: piece.slices, endedAt: piece.endedAt });
       this.syncText();
       this.stamped(entry);
@@ -742,8 +749,22 @@ export class Recording {
     const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
     if (departure) this.syncText(piece); // le départ écrit le texte acquis à cet instant (#22)
     const entry = this.stamp(piece, departure);
-    await savePiece(snapshot, this.piece.id);
+    if (!(await savePiece(snapshot, this.piece.id))) return this.gone();
     this.stamped(entry);
+  }
+
+  /**
+   * La séance a été supprimée ailleurs pendant l'enregistrement (une écriture n'a rien écrit) : le morceau est clos
+   * comme une coupure (verrou, micro et écran rendus) et l'écran le dit. Rien n'est recréé : les écritures de la fin
+   * n'écrivent rien non plus. Après la clôture (écriture tardive), il n'y a plus d'écran à prévenir.
+   */
+  private gone(): void {
+    if (this.deleted || this.closed) return;
+    this.deleted = true;
+    this.failure = SESSION_DELETED;
+    this.interrupted = true; // l'arrêt déjà demandé est dit interrompu aussi : la séance n'est ni terminée ni sauvegardée
+    this.interrupt();
+    this.emit();
   }
 
   /** slice : l'écriture valide de l'audio (savedAt, « sauvegardé il y a N s », la suit) */

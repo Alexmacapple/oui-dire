@@ -9,7 +9,7 @@ import type { LiveOptions } from "../../src/engine/live.ts";
 import type { ChunkResult, ChunkTranscriber, TranscribeOptions } from "../../src/engine/types.ts";
 import { migrate } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
-import { pieceRecord } from "../../src/store.ts";
+import { keepsAudio, pieceRecord } from "../../src/store.ts";
 import type { PieceWrite } from "../../src/store.ts";
 
 export const SAMPLE_RATE = 16_000;
@@ -46,14 +46,15 @@ const copy = <T>(value: T): T => structuredClone(value);
 
 /**
  * Écrit ce que le vrai writePiece écrirait : la fiche de pieceRecord (src/store.ts, appelé et non recopié : la fusion
- * du morceau et la règle de création sont celles du code livré) et, si elle est donnée, la tranche, avant la fiche
+ * du morceau et la règle de création sont celles du code livré) et, si elle est donnée et que la fiche garde l'audio
+ * du morceau (keepsAudio), la tranche, avant la fiche
  * (les tests voient la fiche écrite comme la fin de la transaction). Rend false si rien n'est écrit (séance absente,
  * pas de création) : ni fiche ni tranche.
  */
 function writeRecord(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): boolean {
   const record = pieceRecord(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId, write);
   if (!record) return false;
-  if (slice) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
+  if (slice && keepsAudio(record, pieceId)) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
   storage.sessions.set(session.id, record);
   return true;
 }

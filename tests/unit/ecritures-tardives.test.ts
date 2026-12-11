@@ -11,16 +11,18 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { feed, FakeEngine, heldLocks, installDoubles, lives, settle, silence, storage } from "./doublures-enregistreur.ts";
-import { newSession } from "../../src/sessions.ts";
+import { dropAudio, newSession } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
 
 installDoubles();
-const { Recording, RECORDING_LOCK, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
+const { Recording, RECORDING_LOCK, SESSION_DELETED, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
 
 const noView = () => {};
 /** L'identifiant de la séance enregistrée (le seul du stockage). */
 let id = "";
+/** L'enregistreur du dernier arrêt abandonné. */
+let abandoned: { view(): { failure: string | null } } | null = null;
 /** Les rangs des tranches stockées de la séance, dans l'ordre. */
 const lastSlices = (): string[] => [...storage.slices.keys()].filter((key) => key.startsWith(`${id}/`)).map((key) => key.split("/")[2]).sort();
 
@@ -52,6 +54,7 @@ function afterFirstWrite(concurrent: () => void): void {
 async function abandonedStop(context: { mock: { timers: { enable(options: { apis: "setTimeout"[] }): void; tick(ms: number): void; reset(): void } } }): Promise<() => Promise<void>> {
   let unblock: () => void = () => {};
   const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: noView });
+  abandoned = recording;
   id = [...storage.sessions.keys()][0];
   storage.sliceHold = new Promise((resolve) => (unblock = resolve));
   feed(lives[lives.length - 1], silence(6));
@@ -90,6 +93,8 @@ test("S1 : une séance supprimée après l'arrêt abandonné n'est pas recréée
   assert.equal(storage.sliceCalls, 2, "T2 a bien été tentée après la suppression");
   assert.equal(storage.sessions.has(id), false, "la séance supprimée a été recréée par l'écriture tardive");
   assert.deepEqual(lastSlices(), [], "de l'audio d'une séance supprimée a été réécrit");
+  // l'enregistreur est clos : son message reste celui de l'abandon (main.ts afficherait tout nouveau message)
+  assert.match(abandoned!.view().failure ?? "", /^La sauvegarde ne répond plus/);
 });
 
 test("S2 : le passage « interrompu » fait à la réouverture n'est pas défait par une écriture tardive, et l'audio est sauvé", async (context) => {
@@ -173,4 +178,72 @@ test("Reprise : une séance supprimée entre sa relecture et l'écriture initial
   assert.equal(storage.sessions.has("s"), false, "la reprise a recréé une séance supprimée");
   assert.equal(heldLocks.has(RECORDING_LOCK), false);
   assert.equal(lives[lives.length - 1].running, false);
+});
+
+test("S3 : l'audio supprimé après l'arrêt abandonné n'est pas réécrit par une écriture tardive, et la fiche est écrite", async (context) => {
+  // Arrange
+  const release = await abandonedStop(context);
+  afterFirstWrite(() => {
+    // markInterrupted puis deleteAudio, servies juste après T1
+    const stored = storage.sessions.get(id)!;
+    stored.pieces[0].state = "interrupted";
+    dropAudio(stored);
+    for (const key of [...storage.slices.keys()]) if (key.startsWith(`${id}/`)) storage.slices.delete(key);
+  });
+
+  // Act
+  await release();
+
+  // Assert
+  assert.equal(storage.sliceCalls, 2, "T2 a bien été tentée après la suppression de l'audio");
+  assert.deepEqual(lastSlices(), [], "de l'audio supprimé a été réécrit par l'écriture tardive");
+  const piece = storage.sessions.get(id)!.pieces[0];
+  assert.deepEqual([piece.audioDeleted, piece.slices, piece.state], [true, 0, "interrupted"]);
+  assert.equal(piece.savedSeconds, 6, "la fiche de l'écriture tardive doit passer");
+});
+
+// mutation : une écriture qui rend false pendant le direct est ignorée
+test("Direct : une séance supprimée ailleurs pendant l'enregistrement l'arrête proprement et le dit", async () => {
+  // Arrange : un enregistrement en cours, puis la séance supprimée (autre onglet)
+  const views: { failure: string | null; interrupted: boolean }[] = [];
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: (view) => views.push(view) });
+  id = [...storage.sessions.keys()][0];
+  storage.sessions.delete(id);
+
+  // Act : 6 s d'audio, la première tranche est écrite à 5 s
+  feed(lives[lives.length - 1], silence(6));
+  await settle();
+  await settle();
+
+  // Assert : l'enregistrement se clôt de lui-même (verrou et micro rendus), le message le dit, rien n'est recréé
+  assert.equal(recording.view().interrupted, true, "l'enregistrement continue sur une séance supprimée");
+  assert.equal(recording.view().failure, SESSION_DELETED);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false, "le verrou est encore tenu");
+  assert.equal(lives[lives.length - 1].running, false, "le micro est encore ouvert");
+  await recording.stop();
+  await settle();
+  assert.equal(storage.sessions.has(id), false);
+  assert.deepEqual(lastSlices(), []);
+  assert.equal(recording.view().failure, SESSION_DELETED, "le message a été remplacé");
+});
+
+// mutation : gone() ne marque pas interrompu un arrêt déjà demandé (main.ts dirait « Séance terminée et sauvegardée »)
+test("Direct : une séance supprimée pendant l'arrêt demandé n'est pas dite terminée, et rien n'est recréé", async () => {
+  // Arrange : aucun audio, donc aucune tranche : seule la fiche finale de l'arrêt s'écrit ; la séance est supprimée
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: noView });
+  id = [...storage.sessions.keys()][0];
+  storage.sessions.delete(id);
+
+  // Act
+  await recording.stop();
+  await settle();
+
+  // Assert
+  const view = recording.view();
+  assert.deepEqual([view.interrupted, view.failure], [true, SESSION_DELETED], "l'arrêt d'une séance supprimée est dit réussi");
+  assert.equal(view.screenHeld, false);
+  assert.equal(storage.sliceCalls, 0, "le test doit passer par l'écriture de fiche seule");
+  assert.equal(storage.sessions.has(id), false);
+  assert.deepEqual(lastSlices(), []);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
 });

@@ -3,7 +3,7 @@
 // fiche, une transaction qui se valide quand ses requêtes sont finies, l'abandon, et une connexion perdue.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { newSession, SCHEMA_VERSION } from "../../src/sessions.ts";
+import { newPiece, newSession, SCHEMA_VERSION } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 
 type Request = { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void };
@@ -443,9 +443,49 @@ test("#25 : une séance supprimée pendant l'import n'est pas recréée par ses 
   };
 
   // Act
-  const session = await importFile(audioFile, "fr", () => {});
+  const outcome = await importFile(audioFile, "fr", () => {}).then(() => "importé", (error: Error) => error.message);
+
+  // Assert : l'import s'arrête, le dit, et rien n'est recréé
+  assert.equal(idb.sessions.size, 0, "l'import a recréé une séance supprimée");
+  assert.equal(idb.slices.size, 0);
+  assert.match(outcome, /supprimée pendant l'import/, "l'import d'une séance supprimée a été annoncé comme réussi");
+});
+
+// #25, audio supprimé : une écriture tardive ne réécrit pas d'audio sur un morceau dont l'audio a été supprimé
+// (dropAudio : audioDeleted, par morceau, et slices à 0), et ne remet pas audioDeleted à faux. La fiche passe.
+
+// mutation : la tranche tardive est écrite sur un morceau à l'audio supprimé ; mutation : audioDeleted ou slices de l'écrivain
+test("#25 : audio supprimé après l'abandon : la tranche tardive n'est pas écrite, la fiche l'est sans défaire la suppression", async () => {
+  // Arrange : le morceau a été clos à la réouverture, puis son audio supprimé (deleteAudio)
+  storedPiece({ state: "interrupted", audioDeleted: true, slices: 0 });
+  idb.slices.clear();
+  const mine = lateWriter();
+
+  // Act
+  const written = await saveSlice(mine, "p1", 1, Int16Array.from([5, 6]));
 
   // Assert
-  assert.equal(idb.sessions.has(session.id), false, "l'import a recréé une séance supprimée");
-  assert.equal(idb.slices.size, 0);
+  assert.equal(idb.slices.size, 0, "de l'audio a été réécrit sur un morceau dont l'audio est supprimé");
+  const piece = (await getSession("s"))!.pieces[0];
+  assert.equal(piece.audioDeleted, true, "l'écriture tardive a remis audioDeleted à faux");
+  assert.equal(piece.slices, 0, "le morceau compte des tranches absentes");
+  assert.deepEqual([piece.savedSeconds, piece.endedAt], [6, T0 + 6000]);
+  assert.deepEqual(piece.trace, mine.pieces[0].trace);
+  assert.equal(written, true);
+});
+
+test("#25 (contrôle) : la reprise d'une séance dont l'audio a été supprimé enregistre l'audio de son nouveau morceau", async () => {
+  // Arrange : p1 sans audio (supprimé avant la reprise) ; la reprise ajoute p2
+  storedPiece({ state: "interrupted", audioDeleted: true, slices: 0 });
+  idb.slices.clear();
+  const mine = (await getSession("s"))!;
+  mine.pieces.push({ ...newPiece("p2", T0 + 60_000), savedSeconds: 5, slices: 1 });
+
+  // Act
+  await saveSlice(mine, "p2", 0, Int16Array.from([9]));
+
+  // Assert
+  assert.deepEqual([...idb.slices.keys()], ["s/p2/0"]);
+  const [p1, p2] = (await getSession("s"))!.pieces;
+  assert.deepEqual([p1.audioDeleted, p2.audioDeleted, p2.slices], [true, false, 1]);
 });
