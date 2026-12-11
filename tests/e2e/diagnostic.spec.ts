@@ -94,7 +94,8 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
   const report = page.locator("#trace-report");
   await expect(report).toHaveValue(/Morceau 1 sur 1/);
   const value = await report.inputValue();
-  const absence = value.match(/Absence 1 à [\d:]+ : [\d,]+ s, audio non capté \S+ s, départ écrit, (\d+) sauvegardes?, (\d+) énoncés? transcrits? et ([\d,]+) s d'audio sauvegardés pendant l'absence ; retard du texte au retour \S+ s/);
+  // #27 : depuis la version 3 du journal, l'absence donne aussi son audio muet (zéros exacts)
+  const absence = value.match(/Absence 1 à [\d:]+ : [\d,]+ s, audio non capté \S+ s, audio muet \(zéros exacts\) [\d,]+ s, départ écrit, (\d+) sauvegardes?, (\d+) énoncés? transcrits? et ([\d,]+) s d'audio sauvegardés pendant l'absence ; retard du texte au retour \S+ s/);
   expect(absence, `journal : ${value}`).not.toBeNull();
   const [saves, segments, audio] = [absence![1], absence![2], absence![3].replace(",", ".")].map(Number);
   expect(saves, `journal : ${value}`).toBeGreaterThanOrEqual(1);
