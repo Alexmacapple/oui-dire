@@ -12,23 +12,66 @@
  */
 export type TraceKind = "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut" | "stop" | "full";
 
-/** segments : énoncés acquis par le moteur à cette heure, sauvegardés ou non. */
-export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number; version?: number };
+/**
+ * segments : énoncés acquis par le moteur à cette heure, sauvegardés ou non. muted (version 3) : l'audio reçu jusque-là
+ * en suites de zéros exacts d'au moins MUTED_RUN_SECONDS, en secondes (#27).
+ */
+export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number; version?: number; muted?: number };
 
 /**
  * Une écriture réussie de la fiche (tranche d'audio, ou texte seul) : ce que le stockage garde alors du morceau.
  * departure : l'écriture tentée au départ en arrière-plan ; elle dit que le départ est stocké, pas que la capture a continué.
  * t : le départ de l'écriture ; committed : sa réussite, connue à partir de l'écriture suivante (#22).
  */
-export type TraceSave = { t: number; kind: "save"; heard: number; saved: number; transcribed: number; segments: number; departure?: true; committed?: number };
+export type TraceSave = { t: number; kind: "save"; heard: number; saved: number; transcribed: number; segments: number; departure?: true; committed?: number; muted?: number };
 
 export type TraceEvent = TraceMark | TraceSave;
 
 /**
- * La version du journal, portée par le repère « start » : 2 sépare l'écriture du départ et note le repère d'arrêt. Un
- * journal sans version vient de la première livraison : ses chiffres mêlent le rattrapage de l'arrêt et le direct.
+ * La version du journal, portée par le repère « start » : 2 sépare l'écriture du départ et note le repère d'arrêt ;
+ * 3 note l'audio muet (muted, #27). Un journal sans version vient de la première livraison : ses chiffres mêlent le
+ * rattrapage de l'arrêt et le direct.
  */
-export const TRACE_VERSION = 2;
+export const TRACE_VERSION = 3;
+
+/** La première version du journal qui note l'audio muet. */
+const MUTED_VERSION = 3;
+
+/**
+ * Issue #27 : Android rend le micro muet à une app passée à l'arrière-plan en livrant des échantillons nuls ; l'audio
+ * reçu avance et rien ne manque à l'horloge. Une suite de zéros exacts d'au moins cette durée est comptée « muette ».
+ * 3 s : au-delà des pauses entre phrases (1,8 s de zéros mesurées au premier plan avec une entrée numérique sans bruit),
+ * bien en deçà du silence imposé mesuré sur émulateur (24,8 s). Ce n'est qu'un indice : une entrée sans aucun bruit, ou
+ * le traitement du navigateur, en produit aussi ; un vrai micro garde d'ordinaire un bruit de fond (non vérifié).
+ */
+export const MUTED_RUN_SECONDS = 3;
+
+/**
+ * Compte, au fil des paquets du micro, les échantillons des suites de zéros exacts d'au moins minRun échantillons : une
+ * suite est comptée en entier dès qu'elle atteint le seuil, puis échantillon par échantillon. Une seule boucle sur le
+ * paquet reçu, sans copie.
+ */
+export class ZeroRuns {
+  /** échantillons muets comptés jusqu'ici */
+  samples = 0;
+  private run = 0;
+  private readonly minRun: number;
+  constructor(minRun: number) {
+    this.minRun = minRun;
+  }
+  add(pcm: Float32Array): void {
+    const min = this.minRun;
+    let run = this.run;
+    let samples = this.samples;
+    for (let i = 0; i < pcm.length; i++) {
+      if (pcm[i] !== 0) run = 0;
+      else if (++run > min) samples++;
+      else if (run === min) samples += min;
+    }
+    this.run = run;
+    this.samples = samples;
+  }
+}
 
 /** Au-delà, le journal ne grandit plus : une écriture toutes les 5 s, cela fait près de 7 h. */
 export const MAX_TRACE_EVENTS = 5000;
@@ -63,6 +106,9 @@ export type Absence = {
   audioSaved: number;
   /** au retour, secondes d'audio reçu pas encore dans le texte sauvegardé ; null sans retour ou sans sauvegarde */
   lagAtReturn: number | null;
+  /** audio reçu pendant l'absence en suites de zéros exacts (#27), compté à la fin de chaque suite près ; null si le
+   * journal ne le mesure pas */
+  mutedAudio: number | null;
 };
 
 export type Delays = { count: number; median: number | null; p95: number | null };
@@ -81,6 +127,11 @@ export type TraceSummary = {
   savedAtStop: number;
   /** journal de la première livraison (sans version) : rattrapage et écriture du départ n'y sont pas distingués */
   legacy: boolean;
+  /** le journal note l'audio muet (version 3 ou plus) ; sinon les deux chiffres suivants sont null */
+  mutedMeasured: boolean;
+  /** audio muet du morceau, jusqu'à l'arrêt ; et la part hors des absences (premier plan) */
+  mutedAudio: number | null;
+  foregroundMuted: number | null;
   /** du premier événement à l'arrêt (sinon au dernier événement) : durée à l'horloge moins audio reçu du micro */
   missedAudio: number;
   truncated: boolean;
@@ -129,6 +180,9 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
   const lastSaveBefore = (t: number): TraceSave | undefined => saves.findLast((save) => save.t <= t);
   // l'arrêt clôt la capture : ce qui est écrit ensuite vient du rattrapage, jamais du direct
   const stop = trace.find((event) => event.kind === "stop");
+  const start = trace.find((event) => event.kind === "start");
+  const mutedMeasured = !!start && "version" in start && (start.version ?? 0) >= MUTED_VERSION;
+  const mutedOf = (event: TraceEvent): number => event.muted ?? 0;
 
   const absences: Absence[] = [];
   let left: TraceMark | null = null;
@@ -162,6 +216,7 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
       segmentsSaved: Math.max(0, acquired - start.segments),
       audioSaved: last ? last.saved - (before?.saved ?? 0) : 0,
       lagAtReturn: atReturn ? end.heard - atReturn.transcribed : null,
+      mutedAudio: mutedMeasured ? Math.max(0, mutedOf(end) - mutedOf(start)) : null,
     });
   };
   for (const event of trace) {
@@ -199,6 +254,8 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
 
   const first = trace[0];
   const final = stop ?? trace.at(-1);
+  const mutedAudio = mutedMeasured && first && final ? Math.max(0, mutedOf(final) - mutedOf(first)) : null;
+  const mutedAway = absences.reduce((sum, absence) => sum + (absence.mutedAudio ?? 0), 0);
   return {
     absences,
     present: delays(present),
@@ -207,6 +264,9 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
     atStop,
     savedAtStop,
     legacy: trace.length > 0 && !trace.some((event) => event.kind === "start" && "version" in event && event.version !== undefined),
+    mutedMeasured,
+    mutedAudio,
+    foregroundMuted: mutedAudio === null ? null : Math.max(0, mutedAudio - mutedAway),
     missedAudio: first && final ? Math.max(0, (final.t - first.t) / 1000 - (final.heard - first.heard)) : 0,
     // le repère « journal plein » le dit ; un journal plus ancien, sans ce repère, est tronqué s'il atteint le plafond
     truncated: trace.some((event) => event.kind === "full") || trace.length >= MAX_TRACE_EVENTS,
@@ -249,12 +309,18 @@ const delayLine = (label: string, value: Delays): string =>
  */
 export type ReportOptions = { recordingElsewhere?: boolean };
 
+const MUTED_UNMEASURED = "Journal d'une version qui ne mesure pas l'audio muet : une absence où le système a livré du silence (micro rendu muet par Android) y passe pour captée ; compter les repères";
+const MUTED_HINT = `Audio muet : suites d'au moins ${MUTED_RUN_SECONDS} s d'échantillons exactement nuls. C'est un indice d'un micro rendu muet par le système, pas une preuve : une entrée sans aucun bruit en produit aussi. Compter les repères avant toute conclusion`;
+
 const ELSEWHERE_LINE = "Morceau en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app : le journal s'arrête à la dernière écriture";
 
 export function traceReport(piece: TracedPiece, options: ReportOptions = {}): string[] {
   const summary = summarizeTrace(piece);
   const trace = ordered(piece);
-  const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}`];
+  const muted = summary.mutedAudio === null ? "audio muet non mesuré" : `audio muet (zéros exacts) ${seconds(summary.mutedAudio)}`;
+  const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}, ${muted}`];
+  if (!summary.mutedMeasured) lines.push(MUTED_UNMEASURED);
+  else if (summary.mutedAudio) lines.push(MUTED_HINT);
   if (summary.legacy) lines.push("Journal d'une version antérieure de l'app : le rattrapage de l'arrêt et l'écriture du départ n'y sont pas distingués, ses chiffres peuvent les compter comme du direct");
   // interrompu sans repère d'arrêt : l'arrêt n'a pas tourné, c'est la réouverture qui a clos le morceau
   // un journal plein qui l'a noté garde une place pour l'arrêt (#21) : seul un journal tronqué plus ancien a pu le perdre
@@ -273,8 +339,12 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
       stop: "arrêt avant le retour : le rattrapage de l'arrêt n'est pas compté",
       none: "ni retour ni arrêt notés : l'app a pu être arrêtée par le système",
     }[absence.until];
-    lines.push(`Absence ${index + 1} à ${clockTime(absence.from)} : ${duration}, audio non capté ${seconds(absence.missedAudio)}, ${absence.departureSaved ? "départ écrit" : "départ non écrit"}, ${count(absence.saves, "sauvegarde", "sauvegardes")}, ${count(absence.segmentsSaved, "énoncé transcrit", "énoncés transcrits")} et ${seconds(absence.audioSaved)} d'audio sauvegardés pendant l'absence ; ${back}`);
+    const mute = absence.mutedAudio === null ? "audio muet non mesuré" : `audio muet (zéros exacts) ${seconds(absence.mutedAudio)}`;
+    // l'audio muet est reçu et sauvegardé comme le reste : sans cette réserve, l'absence passerait pour captée
+    const doubt = absence.mutedAudio ? ` ; capture non prouvée : ${seconds(absence.mutedAudio)} d'audio muet, la parole de cette durée a pu être perdue` : "";
+    lines.push(`Absence ${index + 1} à ${clockTime(absence.from)} : ${duration}, audio non capté ${seconds(absence.missedAudio)}, ${mute}, ${absence.departureSaved ? "départ écrit" : "départ non écrit"}, ${count(absence.saves, "sauvegarde", "sauvegardes")}, ${count(absence.segmentsSaved, "énoncé transcrit", "énoncés transcrits")} et ${seconds(absence.audioSaved)} d'audio sauvegardés pendant l'absence ; ${back}${doubt}`);
   });
+  if (summary.foregroundMuted !== null) lines.push(`Premier plan : audio muet (zéros exacts) ${seconds(summary.foregroundMuted)}${summary.foregroundMuted ? " (indice seulement : une entrée sans bruit en produit aussi)" : ""}`);
   lines.push(delayLine("Délai parole -> texte sauvegardé, premier plan", summary.present));
   lines.push(delayLine("Délai parole -> texte sauvegardé, arrière-plan", summary.away));
   if (summary.savedAtStop) lines.push(`Énoncés transcrits en direct mais écrits seulement à l'arrêt : ${summary.savedAtStop} (sans délai)`);

@@ -5,7 +5,7 @@ import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.t
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
 import type { PieceSaved } from "./store.ts";
-import { MAX_TRACE_EVENTS, messageOf, TRACE_NOTE_LIMIT, TRACE_VERSION } from "./trace.ts";
+import { MAX_TRACE_EVENTS, messageOf, MUTED_RUN_SECONDS, TRACE_NOTE_LIMIT, TRACE_VERSION, ZeroRuns } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
@@ -277,6 +277,8 @@ export class Recording {
   private readonly onView: (view: RecordingView) => void;
   private pending: Float32Array[] = [];
   private pendingSamples = 0;
+  /** l'audio reçu en longues suites de zéros exacts, noté au journal d'essai (#27) */
+  private readonly zeros = new ZeroRuns(MUTED_RUN_SECONDS * SAMPLE_RATE);
   /** les écritures se suivent dans l'ordre : chacune attend la précédente */
   private writes: Promise<void> = Promise.resolve();
   private savedAt: number | null = null;
@@ -360,6 +362,11 @@ export class Recording {
     return this.live.total / SAMPLE_RATE;
   }
 
+  /** L'audio reçu jusqu'ici en longues suites de zéros exacts, en secondes : un indice de micro rendu muet (#27). */
+  private muted(): number {
+    return this.zeros.samples / SAMPLE_RATE;
+  }
+
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
   private note(kind: TraceKind): void {
     const trace = (this.piece.trace ??= []);
@@ -372,7 +379,7 @@ export class Recording {
   }
 
   private mark(kind: TraceKind): TraceMark {
-    const mark: TraceMark = { t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length };
+    const mark: TraceMark = { t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length, muted: this.muted() };
     if (kind === "start") mark.version = TRACE_VERSION; // la version du journal, pour le lire avec les bonnes règles
     return mark;
   }
@@ -400,7 +407,7 @@ export class Recording {
       piece.trace = [...(this.piece.trace ?? [])];
       return null;
     }
-    const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length };
+    const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length, muted: this.muted() };
     if (departure) entry.departure = true;
     piece.trace = [...trace, entry];
     return entry;
@@ -690,6 +697,7 @@ export class Recording {
 
   private onAudio(pcm: Float32Array): void {
     this.lastAudioAt = Date.now();
+    this.zeros.add(pcm);
     if (this.stalled) {
       this.stalled = false;
       this.emit();

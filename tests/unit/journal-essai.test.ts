@@ -36,7 +36,7 @@ test("#20 : la transcription a continué en arrière-plan : écritures, énoncé
   const [absence] = summarizeTrace(piece(trace, [4, 9, 14, 19, 24])).absences;
 
   // Assert : retard au retour = 23 s d'audio reçu - 20 s de texte sauvegardé
-  assert.deepEqual(absence, { from: at(13), to: at(25), until: "return", seconds: 12, missedAudio: 0, departureSaved: false, saves: 2, segmentsSaved: 2, audioSaved: 10, lagAtReturn: 3 });
+  assert.deepEqual(absence, { from: at(13), to: at(25), until: "return", seconds: 12, missedAudio: 0, departureSaved: false, saves: 2, segmentsSaved: 2, audioSaved: 10, lagAtReturn: 3, mutedAudio: null });
 });
 
 // relecture du 11 décembre (bloquant) ; mutation : segmentsSaved compté depuis la dernière écriture avant le départ
@@ -137,7 +137,7 @@ test("#20 : le rattrapage de l'arrêt n'est jamais crédité au direct, même qu
   const [absence] = summary.absences;
 
   // Assert : l'absence s'arrête à l'arrêt ; les énoncés du rattrapage sont comptés à part, ni direct ni arrière-plan
-  assert.deepEqual(absence, { from: at(6), to: at(12), until: "stop", seconds: 6, missedAudio: 0, departureSaved: false, saves: 1, segmentsSaved: 0, audioSaved: 5, lagAtReturn: null });
+  assert.deepEqual(absence, { from: at(6), to: at(12), until: "stop", seconds: 6, missedAudio: 0, departureSaved: false, saves: 1, segmentsSaved: 0, audioSaved: 5, lagAtReturn: null, mutedAudio: null });
   assert.equal(summary.away.count, 0, "aucun délai arrière-plan tiré du rattrapage");
   assert.equal(summary.atStop, 2);
   assert.equal(summary.missedAudio, 0, "l'audio non capté s'arrête à l'arrêt");
@@ -400,4 +400,76 @@ test("#23 : seul le dernier morceau de la séance peut être en cours ailleurs ;
   assert.match(first, /fermée ou arrêtée par le système/);
   assert.doesNotMatch(first, /autre onglet/);
   assert.match(second, /dans un autre onglet ou une autre fenêtre de l'app/);
+});
+
+// #27 : Android rend le micro muet à l'arrière-plan en livrant du silence ; l'audio reçu avance, « audio non capté »
+// reste à 0. L'enregistreur note l'audio cumulé en suites de zéros exacts (muted) sur chaque entrée.
+/** Une entrée avec l'audio muet cumulé à son heure, en secondes. */
+const muted = (event: TraceEvent, seconds: number): TraceEvent => ({ ...event, muted: seconds });
+
+/** Essai B1 de #20 : départ à 19,5 s, retour à 49,2 s ; zéros exacts de 24,6 s à 49,4 s d'audio, 1 s avant le départ. */
+const b1 = (): TraceEvent[] => [
+  muted(started(0), 0), muted(save(5, 5, 5, 5, 1), 0), muted(save(10, 10, 10, 10, 2), 0), muted(save(15, 15, 15, 15, 3), 0),
+  muted(mark(19.5, "hidden", 19.5, 3), 0), muted(departure(19.5, 19.5, 15, 15, 3), 0),
+  muted(save(20, 20, 20, 20, 4), 0), muted(save(30, 30, 30, 25, 5), 5.4), muted(save(40, 40, 40, 25, 5), 15.4),
+  muted(mark(49.2, "visible", 49.2, 5), 24.6),
+  muted(save(50, 50, 50, 25, 5), 24.8), muted(mark(60, "stop", 60, 7), 24.8), muted(save(61, 60, 60, 60, 7), 24.8),
+];
+
+// mutations : muted ignoré dans le résumé de l'absence, ou rapport qui ne dit pas l'audio muet de l'absence
+test("#27 : une absence dont l'audio est muet (zéros exacts) n'est plus présentée comme captée sans réserve", () => {
+  const report = traceReport(piece(b1(), [4, 9, 14, 21, 25.6, 55, 58]));
+  const summary = summarizeTrace(piece(b1(), [4, 9, 14, 21, 25.6, 55, 58]));
+  const absence = report.find((line) => line.startsWith("Absence 1"))!;
+
+  assert.equal(Math.round(summary.absences[0].mutedAudio! * 10) / 10, 24.6);
+  assert.match(absence, /audio non capté 0 s, audio muet \(zéros exacts\) 24,6 s/);
+  assert.match(absence, /capture non prouvée/);
+  assert.match(report[0], /audio muet \(zéros exacts\) 24,8 s/, "le résumé du morceau dit l'audio muet");
+});
+
+// mutations : premier plan confondu avec l'absence, ou non dit
+test("#27 : l'audio muet du premier plan est dit à part, comme un indice", () => {
+  // Arrange : 11 s de zéros au premier plan (entrée numérique sans bruit) avant l'absence, rien pendant
+  const trace = [
+    muted(started(0), 0), muted(save(15, 15, 15, 15, 1), 11),
+    muted(mark(16, "hidden", 16, 1), 11), muted(save(20, 20, 20, 20, 2), 11), muted(mark(25, "visible", 25, 2), 11),
+    muted(mark(30, "stop", 30, 2), 14),
+  ];
+
+  const summary = summarizeTrace(piece(trace, []));
+  const report = traceReport(piece(trace, []));
+
+  assert.equal(summary.absences[0].mutedAudio, 0);
+  assert.equal(summary.foregroundMuted, 14);
+  assert.match(report.find((line) => line.startsWith("Absence 1"))!, /audio muet \(zéros exacts\) 0 s/);
+  assert.doesNotMatch(report.find((line) => line.startsWith("Absence 1"))!, /capture non prouvée/);
+  assert.ok(report.some((line) => /^Premier plan : audio muet \(zéros exacts\) 14 s/.test(line)), "le premier plan est dit à part");
+});
+
+// mutation : un journal tenu avant la mesure lu comme sans audio muet
+test("#27 : un journal tenu avant la mesure de l'audio muet le dit, et ne donne aucun chiffre d'audio muet", () => {
+  const v2 = { t: at(0), kind: "start" as const, heard: 0, segments: 0, version: 2 };
+  for (const first of [v2, mark(0, "start", 0, 0)]) {
+    const trace = [first, save(5, 5, 5, 5, 1), mark(6, "hidden", 6, 1), save(10, 10, 10, 10, 1), mark(20, "visible", 20, 1)];
+
+    const summary = summarizeTrace(piece(trace, []));
+    const report = traceReport(piece(trace, [])).join("\n");
+
+    assert.equal(summary.mutedMeasured, false);
+    assert.equal(summary.absences[0].mutedAudio, null);
+    assert.match(report, /ne mesure pas l'audio muet/);
+    assert.match(report, /audio muet non mesuré/);
+  }
+  assert.doesNotMatch(traceReport(piece(b1(), [])).join("\n"), /ne mesure pas l'audio muet/);
+});
+
+// mutation : le rapport recopie le texte des énoncés
+test("#27 : avec l'audio muet, le rapport ne contient toujours ni texte ni audio", () => {
+  const withText = { ...piece(b1(), []), segments: [{ end: 7, text: "phrase confidentielle de la réunion" }] };
+
+  const report = traceReport(withText).join("\n");
+
+  assert.doesNotMatch(report, /confidentielle/);
+  assert.ok(b1().every((event) => Object.keys(event).every((key) => ["t", "kind", "heard", "segments", "version", "saved", "transcribed", "departure", "muted"].includes(key))));
 });

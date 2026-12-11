@@ -1220,3 +1220,35 @@ test("#24 : le journal d'essai note la page gelée puis relancée, et le micro c
     Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
   }
 });
+
+// #27 : l'enregistreur compte l'audio en suites de zéros exacts d'au moins MUTED_RUN_SECONDS, cumulé sur chaque entrée
+// du journal (muted). Mutations : compteur remis à zéro à chaque paquet du micro, seuil ôté (toute suite comptée), bruit
+// faible pris pour des zéros (seuil d'amplitude au lieu de zéros exacts), muted absent des entrées.
+test("#27 : le journal note l'audio en longues suites de zéros exacts, pas les pauses courtes ni le bruit faible", async () => {
+  const mutedAt = async (audio: Float32Array[]) => {
+    const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+    try {
+      for (const part of audio) feed(lastLive(), part);
+      await recording.stop();
+      const trace = storage.sessions.get(recording.session.id)!.pieces[0].trace ?? [];
+      return trace.map((event) => (event as { muted?: number }).muted);
+    } finally {
+      await recording.stop().catch(() => {});
+    }
+  };
+  // un bruit de fond faible, avec un zéro exact tous les 7 échantillons
+  const hum = (seconds: number) => Float32Array.from({ length: Math.round(seconds * SAMPLE_RATE) }, (_, i) => ((i % 7) - 3) * 1e-5);
+
+  // micro muet : 10 s de zéros exacts entre deux paroles, livrés par paquets de 2048 échantillons
+  const mute = await mutedAt([voice(2), silence(10), voice(2)]);
+  // pauses de 1,8 s et 2,9 s entre les phrases
+  const pauses = await mutedAt([voice(2), silence(1.8), voice(2), silence(2.9), voice(2), silence(1.8), voice(2)]);
+  const noise = await mutedAt([voice(2), hum(12), voice(2)]);
+
+  assert.ok(mute.every((value) => typeof value === "number"), "chaque entrée porte l'audio muet");
+  // voice() commence par un échantillon nul (sin 0) : un de plus que les 10 s de silence
+  assert.equal(Math.round(mute.at(-1)! * 100) / 100, 10, "les 10 s de zéros exacts, seuil compris");
+  assert.equal(mute[0], 0, "rien au début");
+  assert.equal(pauses.at(-1), 0, "une pause naturelle ne suffit pas");
+  assert.equal(noise.at(-1), 0, "un bruit faible non nul n'est jamais muet");
+});
