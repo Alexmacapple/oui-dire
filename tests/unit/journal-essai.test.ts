@@ -426,6 +426,9 @@ test("#27 : une absence dont l'audio est muet (zéros exacts) n'est plus présen
   assert.match(absence, /audio non capté 0 s, audio muet \(zéros exacts\) 24,6 s/);
   assert.match(absence, /capture non prouvée/);
   assert.match(report[0], /audio muet \(zéros exacts\) 24,8 s/, "le résumé du morceau dit l'audio muet");
+  // mutation : premier plan pris pour l'audio muet du morceau entier, absence comprise
+  assert.equal(Math.round(summary.foregroundMuted! * 10) / 10, 0.2, "le premier plan, hors absence");
+  assert.ok(report.some((line) => line.startsWith("Premier plan : audio muet (zéros exacts) 0,2 s")));
 });
 
 // mutations : premier plan confondu avec l'absence, ou non dit
