@@ -519,6 +519,39 @@ test("#25 (contrôle) : la reprise d'une séance dont l'audio a été supprimé 
   assert.deepEqual([p1.audioDeleted, p2.audioDeleted, p2.slices], [true, false, 1]);
 });
 
+// relecture de #26 (sonde d) ; mutation : savePiece rend "saved" sur un morceau dont l'audio a été supprimé
+test("#26 : une fiche seule sur un morceau dont l'audio a été supprimé est écrite, et le dit (audio-deleted)", async () => {
+  // Arrange : l'audio du morceau a été supprimé ailleurs (deleteAudio) après sa dernière tranche
+  storedPiece({ state: "recording", audioDeleted: true, slices: 0 });
+  idb.slices.clear();
+  const mine = lateWriter();
+  mine.pieces[0].state = "done";
+
+  // Act
+  const written = await savePiece(mine, "p1");
+
+  // Assert : la fiche passe (mergedPiece), sans défaire la suppression, et l'écrivain le sait
+  const piece = (await getSession("s"))!.pieces[0];
+  assert.deepEqual([piece.state, piece.audioDeleted, piece.slices], ["done", true, 0]);
+  assert.equal(written, "audio-deleted", "l'écrivain d'une fiche ne sait pas que l'audio du morceau est supprimé");
+});
+
+// relecture de #26 ; mutation : savePiece rend "audio-deleted" dès qu'un morceau de la séance a perdu son audio
+test("#26 (contrôle) : la fiche initiale d'une reprise après la suppression de l'audio rend « saved »", async () => {
+  // Arrange : p1 sans audio ; la reprise ajoute p2, morceau neuf
+  storedPiece({ state: "interrupted", audioDeleted: true, slices: 0 });
+  idb.slices.clear();
+  const mine = (await getSession("s"))!;
+  mine.pieces.push(newPiece("p2", T0 + 60_000));
+
+  // Act
+  const written = await savePiece(mine, "p2");
+
+  // Assert
+  assert.equal(written, "saved");
+  assert.deepEqual((await getSession("s"))!.pieces.map((piece) => piece.audioDeleted), [true, false]);
+});
+
 // relecture de #25 (trou MC) ; mutation : late ne tient pas compte de l'état de l'écrivain
 test("#25 : la fiche finale de l'arrêt, tardive, sur un morceau marqué « interrompu » à la réouverture : elle l'emporte, texte compris", async () => {
   // Arrange : la réouverture a marqué le morceau « interrompu » et le rattrapage a transcrit ses 5 premières secondes

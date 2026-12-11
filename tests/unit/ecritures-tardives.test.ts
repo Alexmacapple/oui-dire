@@ -180,6 +180,29 @@ test("Reprise : une séance supprimée entre sa relecture et l'écriture initial
   assert.equal(lives[lives.length - 1].running, false);
 });
 
+// relecture de #26 ; mutation : toute fiche dont un morceau a perdu son audio rend "audio-deleted" (la reprise s'arrête)
+test("#26 (contrôle) : la reprise d'une séance dont l'audio a été supprimé enregistre et s'arrête normalement", async () => {
+  // Arrange : une séance interrompue dont l'audio a été supprimé
+  const stored = newSession("s", "p1", "fr", Date.UTC(2026, 11, 10, 9, 0));
+  stored.pieces[0].state = "interrupted";
+  dropAudio(stored);
+  storage.sessions.set("s", structuredClone(stored));
+
+  // Act : reprise, 6 s, arrêt
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { session: stored, language: "fr", onView: noView });
+  id = "s";
+  const live = lives[lives.length - 1];
+  feed(live, silence(6));
+  await settle();
+  await recording.stop();
+
+  // Assert : rien n'est dit supprimé, le morceau neuf garde son audio et finit « terminé »
+  assert.deepEqual([recording.view().deleted, recording.view().failure], [null, null]);
+  const [p1, p2] = storage.sessions.get("s")!.pieces;
+  assert.deepEqual([p1.audioDeleted, p2.audioDeleted, p2.state, p2.slices], [true, false, "done", 2]);
+  assert.equal(lastSlices().length, 2);
+});
+
 test("S3 : l'audio supprimé après l'arrêt abandonné n'est pas réécrit par une écriture tardive, et la fiche est écrite", async (context) => {
   // Arrange
   const release = await abandonedStop(context);
@@ -200,6 +223,8 @@ test("S3 : l'audio supprimé après l'arrêt abandonné n'est pas réécrit par 
   const piece = storage.sessions.get(id)!.pieces[0];
   assert.deepEqual([piece.audioDeleted, piece.slices, piece.state], [true, 0, "interrupted"]);
   assert.equal(piece.savedSeconds, 6, "la fiche de l'écriture tardive doit passer");
+  // relecture de #26 : après la clôture, les écritures tardives (tranche et fiche « audio-deleted ») restent silencieuses
+  assert.match(abandoned!.view().failure ?? "", /^La sauvegarde ne répond plus/, "une écriture tardive a changé le message");
 });
 
 // mutation : une écriture qui rend false pendant le direct est ignorée
@@ -415,6 +440,70 @@ test("#26 : un direct arrêté (énoncé en échec) puis l'audio supprimé : le 
   // Assert
   assert.notEqual(live.failedFrom, null, "le direct ne s'est pas arrêté");
   assert.deepEqual([recording.view().deleted, recording.view().failure], ["audio", `${AUDIO_DELETED} ${TEXT_LOST}`]);
+});
+
+// relecture de #26 (sonde d) ; mutations : savePiece ne signale pas l'audio supprimé ; l'enregistreur traite une
+// fiche « audio-deleted » comme la séance supprimée, ou l'ignore
+test("#26 : moteur muet à l'arrêt, audio supprimé après la dernière tranche : ni « audio sauvegardé » ni « rattrapé »", async (context) => {
+  // Arrange : la transcription d'un énoncé ne revient jamais
+  const engine = new FakeEngine();
+  engine.commits = [new Promise(() => {})];
+  const recording = await Recording.start(engine as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(1));
+  feed(live, voice(1));
+  feed(live, silence(1));
+  await settle();
+
+  // Act : l'arrêt écrit sa dernière tranche, puis l'audio est supprimé ailleurs pendant l'attente du moteur
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const stopping = recording.stop().then(() => undefined, (error: unknown) => error ?? new Error("rejet"));
+  await drainMicrotasks();
+  assert.deepEqual(lastSlices(), ["0"], "la dernière tranche de l'arrêt n'est pas écrite avant la suppression");
+  dropAudio(storage.sessions.get(id)!);
+  for (const key of [...storage.slices.keys()]) if (key.startsWith(`${id}/`)) storage.slices.delete(key);
+  context.mock.timers.tick(STOP_TIMEOUT_MS + 1);
+  await drainMicrotasks();
+  context.mock.timers.reset();
+  const outcome = await stopping;
+
+  // Assert : la suppression de l'audio et le texte perdu sont dits ; la fiche finale est écrite, l'audio reste supprimé
+  assert.equal(outcome, undefined, "l'arrêt rejette");
+  const view = recording.view();
+  assert.deepEqual([view.deleted, view.failure, view.interrupted], ["audio", `${AUDIO_DELETED} ${TEXT_LOST}`, true]);
+  assert.deepEqual(stopOutcome(view, id, outcome), { failure: `${AUDIO_DELETED} ${TEXT_LOST}`, route: `#seance/${id}`, finished: false });
+  const piece = storage.sessions.get(id)!.pieces[0];
+  assert.deepEqual([piece.state, piece.audioDeleted, piece.slices, lastSlices()], ["done", true, 0, []]);
+  assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
+// relecture de #26 ; mutation : le texte perdu est dit dès que de l'audio attend sa transcription (lagSeconds > 0)
+test("#26 (contrôle) : audio supprimé pendant que le moteur transcrit encore sa file : pas de texte perdu annoncé", async () => {
+  // Arrange : la transcription du premier énoncé est retenue, puis rendue
+  const engine = new FakeEngine();
+  let answer: (result: { text: string; words: [] }) => void = () => {};
+  engine.commits = [new Promise((resolve) => (answer = resolve))];
+  const recording = await Recording.start(engine as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(1));
+  feed(live, voice(1));
+  feed(live, silence(1));
+  await settle();
+  dropAudio(storage.sessions.get(id)!);
+
+  // Act : la tranche de 5 s est jetée ; la clôture attend le moteur, qui travaille encore
+  feed(live, silence(2));
+  await settle();
+  const during = recording.view();
+  answer({ text: "bonjour", words: [] });
+  await recording.stop();
+
+  // Assert : pendant l'attente, de l'audio est en file mais transcriptible : seul le message de la suppression
+  assert.ok(during.lagSeconds > 0, "rien n'attendait le moteur");
+  assert.deepEqual([during.deleted, during.failure], ["audio", AUDIO_DELETED]);
+  assert.deepEqual([recording.view().failure, recording.view().text], [AUDIO_DELETED, "bonjour"]);
 });
 
 // #26 (contrôle) ; mutation : le texte perdu est dit à chaque suppression de l'audio, moteur muet ou non

@@ -53,10 +53,10 @@ const copy = <T>(value: T): T => structuredClone(value);
 function writeRecord(session: Session, pieceId: string, write: PieceWrite, slice?: { index: number; pcm: Int16Array }): PieceSaved {
   const record = pieceRecord(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId, write);
   if (!record) return "session-gone";
-  const dropped = slice !== undefined && !keepsAudio(record, pieceId);
-  if (slice && !dropped) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
+  const kept = keepsAudio(record, pieceId);
+  if (slice && kept) storage.slices.set(`${session.id}/${pieceId}/${slice.index}`, slice.pcm.length);
   storage.sessions.set(session.id, record);
-  return dropped ? "audio-deleted" : "saved";
+  return kept ? "saved" : "audio-deleted";
 }
 
 // --- le faux src/store.ts (mêmes noms d'export que le vrai, anciens compris) ---

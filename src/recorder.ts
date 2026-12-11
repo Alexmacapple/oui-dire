@@ -458,8 +458,9 @@ export class Recording {
       recording.note("start");
       // la séance existe dans le stockage dès le démarrage. Seule cette écriture crée une séance neuve : les suivantes,
       // tardives comprises (arrêt abandonné), ne recréent pas une séance supprimée (#25). Une reprise ne crée rien : sa
-      // séance, supprimée depuis sa relecture, ne se reprend plus
-      if ((await savePiece(structuredClone(recording.session), recording.piece.id, { create: !options.session })) !== "saved") throw new StaleSessionError();
+      // séance, supprimée depuis sa relecture, ne se reprend plus. Son morceau est neuf : l'audio supprimé des précédents
+      // ne la refuse pas (#26)
+      if ((await savePiece(structuredClone(recording.session), recording.piece.id, { create: !options.session })) === "session-gone") throw new StaleSessionError();
     } catch (error) {
       // rien ne doit rester tenu : ni le verrou (sinon BusyError à chaque essai, suppressions bloquées), ni le micro
       release();
@@ -796,8 +797,10 @@ export class Recording {
     const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
     if (departure) this.syncText(piece); // le départ écrit le texte acquis à cet instant (#22)
     const entry = this.stamp(piece, departure);
-    if ((await savePiece(snapshot, this.piece.id)) !== "saved") {
-      this.gone("session"); // une fiche seule ne rend que "saved" ou "session-gone"
+    const saved = await savePiece(snapshot, this.piece.id);
+    if (saved !== "saved") {
+      // l'audio supprimé après la dernière tranche (pendant l'attente du moteur à l'arrêt) n'est su que par la fiche (#26)
+      this.gone(saved === "session-gone" ? "session" : "audio");
       return false;
     }
     this.stamped(entry);
