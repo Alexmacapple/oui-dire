@@ -16,7 +16,7 @@ import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
 
 installDoubles();
-const { AUDIO_DELETED, MICROPHONE_CUT, Recording, RECORDING_LOCK, SESSION_DELETED, STOP_TIMEOUT_MS, stopOutcome, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
+const { AUDIO_DELETED, MICROPHONE_CUT, Recording, RECORDING_LOCK, SESSION_DELETED, STOP_TIMEOUT_MS, stopOutcome, TEXT_LOST, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
 
 const noView = () => {};
 /** L'identifiant de la séance enregistrée (le seul du stockage). */
@@ -358,6 +358,84 @@ test("Direct : l'audio supprimé ailleurs pendant l'enregistrement l'arrête pro
   const piece = storage.sessions.get(id)!.pieces[0];
   assert.deepEqual([piece.audioDeleted, piece.slices, piece.state], [true, 0, "interrupted"]);
   assert.deepEqual(stopOutcome(recording.view(), id), { failure: AUDIO_DELETED, route: `#seance/${id}`, finished: false });
+});
+
+// #26 ; mutation : la vue ne dit pas le texte perdu quand le moteur muet suit la suppression de l'audio
+test("#26 : un moteur muet après la suppression de l'audio : le message de la suppression dit aussi le texte perdu", async (context) => {
+  // Arrange : la transcription d'un énoncé ne revient jamais ; l'audio est supprimé ailleurs avant la première tranche
+  const engine = new FakeEngine();
+  engine.commits = [new Promise(() => {})];
+  const recording = await Recording.start(engine as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(1));
+  feed(live, voice(1));
+  feed(live, silence(1));
+  await settle();
+  dropAudio(storage.sessions.get(id)!);
+
+  // Act : la tranche de 5 s est jetée (audio supprimé), la clôture attend le moteur jusqu'au délai de garde
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  feed(live, silence(2));
+  await drainMicrotasks();
+  context.mock.timers.tick(STOP_TIMEOUT_MS + 1);
+  await drainMicrotasks();
+  context.mock.timers.reset();
+  await recording.stop();
+
+  // Assert : le texte non rendu ne sera jamais rattrapé (plus d'audio), le message le dit sans perdre la suppression
+  const view = recording.view();
+  assert.ok(view.lagSeconds > 0, "aucun audio n'attendait plus sa transcription à la clôture");
+  assert.equal(view.text, "", "l'énoncé a été transcrit");
+  const piece = storage.sessions.get(id)!.pieces[0];
+  assert.deepEqual([piece.audioDeleted, lastSlices()], [true, []]);
+  assert.deepEqual([view.deleted, view.failure], ["audio", `${AUDIO_DELETED} ${TEXT_LOST}`]);
+  assert.equal(stopOutcome(view, id).failure, `${AUDIO_DELETED} ${TEXT_LOST}`);
+});
+
+// #26 ; mutation : seul le moteur muet fait dire le texte perdu, pas le direct arrêté (LIVE_STOPPED)
+test("#26 : un direct arrêté (énoncé en échec) puis l'audio supprimé : le message dit aussi le texte perdu", async () => {
+  // Arrange : la transcription définitive du premier énoncé échoue deux fois ; son texte attendait le rattrapage
+  const engine = new FakeEngine();
+  engine.commits = [new Error("moteur en panne"), new Error("moteur en panne")];
+  const recording = await Recording.start(engine as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(1));
+  feed(live, voice(1));
+  feed(live, silence(1));
+  await settle();
+  dropAudio(storage.sessions.get(id)!);
+
+  // Act
+  feed(live, silence(2));
+  await settle();
+  await recording.stop();
+
+  // Assert
+  assert.notEqual(live.failedFrom, null, "le direct ne s'est pas arrêté");
+  assert.deepEqual([recording.view().deleted, recording.view().failure], ["audio", `${AUDIO_DELETED} ${TEXT_LOST}`]);
+});
+
+// #26 (contrôle) ; mutation : le texte perdu est dit à chaque suppression de l'audio, moteur muet ou non
+test("#26 (contrôle) : l'audio supprimé, moteur qui répond : le message de la suppression seul", async () => {
+  // Arrange
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(1));
+  feed(live, voice(1));
+  feed(live, silence(1));
+  await settle();
+  dropAudio(storage.sessions.get(id)!);
+
+  // Act
+  feed(live, silence(2));
+  await settle();
+  await recording.stop();
+
+  // Assert
+  assert.deepEqual([recording.view().deleted, recording.view().failure], ["audio", AUDIO_DELETED]);
 });
 
 // la décision de main.ts à l'arrêt (stopRecording), sans le DOM

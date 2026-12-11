@@ -50,6 +50,12 @@ export const SESSION_DELETED = "La séance a été supprimée ailleurs (autre on
 /** Une tranche n'a pas été écrite : l'audio de la séance a été supprimé ailleurs, l'enregistrement est arrêté (#25). */
 export const AUDIO_DELETED = "L'audio de cette séance a été supprimé ailleurs (autre onglet ou fenêtre de l'app) : l'enregistrement est arrêté.";
 
+/**
+ * Ajouté à AUDIO_DELETED quand du texte restait à rattraper (moteur muet à l'arrêt, ou direct arrêté) : sans audio,
+ * il ne le sera jamais (#26).
+ */
+export const TEXT_LOST = "Le texte de la fin n'a pas pu être transcrit.";
+
 /** Ce qui a été supprimé ailleurs pendant l'enregistrement : la séance, ou l'audio du morceau. */
 export type Deleted = "session" | "audio";
 
@@ -666,12 +672,19 @@ export class Recording {
       tentative: this.tentative,
       screenHeld: this.screen.held,
       screenLost: this.screen.lost,
-      // une suppression faite ailleurs garde son message : ni un échec antérieur ni le moteur muet ne le remplacent
-      failure: this.deleted ? DELETED_MESSAGES[this.deleted] : this.failure,
+      // une suppression faite ailleurs garde son message : ni un échec antérieur ni le moteur muet ne le remplacent ;
+      // l'audio supprimé, le texte qui attendait le rattrapage est perdu, et c'est dit (#26)
+      failure: this.deleted ? this.deletedMessage(this.deleted) : this.failure,
       interrupted: this.interrupted,
       deleted: this.deleted,
       microphoneMuted: this.trackMuted || this.stalled,
     };
+  }
+
+  /** Le message d'une suppression faite ailleurs ; pour l'audio, il dit aussi le texte qui ne sera jamais rattrapé. */
+  private deletedMessage(what: Deleted): string {
+    const textLost = what === "audio" && (this.engineSilent || this.live.failedFrom !== null);
+    return textLost ? `${AUDIO_DELETED} ${TEXT_LOST}` : DELETED_MESSAGES[what];
   }
 
   private onAudio(pcm: Float32Array): void {
