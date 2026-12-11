@@ -259,3 +259,13 @@ export function traceReport(piece: TracedPiece): string[] {
   lines.push(`Données brutes : ${JSON.stringify({ startedAt: piece.startedAt, state: piece.state, segmentEnds: piece.segments.map((segment) => segment.end), trace })}`);
   return lines;
 }
+
+const UNTRACED = "sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie)";
+
+/** Les morceaux d'une séance, chacun sous son titre : son rang dans la séance, qu'il ait un journal ou non. */
+export function piecesTraceReport(pieces: TracedPiece[]): string[] {
+  return pieces.flatMap((piece, index) => {
+    const title = `Morceau ${index + 1} sur ${pieces.length}`;
+    return piece.trace?.length ? [title, ...traceReport(piece)] : [`${title} : ${UNTRACED}`];
+  });
+}

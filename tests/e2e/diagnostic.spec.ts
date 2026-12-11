@@ -102,3 +102,39 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
   expect(words.length, `mots testés : ${words.join(", ")}`).toBeGreaterThanOrEqual(3);
   for (const word of words) expect(journal, `le journal recopie « ${word} »`).not.toContain(word);
 });
+
+// Relecture du 11 décembre : la page attendait la lecture du journal (toutes les séances du stockage) avant d'afficher
+// l'environnement et de charger le moteur. Ici l'ouverture de la base des séances reste en attente jusqu'au signal du
+// test. Mutation qui doit faire échouer ce test : remettre « await showTrace() » dans boot.
+test("#20 : la page de diagnostic charge le moteur sans attendre la lecture du journal d'essai", async ({ page }) => {
+  // Arrange
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    Object.assign(window, { releaseJournal: () => release() });
+    IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+      if (name !== "oui-dire") return open.call(this, name, version);
+      const held = {} as Record<string, unknown>;
+      void gate.then(() => {
+        const request = open.call(this, name, version);
+        Object.defineProperty(held, "result", { get: () => request.result });
+        Object.defineProperty(held, "error", { get: () => request.error });
+        for (const event of ["upgradeneeded", "success", "error", "blocked"]) {
+          request.addEventListener(event, (fired) => (held[`on${event}`] as ((fired: Event) => void) | undefined)?.(fired));
+        }
+      });
+      return held as unknown as IDBOpenDBRequest;
+    };
+  });
+
+  // Act
+  await page.goto(`${ISOLATED}diagnostic.html`);
+
+  // Assert : moteur prêt et environnement affiché pendant que le journal est encore en lecture, puis le journal
+  await expect(page.getByRole("status")).toHaveText("Prêt pour la mesure", { timeout: 120_000 });
+  await expect(page.locator("#diag-user-agent")).toHaveText(await page.evaluate(() => navigator.userAgent));
+  await expect(page.locator("#trace-report")).toHaveValue("Lecture du journal…");
+  await page.evaluate(() => (window as unknown as { releaseJournal: () => void }).releaseJournal());
+  await expect(page.locator("#trace-report")).toHaveValue(/^Aucun enregistrement avec journal d'essai/);
+});

@@ -5,7 +5,7 @@ import { APP_BASE, localModels, requestedThreads } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { listSessions } from "./store.ts";
 import type { Piece, Session } from "./sessions.ts";
-import { traceReport } from "./trace.ts";
+import { piecesTraceReport } from "./trace.ts";
 import { loadModel, transcribeFile } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -102,8 +102,9 @@ const lastNoted = (piece: Piece): number => Math.max(0, ...(piece.trace ?? []).m
 
 /** Issue #20 : le journal d'essai de la séance qui a le morceau enregistré le plus récemment (une séance reprise
  * compte à sa reprise, pas à sa création), morceau par morceau. Il ne dépend pas du moteur : il s'affiche même si le
- * modèle ne se charge pas. */
+ * modèle ne se charge pas, et la page ne l'attend pas : elle charge le moteur pendant la lecture du stockage. */
 async function showTrace(): Promise<void> {
+  traceText.value = "Lecture du journal…";
   try {
     const { sessions } = await listSessions();
     const latest = (session: Session) => Math.max(0, ...session.pieces.map(lastNoted));
@@ -112,10 +113,9 @@ async function showTrace(): Promise<void> {
       traceText.value = "Aucun enregistrement avec journal d'essai sur cet appareil. Enregistrez avec cette version de l'app, puis revenez ici.";
       return;
     }
-    const pieces = traced.pieces.filter((piece) => piece.trace?.length);
     traceText.value = [
       `Journal d'essai Ouï-dire : séance créée le ${new Date(traced.createdAt).toLocaleString("fr-FR")}, dernier enregistrement le ${new Date(latest(traced)).toLocaleString("fr-FR")}, ${navigator.userAgent}`,
-      ...pieces.flatMap((piece, index) => [`Morceau ${index + 1} sur ${pieces.length}`, ...traceReport(piece)]),
+      ...piecesTraceReport(traced.pieces),
     ].join("\n");
   } catch (error) {
     traceText.value = `Journal illisible : ${(error as Error).message}`;
@@ -124,7 +124,7 @@ async function showTrace(): Promise<void> {
 
 async function boot(): Promise<void> {
   if ((await ensureIsolation()) === "reloading") return;
-  await showTrace();
+  void showTrace(); // sans l'attendre : ses erreurs s'affichent dans le champ du journal
   showEnvironment();
   status.textContent = "Chargement du modèle…";
   let speech: Speech;

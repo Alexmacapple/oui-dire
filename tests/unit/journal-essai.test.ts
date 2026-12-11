@@ -3,7 +3,7 @@
 // Mutations qui doivent faire échouer ces tests : voir chaque test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_TRACE_EVENTS, summarizeTrace, TRACE_VERSION, traceReport } from "../../src/trace.ts";
+import { MAX_TRACE_EVENTS, piecesTraceReport, summarizeTrace, TRACE_VERSION, traceReport } from "../../src/trace.ts";
 import type { TraceEvent, TraceKind, TracedPiece } from "../../src/trace.ts";
 
 const T0 = Date.UTC(2026, 11, 11, 9, 0);
@@ -275,4 +275,20 @@ test("#20 : l'écriture du départ finie après un retour rapide est quand même
 
   assert.equal(first.departureSaved, true);
   assert.equal(second.departureSaved, false);
+});
+
+// relecture du 11 décembre (« Morceau i sur N ») ; mutations : numéroter seulement les morceaux qui ont un journal, ou
+// taire ceux qui n'en ont pas
+test("#20 : chaque morceau garde son rang dans la séance, et un morceau sans journal est signalé", () => {
+  const untraced: TracedPiece = { startedAt: T0, state: "done", segments: [] };
+  const traced = piece([started(0), save(5, 5, 5, 5, 0)], []);
+
+  const lines = piecesTraceReport([untraced, traced, { ...untraced, trace: [] }]);
+
+  assert.deepEqual(lines.filter((line) => line.startsWith("Morceau ") && !line.startsWith("Morceau commencé")), [
+    "Morceau 1 sur 3 : sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie)",
+    "Morceau 2 sur 3",
+    "Morceau 3 sur 3 : sans journal d'essai (enregistré avant le journal, ou aucune écriture réussie)",
+  ]);
+  assert.match(lines[2], /^Morceau commencé à/, "le rapport du morceau suit son titre");
 });

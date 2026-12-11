@@ -54,7 +54,7 @@ Pendant chaque absence sur Android, noter la notification affichée, s'il y en a
 
 ## Lire le journal
 
-Chaque entrée du journal porte l'heure et l'audio déjà reçu du micro : la parole est datée par l'audio, pas par l'horloge. Un repère « arrêt » est noté dès que l'arrêt commence : ce qui est écrit ensuite vient du rattrapage de l'arrêt, pas du direct.
+Chaque entrée du journal porte l'heure et l'audio déjà reçu du micro : la parole est datée par l'audio, pas par l'horloge. Un repère « arrêt » est noté dès que l'arrêt commence : ce qui est écrit ensuite vient du rattrapage de l'arrêt, pas du direct. Chaque morceau est titré par son rang dans la séance (« Morceau 2 sur 3 ») ; un morceau « sans journal d'essai » a été enregistré avant cette version, ou aucune de ses écritures n'a réussi.
 
 Pour chaque absence, le journal donne une ligne « Absence 1 … », avec :
 

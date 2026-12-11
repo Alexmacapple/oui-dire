@@ -6,7 +6,7 @@ import { feed, FakeEngine, SAMPLE_RATE, heldLocks, installDoubles, lives, settle
 import { backlogSeconds, newPiece, newSession, sessionState } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
-import { TRACE_VERSION } from "../../src/trace.ts";
+import { MAX_TRACE_EVENTS, TRACE_VERSION } from "../../src/trace.ts";
 
 installDoubles();
 const { LIVE_STOPPED, MAX_UNSAVED_SECONDS, MICROPHONE_CUT, Recording, RECORDING_LOCK, ScreenHold, STOP_TIMEOUT_MS, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
@@ -932,4 +932,30 @@ test("#20 : le journal d'essai note l'arrière-plan (écriture tentée au dépar
   } finally {
     Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
   }
+});
+
+// Relecture du 11 décembre : le journal d'essai dépassait son plafond d'une entrée (5001 mesurées) quand un repère était
+// noté pendant une écriture déjà partie avec la dernière place. Mutation : stamped ajoute l'entrée sans regarder le plafond.
+test("#20 : le journal d'essai ne dépasse jamais son plafond, même si un repère arrive pendant une écriture", async () => {
+  // Arrange : le journal en mémoire à une place du plafond (le micro muet puis revenu, autant de fois qu'il faut)
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  const memory = () => recording.piece.trace ?? [];
+  for (let muted = true; memory().length < MAX_TRACE_EVENTS - 1; muted = !muted) track.dispatchEvent(new Event(muted ? "mute" : "unmute"));
+  track.dispatchEvent(new Event("unmute"));
+  while (memory().length > MAX_TRACE_EVENTS - 1) memory().pop(); // retombe exactement à une place du plafond
+  let unblock: () => void = () => {};
+  storage.sliceHold = new Promise((resolve) => (unblock = resolve));
+
+  // Act : une tranche part avec la dernière place, un repère est noté pendant qu'elle s'écrit, puis elle aboutit
+  feed(lastLive(), silence(5));
+  await settle();
+  track.dispatchEvent(new Event("mute"));
+  storage.sliceHold = null;
+  unblock();
+  await settle();
+  await recording.stop();
+
+  // Assert : jamais plus que le plafond, en mémoire comme dans le stockage
+  assert.equal(memory().length, MAX_TRACE_EVENTS);
+  assert.equal(storage.sessions.get(recording.session.id)!.pieces[0].trace?.length, MAX_TRACE_EVENTS);
 });

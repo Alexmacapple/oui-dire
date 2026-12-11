@@ -342,7 +342,9 @@ export class Recording {
   }
 
   private stamped(entry: TraceSave | null): void {
-    if (entry && !this.closed) (this.piece.trace ??= []).push(entry);
+    const trace = (this.piece.trace ??= []);
+    // un repère noté pendant l'écriture a pu prendre la dernière place : le plafond tient quand même
+    if (entry && !this.closed && trace.length < MAX_TRACE_EVENTS) trace.push(entry);
   }
 
   private watchPage(on: boolean): void {
