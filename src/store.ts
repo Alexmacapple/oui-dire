@@ -181,8 +181,10 @@ export function withPiece(stored: Session | null, mine: Session, pieceId: string
  * Le morceau de l'écrivain, sans défaire ce qu'un autre a avancé dans le stockage (#25). Une écriture tardive de
  * l'enregistreur (arrêt abandonné, stockage débloqué ensuite) porte un morceau « en cours » : si le stockage le dit
  * déjà clos (interrompu à la réouverture, fini), son état et son texte restent ceux du stockage, et le rattrapage
- * transcrira l'audio ajouté. Un texte stocké plus avancé (rattrapage) n'est pas remplacé par un texte qui l'est
- * moins. Un audio supprimé (deleteAudio) le reste : audioDeleted et slices restent ceux du stockage, et la tranche
+ * transcrira l'audio ajouté. Sur un morceau qu'un autre a clos, un texte stocké plus avancé (rattrapage) n'est pas
+ * remplacé par un texte qui l'est moins. Sur un morceau « en cours », l'enregistreur est seul à écrire le texte (le
+ * rattrapage saute ces morceaux) : son transcribedSeconds peut reculer (pré-roll d'un énoncé ouvert) et doit être
+ * écrit tel quel, sinon le rattrapage repartirait trop loin. Un audio supprimé (deleteAudio) le reste : audioDeleted et slices restent ceux du stockage, et la tranche
  * n'est pas écrite (voir keepsAudio). Sinon, l'audio, son décompte (savedSeconds, slices), endedAt et le journal
  * d'essai sont ceux de l'écrivain.
  */
@@ -190,7 +192,7 @@ export function mergedPiece(stored: Piece, mine: Piece): Piece {
   const late = stored.state !== "recording" && mine.state === "recording";
   const merged = { ...mine };
   if (late) merged.state = stored.state;
-  if (late || stored.transcribedSeconds > mine.transcribedSeconds) {
+  if (late || (stored.state !== "recording" && stored.transcribedSeconds > mine.transcribedSeconds)) {
     merged.segments = stored.segments;
     merged.transcribedSeconds = stored.transcribedSeconds;
   }

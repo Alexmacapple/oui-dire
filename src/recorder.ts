@@ -731,7 +731,10 @@ export class Recording {
         }
         throw error;
       }
-      if (!written) return this.gone();
+      if (!written) {
+        this.gone();
+        return false;
+      }
       Object.assign(this.piece, { savedSeconds: piece.savedSeconds, slices: piece.slices, endedAt: piece.endedAt });
       this.syncText();
       this.stamped(entry);
@@ -744,13 +747,17 @@ export class Recording {
   }
 
   /** Écrit la fiche (sans tranche), avec son entrée au journal d'essai ; departure : l'écriture tentée au départ. */
-  private async writePiece(departure = false): Promise<void> {
+  private async writePiece(departure = false): Promise<boolean> {
     const snapshot = structuredClone(this.session);
     const piece = snapshot.pieces.find((candidate) => candidate.id === this.piece.id)!;
     if (departure) this.syncText(piece); // le départ écrit le texte acquis à cet instant (#22)
     const entry = this.stamp(piece, departure);
-    if (!(await savePiece(snapshot, this.piece.id))) return this.gone();
+    if (!(await savePiece(snapshot, this.piece.id))) {
+      this.gone();
+      return false;
+    }
     this.stamped(entry);
+    return true;
   }
 
   /**
@@ -767,10 +774,14 @@ export class Recording {
     this.emit();
   }
 
-  /** slice : l'écriture valide de l'audio (savedAt, « sauvegardé il y a N s », la suit) */
-  private write(action: () => Promise<void>, slice = true): void {
+  /**
+   * slice : l'écriture valide de l'audio (savedAt, « sauvegardé il y a N s », la suit). Une action qui rend false n'a
+   * rien écrit (séance supprimée, voir gone) : rien n'est annoncé sauvegardé.
+   */
+  private write(action: () => Promise<boolean | void>, slice = true): void {
     this.writes = this.writes.then(action).then(
-      () => {
+      (written) => {
+        if (written === false) return;
         if (slice) this.savedAt = Date.now();
         // plus rien n'attend d'être réécrit : l'échec était passager (sauf audio en trop, qui a clos le morceau)
         if (this.saveFailure !== null && this.unsaved === null && !this.overflowed && !this.closed) this.recoverSave();

@@ -10,7 +10,7 @@
 // donc l'opération concurrente juste après l'écriture de T1, avant T2.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { feed, FakeEngine, heldLocks, installDoubles, lives, settle, silence, storage } from "./doublures-enregistreur.ts";
+import { feed, FakeEngine, heldLocks, installDoubles, lives, settle, silence, storage, voice } from "./doublures-enregistreur.ts";
 import { dropAudio, newSession } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
@@ -218,6 +218,7 @@ test("Direct : une séance supprimée ailleurs pendant l'enregistrement l'arrêt
   // Assert : l'enregistrement se clôt de lui-même (verrou et micro rendus), le message le dit, rien n'est recréé
   assert.equal(recording.view().interrupted, true, "l'enregistrement continue sur une séance supprimée");
   assert.equal(recording.view().failure, SESSION_DELETED);
+  assert.equal(recording.view().savedAt, null, "une tranche non écrite est annoncée sauvegardée");
   assert.equal(heldLocks.has(RECORDING_LOCK), false, "le verrou est encore tenu");
   assert.equal(lives[lives.length - 1].running, false, "le micro est encore ouvert");
   await recording.stop();
@@ -243,7 +244,29 @@ test("Direct : une séance supprimée pendant l'arrêt demandé n'est pas dite t
   assert.deepEqual([view.interrupted, view.failure], [true, SESSION_DELETED], "l'arrêt d'une séance supprimée est dit réussi");
   assert.equal(view.screenHeld, false);
   assert.equal(storage.sliceCalls, 0, "le test doit passer par l'écriture de fiche seule");
+  assert.equal(view.savedAt, null, "une fiche non écrite est annoncée sauvegardée");
   assert.equal(storage.sessions.has(id), false);
   assert.deepEqual(lastSlices(), []);
   assert.equal(heldLocks.has(RECORDING_LOCK), false);
+});
+
+// relecture de #25 (sonde P1) ; mutation : la fusion garde le texte stocké plus avancé d'un morceau encore « en cours »
+test("Ordinaire : le recul de transcribedSeconds dû au pré-roll d'un énoncé ouvert est bien stocké", async () => {
+  // Arrange : une première tranche de silence (rien en attente : tout l'audio sauvegardé compte comme transcrit)
+  const recording = await Recording.start(new FakeEngine() as unknown as Speech, { language: "fr", onView: noView });
+  id = recording.session.id;
+  const live = lives[lives.length - 1];
+  feed(live, silence(5));
+  await settle();
+  const first = storage.sessions.get(id)!.pieces[0].transcribedSeconds;
+
+  // Act : de la voix ; l'énoncé ouvert commence avant 5 s (pré-roll), la deuxième tranche est écrite
+  feed(live, voice(5));
+  await settle();
+
+  // Assert : le stockage suit l'enregistreur, seul écrivain du texte d'un morceau « en cours »
+  const kept = recording.session.pieces[0].transcribedSeconds;
+  assert.ok(kept < first, `la sonde suppose un recul (${first} puis ${kept})`);
+  assert.equal(storage.sessions.get(id)!.pieces[0].transcribedSeconds, kept, "le stockage a gardé un texte acquis trop loin : le rattrapage couperait le début de l'énoncé");
+  await recording.stop();
 });

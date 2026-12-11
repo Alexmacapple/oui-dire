@@ -489,3 +489,20 @@ test("#25 (contrôle) : la reprise d'une séance dont l'audio a été supprimé 
   const [p1, p2] = (await getSession("s"))!.pieces;
   assert.deepEqual([p1.audioDeleted, p2.audioDeleted, p2.slices], [true, false, 1]);
 });
+
+// relecture de #25 (trou MC) ; mutation : late ne tient pas compte de l'état de l'écrivain
+test("#25 : la fiche finale de l'arrêt, tardive, sur un morceau marqué « interrompu » à la réouverture : elle l'emporte, texte compris", async () => {
+  // Arrange : la réouverture a marqué le morceau « interrompu » et le rattrapage a transcrit ses 5 premières secondes
+  storedPiece({ state: "interrupted", segments: caughtUp, transcribedSeconds: 5 });
+  const mine = lateWriter();
+  const full = [{ start: 0, end: 6, text: "texte complet de l'arrêt" }];
+  Object.assign(mine.pieces[0], { state: "done", transcribedSeconds: 6, segments: full });
+
+  // Act
+  await savePiece(mine, "p1");
+
+  // Assert : l'écrivain final porte la transcription complète de l'arrêt, au-delà du rattrapage
+  const piece = (await getSession("s"))!.pieces[0];
+  assert.deepEqual([piece.state, piece.transcribedSeconds, piece.savedSeconds], ["done", 6, 6]);
+  assert.deepEqual(piece.segments, full);
+});
