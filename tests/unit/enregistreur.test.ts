@@ -6,7 +6,7 @@ import { feed, FakeEngine, SAMPLE_RATE, heldLocks, installDoubles, lives, settle
 import { backlogSeconds, newPiece, newSession, sessionState } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 import type { Speech } from "../../src/transcription.ts";
-import { MAX_TRACE_EVENTS, TRACE_VERSION } from "../../src/trace.ts";
+import { MAX_TRACE_EVENTS, summarizeTrace, TRACE_VERSION } from "../../src/trace.ts";
 
 installDoubles();
 const { LIVE_STOPPED, MAX_UNSAVED_SECONDS, MICROPHONE_CUT, Recording, RECORDING_LOCK, ScreenHold, STOP_TIMEOUT_MS, WRITES_TIMEOUT_MS } = await import("../../src/recorder.ts");
@@ -998,6 +998,60 @@ test("#21 : au plafond, le journal garde les écritures réussies et le repère 
 const storedTrace = (recording: { session: Session }) => storage.sessions.get(recording.session.id)!.pieces.at(-1)!.trace ?? [];
 
 // mutation : le repère de début noté après l'écriture initiale
+// relecture du 11 décembre, constat 1 ; mutation : « plein » noté seulement en mémoire quand la dernière écriture est refusée
+test("#21 : quand la dernière écriture de l'arrêt n'a plus de place, le journal stocké dit qu'il est plein", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  try {
+    // Arrange : le journal à la limite des repères ordinaires, sans audio en attente
+    const memory = () => recording.piece.trace ?? [];
+    const filler = memory()[0];
+    while (memory().length < MAX_TRACE_EVENTS - 3) memory().push({ ...filler, kind: "mute" });
+
+    // Act : l'arrêt prend sa place réservée ; sa dernière écriture n'en a plus pour son entrée
+    await recording.stop();
+
+    // Assert : la troncature est un fait stocké, pas seulement en mémoire
+    const piece = storage.sessions.get(recording.session.id)!.pieces[0];
+    const stored = piece.trace ?? [];
+    assert.ok(stored.some((event) => event.kind === "stop"), "le repère d'arrêt est stocké");
+    assert.ok(stored.some((event) => event.kind === "full"), "le repère « journal plein » est stocké");
+    assert.ok(stored.length <= MAX_TRACE_EVENTS);
+    assert.equal(summarizeTrace(piece).truncated, true);
+    assert.deepEqual(stored.map((event) => event.kind), memory().map((event) => event.kind), "le stockage et la mémoire disent la même chose");
+  } finally {
+    await recording.stop().catch(() => {});
+  }
+});
+
+// relecture du 11 décembre, constat 2 ; mutation : la garde de place de stamp portée au plafond (> TRACE_NOTE_LIMIT
+// remplacé par >= MAX_TRACE_EVENTS) laisse les tranches prendre la place de l'arrêt
+test("#21 : des tranches écrites journal plein ne prennent pas la place du repère d'arrêt", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  const memory = () => recording.piece.trace ?? [];
+  const stored = () => storage.sessions.get(recording.session.id)!.pieces[0].trace ?? [];
+  try {
+    // Arrange : des repères jusqu'à « journal plein »
+    const filler = memory()[0];
+    while (memory().length < MAX_TRACE_EVENTS - 4) memory().push({ ...filler, kind: "mute" });
+    track.dispatchEvent(new Event("mute"));
+    track.dispatchEvent(new Event("unmute"));
+    assert.ok(memory().some((event) => event.kind === "full"));
+
+    // Act : trois tranches, puis l'arrêt
+    for (let slice = 1; slice <= 3; slice++) {
+      feed(lastLive(), silence(5));
+      await until(() => storedSeconds() === 5 * slice, `la tranche ${slice}`);
+    }
+    await recording.stop();
+
+    // Assert
+    assert.ok(stored().some((event) => event.kind === "stop"), "le repère d'arrêt est stocké");
+    assert.ok(stored().length <= MAX_TRACE_EVENTS && memory().length <= MAX_TRACE_EVENTS);
+  } finally {
+    await recording.stop().catch(() => {});
+  }
+});
+
 test("#22 : le repère de début est dans le stockage dès l'écriture initiale", async () => {
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
   try {

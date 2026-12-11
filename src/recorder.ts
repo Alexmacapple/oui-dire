@@ -338,7 +338,10 @@ export class Recording {
     return mark;
   }
 
-  /** Le journal refuse une entrée faute de place : il le note une fois, à la place réservée à ce repère. */
+  /**
+   * Le journal refuse une entrée faute de place : il le note une fois, à la place réservée à ce repère. Seul repère admis
+   * après le scellement de l'arrêt : il décrit le journal lui-même, et part avec l'écriture refusée (stamp).
+   */
   private full(): void {
     const trace = (this.piece.trace ??= []);
     if (trace.length < MAX_TRACE_EVENTS && !trace.some((event) => event.kind === "full")) trace.push(this.mark("full"));
@@ -354,6 +357,8 @@ export class Recording {
     // la place de l'entrée en route : jamais au-delà de TRACE_NOTE_LIMIT + 1, ce qui laisse « plein » et l'arrêt
     if (trace.length > TRACE_NOTE_LIMIT) {
       this.full();
+      // « plein » part aussi avec cette écriture : si c'est la dernière (arrêt), il est quand même stocké
+      piece.trace = [...(this.piece.trace ?? [])];
       return null;
     }
     const entry: TraceSave = { t: Date.now(), kind: "save", heard: this.heard(), saved: piece.savedSeconds, transcribed: piece.transcribedSeconds, segments: piece.segments.length };
