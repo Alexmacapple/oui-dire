@@ -328,3 +328,41 @@ test("#22 : un journal stocké qui n'est pas un tableau est lu comme absent", ()
   assert.doesNotThrow(() => summarizeTrace(damaged));
   assert.match(piecesTraceReport([damaged]).join("\n"), /Morceau 1 sur 1 : sans journal d'essai/);
 });
+
+
+// #24 ; mutation : le journal lu dans l'ordre stocké, pas par heure (une écriture partie avant un repère finit après)
+test("#24 : le journal est lu par heure, même stocké dans un autre ordre", () => {
+  // l'écriture partie à 5 s finit après le départ à 6 s : elle est stockée après lui
+  const stored = [started(0), mark(6, "hidden", 6, 1), mark(12, "visible", 12, 1), save(5, 5, 5, 5, 1)];
+
+  const summary = summarizeTrace(piece(stored, [4]));
+
+  assert.equal(summary.absences[0].saves, 0, "l'écriture partie avant le départ n'est pas de l'absence");
+  assert.deepEqual([summary.present.count, summary.present.median], [1, 1]);
+  // l'audio non capté se lit sur la dernière entrée par heure (le micro muet à 30 s, 20 s reçues), pas sur la dernière
+  // stockée (une écriture partie à 25 s, finie après)
+  const late = [started(0), save(10, 10, 10, 10, 0), mark(30, "mute", 20, 0), save(25, 20, 20, 20, 0)];
+  assert.equal(summarizeTrace(piece(late, [])).missedAudio, 10);
+});
+
+// #24 ; mutation : le 95e centile calculé comme la médiane
+test("#24 : le 95e centile du délai est le rang le plus proche, pas la médiane", () => {
+  // vingt énoncés finis à 1, 2, … 20 s, chacun écrit par une écriture partie à sa fin + son rang : délais 1 à 20 s
+  const trace = [started(0)];
+  for (let rank = 1; rank <= 20; rank++) trace.push(save(2 * rank * 10, 2 * rank * 10, 2 * rank * 10, 2 * rank * 10, rank));
+  const ends = Array.from({ length: 20 }, (_, index) => 2 * (index + 1) * 10 - (index + 1));
+
+  const summary = summarizeTrace(piece(trace, ends));
+
+  assert.deepEqual([summary.present.count, summary.present.median, summary.present.p95], [20, 10, 19]);
+});
+
+// #24 ; mutation : un second « hidden » sans retour ouvre une autre absence
+test("#24 : un « hidden » répété sans retour prolonge la même absence", () => {
+  const trace = [started(0), save(4, 4, 4, 4, 0), mark(5, "hidden", 5, 0), mark(8, "hidden", 8, 0), mark(12, "visible", 12, 0)];
+
+  const { absences } = summarizeTrace(piece(trace, []));
+
+  assert.equal(absences.length, 1);
+  assert.deepEqual([absences[0].from, absences[0].seconds], [at(5), 7]);
+});

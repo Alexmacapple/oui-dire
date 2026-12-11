@@ -25,6 +25,8 @@ export const storage = {
   /** si donnée, chaque écriture de fiche sans tranche attend cette promesse avant d'écrire */
   pieceHold: null as Promise<void> | null,
   sliceCalls: 0,
+  /** les écritures de fiche sans tranche commencées, retenues ou non */
+  pieceCalls: 0,
   reset(): void {
     this.sessions.clear();
     this.slices.clear();
@@ -33,6 +35,7 @@ export const storage = {
     this.sliceHold = null;
     this.pieceHold = null;
     this.sliceCalls = 0;
+    this.pieceCalls = 0;
   },
 };
 
@@ -70,6 +73,7 @@ export async function putSession(session: Session): Promise<void> {
 }
 
 export async function savePiece(session: Session, pieceId: string): Promise<void> {
+  storage.pieceCalls++;
   if (storage.pieceHold) await storage.pieceHold;
   pieceFailure();
   storage.sessions.set(session.id, withPiece(copy(storage.sessions.get(session.id) ?? null), copy(session), pieceId));
