@@ -4,7 +4,7 @@
 # VOLET=1 ouvre le volet des notifications pendant l'absence (défaut : en b1 seulement).
 # Déroulé : démarrage depuis l'écran visible, attente du moteur de transcription, parole à t=0,
 # départ à t=15 s, retour à t=45 s, arrêt après la fin de la parole, attente de la file du moteur.
-# L'entrée audio du Mac passe sur BlackHole sous verrou partagé, puis revient toujours sur le RØDE.
+# L’entrée du Mac passe sur BlackHole sous verrou partagé, puis retrouve sa source initiale.
 # Sorties dans ../essais/<nom>/ (journal, segments transcrits, PSS, PID, logcat).
 set -u
 NOM="$1"; CAS="$2"; AUDIO="$3"
@@ -14,7 +14,6 @@ A() { "$ADB" -s emulator-5556 "$@"; }
 PKG=fr.ouidire.natif
 VERROU=/private/tmp/claude-501/s/803046726393/scratchpad/android/audio.lock
 OUT="$D/../essais/$NOM"; mkdir -p "$OUT"
-MICRO_MAC="RØDE NT-USB Mini"
 UI() { bash "$D/ui.sh" "$@"; }
 ms() { python3 -c 'import time;print(int(time.time()*1000))'; }
 t0=$(date +%s)
@@ -23,14 +22,19 @@ horo() { echo "[$(date +%H:%M:%S)] +$(( $(date +%s) - t0 ))s $*" | tee -a "$OUT/
 : > "$OUT/deroule.txt"
 mkdir -p "$(dirname "$VERROU")"
 until mkdir "$VERROU" 2>/dev/null; do sleep 2; done
+MICRO_MAC="$(SwitchAudioSource -c -t input)" || { rmdir "$VERROU"; exit 1; }
 MEM=""
 liberer() {
   [ -n "$MEM" ] && kill "$MEM" 2>/dev/null
-  SwitchAudioSource -t input -s "$MICRO_MAC" >/dev/null
+  A emu avd hostmicoff >/dev/null
+  if [ "$(SwitchAudioSource -c -t input)" = "BlackHole 2ch" ]; then
+    SwitchAudioSource -t input -s "$MICRO_MAC" >/dev/null
+  fi
   rmdir "$VERROU" 2>/dev/null
 }
 trap liberer EXIT
-SwitchAudioSource -t input -s "BlackHole 2ch" >/dev/null
+SwitchAudioSource -t input -s "BlackHole 2ch" >/dev/null || exit 1
+[ "$(SwitchAudioSource -c -t input)" = "BlackHole 2ch" ] || exit 1
 horo "entrée du Mac : $(SwitchAudioSource -c -t input)"
 pid() { A shell pidof $PKG | tr -d '\r'; }
 A logcat -b all -c
@@ -92,12 +96,21 @@ else
 fi
 A shell dumpsys notification --noredact | grep -E "pkg=$PKG|android.title=|android.text=" > "$OUT/2-absence-notification-dumpsys.txt"
 A shell dumpsys activity services $PKG | grep -E "isForeground|foregroundServiceType|ServiceRecord" > "$OUT/2-absence-service.txt"
+# Lire le fichier avant de réveiller l’appareil, indépendamment du bilan final.
+jusqua 44
+if A shell -T run-as "$PKG" cat "files/seances/$SEANCE/segments.jsonl" > "$OUT/avant-retour.jsonl"; then
+  horo "lecture du disque avant retour $(ms)"
+else
+  horo "lecture impossible avant le retour"
+fi
 jusqua 45
 if [ "$CAS" = doze ]; then
   horo "deep avant réveil : $(A shell dumpsys deviceidle get deep | tr -d '\r')"
-  A shell dumpsys deviceidle unforce >/dev/null; A shell dumpsys battery reset
 fi
 horo "retour epoch_ms $(ms)"
+if [ "$CAS" = doze ]; then
+  A shell dumpsys deviceidle unforce >/dev/null; A shell dumpsys battery reset
+fi
 if [ "$CAS" != temoin ]; then
   A shell input keyevent KEYCODE_WAKEUP; sleep 1; A shell wm dismiss-keyguard; sleep 1
   A shell am start -n $PKG/.MainActivity >/dev/null
