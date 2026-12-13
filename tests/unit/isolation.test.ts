@@ -37,7 +37,13 @@ test("un service worker silencieux ne bloque pas la prise au-delà de trois seco
   activeButUncontrolled("activated");
   context.mock.timers.enable({ apis: ["setTimeout"] });
   let queries = 0;
-  const controller = { postMessage() { queries++; } };
+  const controller = {
+    postMessage(_message: string, [reply]: MessagePort[]) {
+      queries++;
+      // Si le délai régresse, le canal ne doit pas garder le processus de test ouvert.
+      context.after(() => reply.close());
+    },
+  };
   Object.defineProperty(navigator.serviceWorker, "controller", { value: controller });
   let ready: boolean | undefined;
   void offlineCacheReady().then((answer) => { ready = answer; });

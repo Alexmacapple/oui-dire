@@ -31,6 +31,7 @@ test("le manifeste décrit Ouï-dire en app autonome, avec des icônes qui exist
   }, src);
   const declared: { src: string; sizes: string; type: string; purpose?: string }[] = manifest.icons;
   for (const icon of declared) {
+    expect(icon.type).toBe("image/png");
     expect(await sizes(new URL(icon.src, new URL(manifestUrl!, ISOLATED)).href), icon.src).toEqual({ type: "image/png", size: icon.sizes });
   }
   expect(declared.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
@@ -96,13 +97,22 @@ test("#17 : onglet de téléphone neuf : l'écran d'installation, et aucun fichi
   await expect(page.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeHidden();
   await expect(page).toHaveTitle("Ajouter à l'écran d'accueil - Ouï-dire");
 
-  // Act : rester dans le navigateur
+  // Le worker a sa propre chronologie. Comparer le geste au journal du serveur sur le même Mac.
+  await page.evaluate(() => {
+    document.querySelector("#install-browser")!.addEventListener("click", () => {
+      performance.mark("choix", { detail: Date.now() });
+    }, { capture: true });
+  });
   await page.getByRole("button", { name: "Utiliser dans le navigateur" }).click();
 
   // Assert : l'écran actuel du premier lancement, et le téléchargement part (le témoin voit bien les requêtes)
   await expect(page.getByRole("heading", { level: 1, name: "Avant la première réunion, un téléchargement" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Avant la première réunion, un téléchargement" })).toBeFocused();
   await expect.poll(async () => modelRequests((await serverJournal(request)).slice(before)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const click = await page.evaluate(() => (performance.getEntriesByName("choix")[0] as PerformanceMark).detail);
+  const files = modelRequests((await serverJournal(request)).slice(before));
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) expect(file.receivedAt, file.path).toBeGreaterThanOrEqual(click);
   if (browserName === "chromium") await expectNoOffsiteRequests(page, offsite);
   else testInfo.annotations.push({ type: "non vérifié", description: "garde hors site affirmé en Chromium seulement (tests/support/app.ts)" });
 });
@@ -168,6 +178,7 @@ test.describe("Profil iPhone", () => {
     await expect(steps).toContainText("Ouvrir comme app web");
     await expect(steps).toContainText("Ajouter");
     await expect(steps).toContainText("raccourci vers le navigateur par défaut");
+    await expect(page.locator("#install-safari")).toBeVisible();
     await expect(page.locator("#install-safari")).toContainText("peut couper le micro");
     await expect(page.locator("#install-android")).toBeHidden();
 
@@ -207,6 +218,7 @@ test.describe("Profil Android", () => {
     await offerInstall(page, "accepted");
     await install.click();
     expect(await promptCalls(page)).toEqual(["dismissed", "accepted"]);
+    await expect(page.locator("#install-done")).toBeVisible();
     await expect(page.locator("#install-done")).toHaveText("Ouï-dire est installée : l'ouvrir depuis son icône, sur l'écran d'accueil.");
     await expect(steps).toBeHidden();
   });

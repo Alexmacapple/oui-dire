@@ -2,6 +2,7 @@
 // Le site doit être construit (npm run build) et le miroir du modèle présent (npm run fetch-model) :
 // la commande « npm test » fait les deux avant de lancer la suite.
 import { defineConfig, devices } from "@playwright/test";
+import { ISOLATED } from "./scripts/ports.ts";
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -14,7 +15,7 @@ export default defineConfig({
   use: { trace: "retain-on-failure" },
   webServer: {
     command: "node scripts/serve.mjs",
-    url: "http://127.0.0.1:8791/oui-dire/",
+    url: ISOLATED,
     reuseExistingServer: true,
   },
   projects: [

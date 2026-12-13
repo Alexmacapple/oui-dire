@@ -5,10 +5,8 @@ import { expect } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { wavSamples } from "./wav.ts";
 
-/** L'app servie avec les en-têtes COOP et COEP : page isolée, plusieurs fils. */
-export const ISOLATED = "http://127.0.0.1:8791/oui-dire/";
-/** L'app servie sans ces en-têtes, comme sur GitHub Pages. */
-export const PLAIN = "http://127.0.0.1:8792/oui-dire/";
+import { ISOLATED } from "../../scripts/ports.ts";
+export { ISOLATED, PLAIN } from "../../scripts/ports.ts";
 
 /** Le seuil de la spec : taux d'erreur sur les mots de 15 % au plus. */
 export const MAX_WER = 0.15;
@@ -142,7 +140,7 @@ export async function dictate(page: Page): Promise<string> {
 }
 
 /** Une requête reçue par le serveur local : sur quel port, quelle méthode, quel chemin. */
-export type ServedRequest = { port: number; method: string; path: string };
+export type ServedRequest = { receivedAt: number; port: number; method: string; path: string };
 
 /**
  * Le journal des requêtes reçues par le serveur local. Il sert de témoin du réseau quand un service worker
@@ -150,12 +148,14 @@ export type ServedRequest = { port: number; method: string; path: string };
  * reçu n'a pas été demandé au réseau. Il ne voit pas les requêtes vers d'autres hôtes.
  */
 export async function serverJournal(request: APIRequestContext): Promise<ServedRequest[]> {
-  return (await request.get("http://127.0.0.1:8791/__test/journal")).json();
+  return (await request.get(new URL("/__test/journal", ISOLATED).href)).json();
 }
 
 /** Fait servir sw.js avec une autre version, comme après une mise à jour de l'app ("" : la version construite). */
 export async function publishAppVersion(request: APIRequestContext, version: string): Promise<void> {
-  expect((await request.get(`http://127.0.0.1:8791/__test/version-app?v=${encodeURIComponent(version)}`)).ok()).toBe(true);
+  const url = new URL("/__test/version-app", ISOLATED);
+  url.searchParams.set("v", version);
+  expect((await request.get(url.href)).ok()).toBe(true);
 }
 
 /** Les fiches de séance telles qu'elles sont dans le stockage de l'appareil (IndexedDB), sans passer par l'app. */

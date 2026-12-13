@@ -7,11 +7,11 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { ISOLATED_PORT, PLAIN_PORT } from "./ports.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const APP_PATH = "/oui-dire/";
-export const ISOLATED_PORT = Number(process.env.OUI_DIRE_PORT_ISOLE ?? 8791);
-export const PLAIN_PORT = Number(process.env.OUI_DIRE_PORT_SIMPLE ?? 8792);
+export { ISOLATED_PORT, PLAIN_PORT };
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -81,7 +81,7 @@ function handler(isolated) {
     const url = new URL(req.url ?? "/", "http://localhost");
     const { pathname } = url;
     if (pathname.startsWith("/__test/") && testEndpoint(url, res)) return;
-    journal.push({ port: isolated ? ISOLATED_PORT : PLAIN_PORT, method: req.method, path: pathname });
+    journal.push({ receivedAt: Date.now(), port: isolated ? ISOLATED_PORT : PLAIN_PORT, method: req.method, path: pathname });
     if (pathname === "/" || pathname === APP_PATH.slice(0, -1)) {
       res.writeHead(302, { Location: APP_PATH }).end();
       return;

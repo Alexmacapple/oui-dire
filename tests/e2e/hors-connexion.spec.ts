@@ -50,6 +50,9 @@ test("un cache incomplet impossible à réparer ne promet pas le hors connexion"
   await expectReady(page);
   await expect(page.locator("#status")).toHaveText("Prête.", { timeout: 2000 });
   await expect(page.locator("#record")).toBeEnabled();
+  await useFakeMic(page, AUDIO);
+  const text = await dictate(page);
+  expect(wer(references[AUDIO].text, text)).toBeLessThanOrEqual(MAX_WER);
   await context.setOffline(false);
   await page.reload();
   await expect(page.locator("#status")).toHaveText("Prête, hors connexion.");
@@ -124,7 +127,7 @@ test("une mise à jour publiée pendant que l'app est ouverte attend : la page r
   // (mutation qui doit faire échouer ce test : rappeler self.skipWaiting() sans condition dans app/sw.js)
   expect(await waitingState(page), "la nouvelle version attend la fermeture de l'app").toBe("installed");
   expect(await page.evaluate(() => (window as unknown as { controllerChanges: number }).controllerChanges), "la page a changé de service worker").toBe(0);
-  expect((await appCaches(page)).sort(), "le cache de la version ouverte est gardé").toEqual([installed, "oui-dire-app-version-suivante"].sort());
+  expect((await appCaches(page)).sort(), "le cache de la version ouverte est gardé").toEqual([installed, "oui-dire-app-%2Foui-dire%2F:version-suivante"].sort());
 });
 
 test("P-03 : une mise à jour en attente est signalée pendant un enregistrement, sans recharger ni l'interrompre", async ({ page, request }) => {
@@ -157,6 +160,9 @@ test("P-03 : une mise à jour en attente est signalée pendant un enregistrement
   await fakeMicDone(page);
   await page.waitForTimeout(1500);
   expect(await stopRecording(page), "la séance enregistrée pendant la mise à jour garde son texte").not.toBe("");
+  expect(await waitingState(page), "la mise à jour attend encore après la dictée").toBe("installed");
+  expect(loads, "aucun rechargement jusqu’à la fin de la dictée").toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { controllerChanges: number }).controllerChanges)).toBe(0);
 });
 
 test("une mise à jour de l'app prend la main au lancement suivant, sans retélécharger le modèle", async ({ page, request }) => {
@@ -181,12 +187,12 @@ test("une mise à jour de l'app prend la main au lancement suivant, sans retél�
   await page.close();
   // hors de la portée du service worker, pour ne pas retenir l'ancienne version pendant son remplacement
   const next = await context.newPage();
-  await next.goto("http://127.0.0.1:8792/__test/journal");
-  await expect.poll(() => appCaches(next).catch(() => []), { timeout: 60_000 }).toEqual(["oui-dire-app-version-suivante"]);
+  await next.goto(new URL("/__test/journal", PLAIN).href);
+  await expect.poll(() => appCaches(next).catch(() => []), { timeout: 60_000 }).toEqual(["oui-dire-app-%2Foui-dire%2F:version-suivante"]);
   await openReady(next, PLAIN);
 
   // Assert : le cache de l'app est celui de la nouvelle version, et aucun fichier du modèle n'a été redemandé
-  expect(await appCaches(next)).toEqual(["oui-dire-app-version-suivante"]);
+  expect(await appCaches(next)).toEqual(["oui-dire-app-%2Foui-dire%2F:version-suivante"]);
   const served = (await serverJournal(request)).slice(before).map((entry) => entry.path);
   expect(served.filter((path) => path.includes("/models/")), "fichiers du modèle redemandés au serveur").toEqual([]);
   expect(served.some((path) => path.endsWith("/sw.js")), "le nouveau service worker a bien été lu").toBe(true);

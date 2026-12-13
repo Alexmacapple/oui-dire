@@ -7,7 +7,7 @@
 // « window.top !== window.self » par « false ».
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { expectReady, ISOLATED, stopRecording, useFakeMic, fakeMicDone, startRecording } from "../support/app.ts";
+import { expectReady, ISOLATED, PLAIN, stopRecording, useFakeMic, fakeMicDone, startRecording } from "../support/app.ts";
 
 type Violation = { directive: string; blocked: string };
 
@@ -65,12 +65,13 @@ test("BP-03 : affichée dans le cadre d'un autre site, l'app ne démarre pas et 
   // vide (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS) sans que l'app soit jamais chargée. En production, le site
   // tiers et GitHub Pages sont tous deux publics : même relation qu'ici. La page vient vraiment du serveur (un 404
   // suffit) pour que le navigateur lui attribue l'adresse de boucle locale, puis reçoit son contenu.
-  const host = "http://localhost:8792/site-tiers";
+  const host = new URL("/site-tiers", PLAIN);
+  host.hostname = "localhost";
 
   // Act
-  await page.goto(host);
+  await page.goto(host.href);
   await page.setContent(`<!doctype html><title>Tiers</title><iframe src="${ISOLATED}" width="390" height="700"></iframe>`);
-  expect(new URL(page.url()).origin).toBe("http://localhost:8792");
+  expect(new URL(page.url()).origin).toBe(host.origin);
 
   // Assert : un lien pour ouvrir l'app hors du cadre, et rien de l'app
   const frame = page.frameLocator("iframe");
