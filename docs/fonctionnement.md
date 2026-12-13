@@ -166,7 +166,7 @@ Pour les tests, le serveur local tient un journal des requêtes qu'il reçoit (`
 
 Chaque push sur `main` publie le site sur <https://alexmacapple.github.io/oui-dire/> par le workflow `.github/workflows/pages.yml` : vérification des types (`npm run check`), tests unitaires (`npm run test:unit`), build, publication de `site/`. Les tests de bout en bout ne tournent pas dans le workflow.
 
-Un seul test sort du poste : il ouvre la page de diagnostic du site publié, télécharge le vrai modèle depuis Hugging Face (308 Mo) et transcrit l'extrait de référence. Il prouve le moteur en ligne et la CSP active, pas le parcours d'enregistrement de l'app publiée. Il se lance à part :
+Un seul test sort du poste. Dans un profil mobile neuf, il attend le guide du site publié, choisit le navigateur et vérifie que le bouton d’enregistrement devient actif après le téléchargement du modèle depuis Hugging Face (308 Mo). Le diagnostic transcrit ensuite l’extrait de référence sans second téléchargement. L’essai ne sollicite pas le micro du téléphone. Pour le lancer séparément, utiliser la commande suivante.
 
 ```bash
 npm run test:en-ligne

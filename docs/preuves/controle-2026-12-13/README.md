@@ -18,3 +18,7 @@ Sous WebKit, comparer la [demande initiale](temoin-webkit-suppression-demande.pn
 Les [relevés avant](temoin.txt) et [après](corrige.txt) donnent les résultats des deux moteurs, dont le nombre de fiches et de tranches dans IndexedDB. Après suppression du son, il reste une fiche et zéro tranche. En présence d’une fiche abîmée, les deux fiches restent en base.
 
 Pour le cache, retirer `diagnostic.html` du cache actif, modifier le fichier servi dans une copie locale du site puis demander `fetch("./diagnostic.html?essai=1", {cache: "no-store"})`. Refaire la demande après restauration du fichier. Les deux moteurs [servaient la copie modifiée](cache-avant.txt) et [la refusent désormais](cache-apres.txt). L’original reste accessible.
+
+## Contrôle du premier lancement en ligne
+
+Sur le site `c32d12bf1dba` en ligne avant la publication, l’ancien test voyait le bouton d’enregistrement encore désactivé avant l’apparition du guide. Le [relevé des deux profils](initialisation.txt) montre cette transition. Le nouveau test attend le [guide](guide-en-ligne.png), choisit le navigateur et exige un [accueil utilisable](accueil-en-ligne.png) après téléchargement. Le diagnostic doit ensuite transcrire l’extrait sans retélécharger le modèle. Neutraliser le clic laisse le guide visible et fait échouer le contrôle.

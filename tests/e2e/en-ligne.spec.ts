@@ -14,17 +14,30 @@ test("le site publié se charge, télécharge le modèle depuis Hugging Face et 
   // la page d'accueil répond, et le service worker l'isole (GitHub Pages n'envoie pas COOP ni COEP)
   const response = await page.goto(SITE);
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeVisible();
   // (la page se recharge une fois quand le service worker prend la main : une lecture pendant ce rechargement échoue, on réessaie)
   await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 30_000 }).toBe(true);
 
-  // la page de diagnostic charge le modèle depuis Hugging Face
+  // Sur téléphone neuf, le bouton d’enregistrement du HTML initial est inactif et transitoire.
+  const choice = page.getByRole("button", { name: "Utiliser dans le navigateur" });
+  await expect(choice).toBeVisible();
+  expect(modelRequests, "aucun téléchargement avant le choix").toHaveLength(0);
+  await page.screenshot({ path: testInfo.outputPath("guide-en-ligne.png"), fullPage: true });
+  await choice.click();
+  await expect(choice).toBeHidden();
+  const record = page.getByRole("button", { name: "Démarrer l'enregistrement" });
+  await expect(record).toBeEnabled({ timeout: 15 * 60_000 });
+  await expect(record).toBeVisible();
+  expect(modelRequests.length, "le modèle doit venir de Hugging Face").toBeGreaterThanOrEqual(6);
+  await page.screenshot({ path: testInfo.outputPath("accueil-en-ligne.png"), fullPage: true });
+
+  // La page de diagnostic doit réutiliser le modèle que l’application vient de charger.
+  const downloaded = modelRequests.length;
   await page.goto(`${SITE}diagnostic.html`);
   await expect(page.getByRole("status")).toHaveText("Prêt pour la mesure", { timeout: 15 * 60_000 });
   await expect(page.locator("#diag-source")).toContainText("Hugging Face");
   await expect(page.locator("#diag-engine")).toHaveText("WebAssembly (CPU)");
   await expect(page.locator("#diag-isolated")).toHaveText("oui");
-  expect(modelRequests.length, "le modèle doit venir de Hugging Face").toBeGreaterThanOrEqual(6);
+  expect(modelRequests, "aucun second téléchargement dans le diagnostic").toHaveLength(downloaded);
 
   // l'extrait de référence est transcrit
   await page.getByRole("button", { name: "Lancer la mesure" }).click();

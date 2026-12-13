@@ -1,0 +1,4 @@
+chromium à l’ouverture guide false bouton visible true actif false
+chromium après initialisation guide true bouton visible false actif false
+webkit à l’ouverture guide false bouton visible true actif false
+webkit après initialisation guide true bouton visible false actif false
