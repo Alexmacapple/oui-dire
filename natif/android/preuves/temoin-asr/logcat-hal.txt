@@ -1,0 +1,4 @@
+# 0 lignes « I/O error », 3 lignes HAL au total ; 20 premières :
+12-13 03:26:52.051   464  6510 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:148 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-13 03:26:52.056   464  6510 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:148 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-13 03:26:52.067   464  6510 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:148 pcm_readi was late delivering frames, inserting 16000 us of silence

@@ -1,0 +1,143 @@
+{
+ "essai": "b3-asr-2",
+ "secondes_journal": 76,
+ "duree_pcm_s": 76.9,
+ "absence_s": 30.0,
+ "absence": {
+  "secondes": 28,
+  "dbfs_min": -200.0,
+  "dbfs_mediane": -17.950000000000003,
+  "rms_nul": 5,
+  "zeros_max": 1.0,
+  "secondes_100pc_zeros": 5,
+  "muet_systeme_vrai": 0
+ },
+ "toute_seance": {
+  "secondes_100pc_zeros": 21,
+  "muet_systeme_vrai": 0
+ },
+ "recalage": {
+  "nominal_pas": 130,
+  "retenu_pas": 136,
+  "ecart_s": 0.6
+ },
+ "blancs_dbfs_mediane": -120.0,
+ "blancs_absence_dbfs_mediane": -120.0,
+ "phrases": [
+  {
+   "phrase": 1,
+   "debut_s": 0.0,
+   "fin_s": 3.6,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -14.8,
+   "ref_dbfs_mediane": -14.8,
+   "correlation_enveloppe": 0.97
+  },
+  {
+   "phrase": 2,
+   "debut_s": 5.7,
+   "fin_s": 9.5,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -14.9,
+   "ref_dbfs_mediane": -15.5,
+   "correlation_enveloppe": 0.99
+  },
+  {
+   "phrase": 3,
+   "debut_s": 11.7,
+   "fin_s": 15.3,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -14.5,
+   "ref_dbfs_mediane": -14.6,
+   "correlation_enveloppe": 0.99
+  },
+  {
+   "phrase": 4,
+   "debut_s": 17.4,
+   "fin_s": 21.8,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -16.9,
+   "ref_dbfs_mediane": -17.3,
+   "correlation_enveloppe": 0.99
+  },
+  {
+   "phrase": 5,
+   "debut_s": 23.9,
+   "fin_s": 27.9,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -16.3,
+   "ref_dbfs_mediane": -16.0,
+   "correlation_enveloppe": 0.88
+  },
+  {
+   "phrase": 6,
+   "debut_s": 30.1,
+   "fin_s": 34.1,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -15.2,
+   "ref_dbfs_mediane": -15.5,
+   "correlation_enveloppe": 1.0
+  },
+  {
+   "phrase": 7,
+   "debut_s": 36.2,
+   "fin_s": 40.1,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -15.3,
+   "ref_dbfs_mediane": -15.3,
+   "correlation_enveloppe": 0.88
+  },
+  {
+   "phrase": 8,
+   "debut_s": 42.2,
+   "fin_s": 45.8,
+   "pendant_absence": false,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -16.5,
+   "ref_dbfs_mediane": -16.0,
+   "correlation_enveloppe": 0.99
+  },
+  {
+   "phrase": 9,
+   "debut_s": 47.9,
+   "fin_s": 51.2,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -16.2,
+   "ref_dbfs_mediane": -16.2,
+   "correlation_enveloppe": 0.99
+  },
+  {
+   "phrase": 10,
+   "debut_s": 53.3,
+   "fin_s": 57.5,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -16.1,
+   "ref_dbfs_mediane": -15.3,
+   "correlation_enveloppe": 0.97
+  }
+ ],
+ "evenements": [
+  "debut",
+  "moteur_chargement",
+  "capture_demarree",
+  "modele_verifie",
+  "sessions_creees",
+  "moteur_pret",
+  "arriere_plan",
+  "ecran_eteint",
+  "premier_plan",
+  "ecran_allume",
+  "deverrouillage",
+  "arret",
+  "file_videe"
+ ]
+}
