@@ -149,6 +149,53 @@ test("#28 : après une coupure, l'accueil propose de reprendre en un geste, dans
   await expect(offer).toBeHidden();
 });
 
+test("#28 : avec de l'audio à transcrire au rechargement, le bloc de reprise est là d'emblée, grisé, puis s'active et l'annonce", async ({ page }) => {
+  // Arrange : un moteur ralenti, pour que le rechargement tombe avec de l'audio sauvegardé mais pas encore transcrit,
+  // comme quand l'économiseur d'énergie recharge l'app pendant une réunion
+  await openReady(page, ISOLATED);
+  await slowEngine(page, 6_000);
+  await useFakeMic(page, TWO_VOICES);
+  await startRecording(page);
+  await fakeMicDone(page);
+  await expect.poll(async () => (await storedSessions(page))[0].pieces[0].savedSeconds, { timeout: 30_000 }).toBeGreaterThan(references[TWO_VOICES].seconds + 1);
+  const [before] = await storedSessions(page);
+  expect(before.pieces[0].savedSeconds - before.pieces[0].transcribedSeconds, "de l'audio sauvegardé n'est pas encore transcrit").toBeGreaterThan(10);
+  // chaque état du bloc, noté dès le début de la page rechargée
+  await page.addInitScript(() => {
+    const seen: { visible: boolean; disabled: boolean }[] = [];
+    (window as unknown as { offerStates: typeof seen }).offerStates = seen;
+    const note = () => {
+      const block = document.getElementById("resume-offer");
+      const button = document.getElementById("resume-offer-button") as HTMLButtonElement | null;
+      if (!block || !button) return;
+      const state = { visible: !block.hidden, disabled: button.disabled };
+      const last = seen.at(-1);
+      if (!last || last.visible !== state.visible || last.disabled !== state.disabled) seen.push(state);
+    };
+    document.addEventListener("DOMContentLoaded", () => {
+      note();
+      new MutationObserver(note).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden", "disabled"] });
+    });
+  });
+
+  // Act
+  await page.reload();
+  const button = page.locator("#resume-offer").getByRole("button", { name: "Reprendre l'enregistrement" });
+  await expect(button).toBeEnabled({ timeout: 120_000 });
+
+  // Assert : visible et grisé avant d'être possible, jamais masqué entre-temps (rien ne bouge sous le doigt)
+  const states = await page.evaluate(() => (window as unknown as { offerStates: { visible: boolean; disabled: boolean }[] }).offerStates);
+  const shown = states.findIndex((state) => state.visible);
+  expect(states[shown], `états du bloc : ${JSON.stringify(states)}`).toEqual({ visible: true, disabled: true });
+  expect(states.slice(shown).every((state) => state.visible), `états du bloc : ${JSON.stringify(states)}`).toBe(true);
+  expect(states.at(-1)).toEqual({ visible: true, disabled: false });
+  // la reprise n'est proposée qu'avec l'audio entièrement transcrit (T-03), et ce moment est annoncé
+  const [after] = await storedSessions(page);
+  expect(after.pieces[0].transcribedSeconds).toBeGreaterThanOrEqual(after.pieces[0].savedSeconds - 0.5);
+  await expect(page.locator("#resume-offer-text")).not.toContainText("La reprise sera proposée");
+  await expect(page.locator("#announcer")).toHaveText("La reprise de l'enregistrement est possible depuis l'accueil.");
+});
+
 test("un second onglet ouvert pendant un enregistrement ne marque pas la séance interrompue", async ({ page, context }) => {
   // Arrange : le premier onglet enregistre
   await openReady(page, ISOLATED);

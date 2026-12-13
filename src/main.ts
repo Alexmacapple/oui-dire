@@ -97,8 +97,9 @@ let shown: ViewName = "home";
 let audioUrl: string | null = null;
 /** la séance affichée par l'écran de séance : la reprise part d'elle, sans attendre le stockage, dans le geste */
 let shownSession: Session | null = null;
-/** la séance coupée depuis peu dont l'accueil propose la reprise (#28) */
+/** la séance coupée depuis peu dont l'accueil propose la reprise (#28), et si cette reprise est déjà possible */
 let offeredSession: Session | null = null;
+let offerReady = false;
 /** la séance qui vient d'être arrêtée dans cet onglet : son écran propose la copie ou rappelle le partage */
 let justStopped: string | null = null;
 /** les séances dont l'arriéré est en cours de transcription dans cet onglet, avec leur dernière progression */
@@ -243,13 +244,7 @@ async function renderHome(focus: boolean): Promise<void> {
   element("sessions-title").textContent = sessions.length === 0 ? "Aucune séance" : sessions.length === 1 ? "1 séance" : `${sessions.length} séances`;
   element("sessions").replaceChildren(...sessions.map(sessionItem));
   element("sessions-empty").hidden = sessions.length > 0;
-  // #28 : une coupure récente (app relancée par le système, économiseur d'énergie d'Android) se reprend d'ici, en
-  // un geste, aux mêmes conditions que « Reprendre » dans la séance : moteur prêt, audio entièrement transcrit
-  offeredSession = speech ? resumeOffer(sessions, Date.now()) : null;
-  element("resume-offer").hidden = !offeredSession || offeredSession.id === identifying;
-  if (offeredSession) {
-    element("resume-offer-text").textContent = `La séance de ${hour(offeredSession.createdAt)} a été coupée à ${hour(offeredSession.pieces.at(-1)!.endedAt)}. Ce qui a été enregistré est conservé.`;
-  }
+  renderResumeOffer(sessions);
   const occupied = element("sessions-space");
   occupied.hidden = sessions.length === 0;
   occupied.textContent = `Espace occupé : ${space(sessions.reduce((total, session) => total + sessionBytes(session), 0))}`;
@@ -264,6 +259,35 @@ async function renderHome(focus: boolean): Promise<void> {
     : `${damaged} séances sont abîmées et ne peuvent pas être lues : elles ne sont pas affichées. Elles sont conservées.`;
   warning.hidden = unreadable === 0 && damaged === 0;
   warning.textContent = [newer, broken].filter(Boolean).join(" ");
+}
+
+/**
+ * #28 : une coupure récente (app relancée par le système, économiseur d'énergie d'Android) se reprend dès l'accueil,
+ * en un geste, aux mêmes conditions que « Reprendre » dans la séance : moteur prêt, audio entièrement transcrit. Le
+ * bloc paraît dès le premier rendu, bouton grisé, pour que rien ne bouge sous le doigt quand la reprise devient
+ * possible ; ce moment est annoncé. Rendu sur place, sans reconstruire la liste ni déplacer le focus.
+ */
+function renderResumeOffer(sessions: Session[]): void {
+  const offer = resumeOffer(sessions, Date.now());
+  const ready = Boolean(offer?.ready && speech && offer.session.id !== identifying);
+  offeredSession = offer?.session ?? null;
+  element("resume-offer").hidden = !offer || offer.session.id === identifying;
+  element<HTMLButtonElement>("resume-offer-button").disabled = !ready;
+  if (offer) {
+    const cutAt = `La séance de ${hour(offer.session.createdAt)} a été coupée à ${hour(offer.session.pieces.at(-1)!.endedAt)}. Ce qui a été enregistré est conservé.`;
+    element("resume-offer-text").textContent = ready ? cutAt : `${cutAt} La reprise sera proposée dès que l'app sera prête et la fin de l'audio transcrite.`;
+  }
+  if (ready && !offerReady && shown === "home") announce("La reprise de l'enregistrement est possible depuis l'accueil.");
+  offerReady = ready;
+}
+
+/** Le bloc de reprise seul, relu dans le stockage : le moteur vient d'être prêt, la liste n'a pas changé. */
+async function refreshResumeOffer(): Promise<void> {
+  try {
+    renderResumeOffer((await listSessions()).sessions);
+  } catch {
+    // le stockage illisible a déjà été signalé par le rendu de l'accueil ; le bloc garde son état
+  }
 }
 
 /** Le navigateur a-t-il garanti de ne pas effacer les données de l'app de lui-même ? Demandé une fois par ouverture. */
@@ -1058,7 +1082,14 @@ element("resume").addEventListener("click", () => {
   if (shownSession && sessionState(shownSession) === "interrupted" && shownSession.id !== identifying) void startRecording(shownSession);
 });
 element("resume-offer-button").addEventListener("click", () => {
-  if (offeredSession && offeredSession.id !== identifying) void startRecording(offeredSession);
+  const session = offeredSession;
+  if (!session || session.id === identifying) return;
+  // le délai vaut au moment du geste : un accueil resté affiché longtemps ne reprend plus une coupure ancienne
+  if (!resumeOffer([session], Date.now())?.ready) {
+    void refreshResumeOffer();
+    return;
+  }
+  void startRecording(session);
 });
 onHold(stop, () => void stopRecording());
 stopAsk.addEventListener("click", () => {
@@ -1223,7 +1254,8 @@ async function boot(): Promise<void> {
   record.disabled = false;
   importButton.disabled = false;
   if (!recording) dockHint.textContent = HINT_READY;
-  if (shown === "session" || shown === "home") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
+  if (shown === "session") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
+  else if (shown === "home") await refreshResumeOffer(); // la reprise proposée à l'accueil aussi (#28)
   void catchUpInterrupted();
 }
 

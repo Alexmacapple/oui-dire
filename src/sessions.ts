@@ -256,14 +256,14 @@ export const RESUME_OFFER_MINUTES = 30;
 
 /**
  * La séance à proposer de reprendre dès l'accueil, en un geste (#28) : la dernière séance active, si elle a été
- * interrompue il y a moins de RESUME_OFFER_MINUTES et que son audio est entièrement transcrit, comme l'exige la
- * reprise (T-03). Sinon null. Le moteur prêt reste à vérifier par l'appelant.
+ * interrompue il y a au plus RESUME_OFFER_MINUTES. Sinon null. `ready` dit si sa reprise est déjà possible : il ne
+ * doit plus rester d'audio à transcrire (T-03). Le moteur prêt reste à vérifier par l'appelant.
  */
-export function resumeOffer(sessions: Session[], now: number): Session | null {
+export function resumeOffer(sessions: Session[], now: number): { session: Session; ready: boolean } | null {
   const lastActivity = (session: Session) => session.pieces.at(-1)?.endedAt ?? -Infinity;
   const latest = sessions.reduce<Session | null>((best, session) => (!best || lastActivity(session) > lastActivity(best) ? session : best), null);
-  if (!latest || sessionState(latest) !== "interrupted" || backlogSeconds(latest) > 0) return null;
-  return now - lastActivity(latest) <= RESUME_OFFER_MINUTES * 60_000 ? latest : null;
+  if (!latest || sessionState(latest) !== "interrupted" || now - lastActivity(latest) > RESUME_OFFER_MINUTES * 60_000) return null;
+  return { session: latest, ready: backlogSeconds(latest) === 0 };
 }
 
 /** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */

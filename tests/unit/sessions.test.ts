@@ -193,28 +193,33 @@ const cut = (id: string, endedAt: number, overrides: Partial<Piece> = {}): Sessi
 
 test("#28 : l'accueil propose de reprendre la dernière séance active, interrompue depuis peu", () => {
   const recent = cut("recente", T0);
-  assert.equal(resumeOffer([recent], T0 + 2 * MINUTE)?.id, "recente");
+  assert.deepEqual(resumeOffer([recent], T0 + 2 * MINUTE), { session: recent, ready: true });
   // la plus récemment active, pas la première de la liste ni la plus récemment créée
   const older = cut("ancienne", T0 - 5 * MINUTE);
-  assert.equal(resumeOffer([older, recent], T0 + MINUTE)?.id, "recente");
+  assert.equal(resumeOffer([older, recent], T0 + MINUTE)?.session.id, "recente");
   const createdLaterEndedBefore = { ...cut("creee-apres", T0 - 3 * MINUTE), createdAt: T0 - MINUTE };
-  assert.equal(resumeOffer([recent, createdLaterEndedBefore], T0 + MINUTE)?.id, "recente");
+  assert.equal(resumeOffer([recent, createdLaterEndedBefore], T0 + MINUTE)?.session.id, "recente");
+  // l'audio supprimé ne laisse rien à transcrire : la reprise est possible, comme dans la séance (#26)
+  assert.equal(resumeOffer([cut("sans-audio", T0, { transcribedSeconds: 0, audioDeleted: true })], T0 + MINUTE)?.ready, true);
+});
+
+test("#28 : avec de l'audio encore à transcrire, la séance est annoncée mais sa reprise attend (T-03)", () => {
+  const late = cut("en-retard", T0, { transcribedSeconds: 590 });
+  assert.deepEqual(resumeOffer([late], T0 + MINUTE), { session: late, ready: false });
 });
 
 test("#28 : pas de reprise proposée à l'accueil après RESUME_OFFER_MINUTES", () => {
   const recent = cut("recente", T0);
-  assert.equal(resumeOffer([recent], T0 + RESUME_OFFER_MINUTES * MINUTE)?.id, "recente");
+  assert.equal(resumeOffer([recent], T0 + RESUME_OFFER_MINUTES * MINUTE)?.session.id, "recente");
   assert.equal(resumeOffer([recent], T0 + RESUME_OFFER_MINUTES * MINUTE + 1), null);
 });
 
-test("#28 : pas de reprise proposée à l'accueil si la dernière séance active est terminée, en cours ou en retard de transcription", () => {
+test("#28 : pas de reprise proposée à l'accueil si la dernière séance active est terminée ou en cours", () => {
   const recent = cut("recente", T0);
   const finished = { ...cut("finie", T0 + MINUTE), pieces: [piece("done", { endedAt: T0 + MINUTE })] };
   // une séance finie plus récente l'emporte : l'ancienne coupure n'est plus la dernière activité
   assert.equal(resumeOffer([recent, finished], T0 + 2 * MINUTE), null);
   const elsewhere = { ...cut("ailleurs", T0 + MINUTE), pieces: [piece("recording", { endedAt: T0 + MINUTE })] };
   assert.equal(resumeOffer([recent, elsewhere], T0 + 2 * MINUTE), null);
-  // T-03 : l'arriéré se transcrit d'abord, la reprise vient ensuite
-  assert.equal(resumeOffer([cut("en-retard", T0, { transcribedSeconds: 590 })], T0 + MINUTE), null);
   assert.equal(resumeOffer([], T0), null);
 });
