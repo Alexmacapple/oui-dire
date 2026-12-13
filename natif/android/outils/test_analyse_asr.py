@@ -91,3 +91,29 @@ class MesureDirect(unittest.TestCase):
         )
         self.file.write_text(json.dumps(segment) + "\n")
         self.assertEqual(analyser(self.root)["fins_a_verifier"], [])
+
+    def test_mot_entier_et_fin_dans_la_meme_phrase(self):
+        data = json.loads(self.lines[0])
+        data["texte"] = (
+            "La réunionnaire attend le facteur. Repère deux. Bienvenue à la mairie."
+        )
+        self.file.write_text(json.dumps(data) + "\n")
+        result = analyser(self.root)
+        self.assertEqual(result["reperes_par_phrase"], [1])
+        self.assertEqual(result["fins_a_verifier"], [1])
+
+    def test_la_phrase_prime_sur_le_numero_isole(self):
+        data = json.loads(self.lines[3])
+        data["texte"] = "Le boulanger vend des croissants aux amandes le mardi."
+        self.file.write_text(self.lines[1] + json.dumps(data) + "\n")
+        self.snapshot.write_text(self.lines[1])
+        self.assertFalse(analyser(self.root)["reperes"][2]["relu_pendant_absence"])
+
+    def test_horloge_sans_seconde(self):
+        (self.root / "journal.jsonl").write_text("")
+        self.assertIsNone(analyser(self.root)["reperes"][0]["dit_pendant_absence"])
+
+    def test_absence_du_retour_explicite(self):
+        self.log.write_text("depart epoch_ms 1000\n")
+        with self.assertRaisesRegex(ValueError, "retour"):
+            analyser(self.root)

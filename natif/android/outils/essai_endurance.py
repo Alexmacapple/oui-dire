@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import time
 import wave
+from contextlib import ExitStack
 from pathlib import Path
 
 from analyse import enveloppe, lire_wav, phrases
@@ -34,7 +35,7 @@ def tap(label):
     subprocess.run(
         ["bash", HERE / "ui.sh", "toucher", label],
         check=True,
-        env={**os.environ, "SERIE": SERIAL},
+        env={**os.environ, "SERIE": SERIAL, "ADB": str(ADB)},
         timeout=15,
     )
 
@@ -83,8 +84,67 @@ def now():
     return time.time_ns() // 1_000_000
 
 
+def latest():
+    """Seule une absence constatée équivaut à un premier lancement."""
+    value = shell(
+        "run-as",
+        PACKAGE,
+        "sh",
+        "-c",
+        "'if [ -d files/seances ]; then cat files/seances/derniere.txt; else echo initial; fi'",
+    )
+    if value == "initial":
+        return None
+    if not re.fullmatch(r"\d{8}-\d{6}", value):
+        raise RuntimeError("Identifiant de séance illisible")
+    return value
+
+
+def stop_and_collect(folder, session):
+    # La cible dédiée était inactive avant le démarrage. Même sans identifiant,
+    # arrêter une prise apparue depuis, sans lire les données d'une autre séance.
+    if session is None:
+        if "isForeground=true" in shell("dumpsys", "activity", "services", PACKAGE):
+            tap("Arrêter l.enregistrement")
+        return
+    tap("Arrêter l.enregistrement")
+    for _ in range(120):
+        journal = read_session(session, "journal.jsonl")
+        if any(row.get("evt") == "file_videe" for row in complete_rows(journal)):
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Transcription inachevée, collecte finale suspendue")
+    (folder / "journal.jsonl").write_bytes(journal)
+    for name in ["segments.jsonl", "audio.pcm"]:
+        (folder / name).write_bytes(read_session(session, name))
+
+
+def read_session(session, name):
+    return adb(
+        "shell",
+        "-T",
+        "run-as",
+        PACKAGE,
+        "cat",
+        f"files/seances/{session}/{name}",
+        timeout=60,
+    )
+
+
+def complete_rows(data):
+    # La dernière ligne peut être en cours d’écriture, y compris au milieu d’un caractère.
+    return [json.loads(line) for line in data.split(b"\n")[:-1] if line.strip()]
+
+
+def stop_player(player):
+    if player.poll() is None:
+        player.kill()
+        player.wait()
+
+
 def run(folder, minutes, audio):
-    if adb("emu", "avd", "name").splitlines()[0] != b"oui-dire-natif":
+    if adb("emu", "avd", "name").splitlines()[:1] != [b"oui-dire-natif"]:
         raise RuntimeError("Émulateur oui-dire-natif attendu")
     if shell("dumpsys", "deviceidle", "get", "deep") != "ACTIVE":
         raise RuntimeError("Démarrer sur un émulateur de test éveillé")
@@ -92,9 +152,6 @@ def run(folder, minutes, audio):
         raise RuntimeError("Prise déjà en cours")
     adb("emu", "avd", "hostmicoff")
     shell("am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
-
-    def latest():
-        return shell("run-as", PACKAGE, "cat", "files/seances/derniere.txt")
 
     def log(message):
         with (folder / "deroule.txt").open("a") as out:
@@ -104,39 +161,24 @@ def run(folder, minutes, audio):
     def pid():
         return shell("pidof", PACKAGE)
 
-    def read(name):
-        return adb(
-            "exec-out",
-            "run-as",
-            PACKAGE,
-            "cat",
-            f"files/seances/{session}/{name}",
-            timeout=60,
-        )
-
     def wait_until(seconds):
         time.sleep(max(0, start + seconds - time.monotonic()))
         if player.poll() not in (None, 0):
             raise RuntimeError("Injection audio interrompue")
 
     log("pid " + pid())
-    player = None
+    previous = latest()
     session = None
-    sleeping = False
-    try:
-        previous = latest()
-    except subprocess.CalledProcessError:
-        # Aucune séance lors de la première utilisation.
-        previous = ""
-    tap("Démarrer l.enregistrement")
-    try:
+    with ExitStack() as cleanup:
+        cleanup.callback(lambda: stop_and_collect(folder, session))
+        tap("Démarrer l.enregistrement")
         time.sleep(2)
         current = latest()
-        if current == previous or not re.fullmatch(r"\d{8}-\d{6}", current):
+        if not current or current == previous:
             raise RuntimeError("Aucune nouvelle séance identifiable")
         session = current
         for _ in range(60):
-            journal = read("journal.jsonl")
+            journal = read_session(session, "journal.jsonl")
             if b'"evt":"arret"' in journal or b'"evt":"moteur_erreur"' in journal:
                 raise RuntimeError("Nouvelle prise indisponible")
             if b'"evt":"moteur_pret"' in journal:
@@ -152,61 +194,52 @@ def run(folder, minutes, audio):
             player = subprocess.Popen(
                 ["node", HERE / "injecter.mjs", str(minutes)], stdin=source
             )
+        cleanup.callback(stop_player, player)
         wait_until(10)
-        rows = [json.loads(line) for line in read("journal.jsonl").splitlines()]
+        rows = complete_rows(read_session(session, "journal.jsonl"))
         if not any(row.get("rms", 0) > 0.01 for row in rows[-4:]):
             raise RuntimeError("Entrée muette avant le départ, essai non concluant")
         (folder / "avant.png").write_bytes(adb("exec-out", "screencap", "-p"))
         wait_until(15)
         log(f"depart epoch_ms {now()}")
-        sleeping = True
-        shell("input keyevent KEYCODE_SLEEP; dumpsys battery unplug")
+        sleep_state = cleanup.enter_context(ExitStack())
+        sleep_state.callback(wake)
+        shell("input", "keyevent", "KEYCODE_SLEEP")
+        shell("dumpsys", "battery", "unplug")
         time.sleep(2)
         log(shell("dumpsys deviceidle force-idle"))
         for minute in range(1, minutes + 1):
             wait_until(minute * 60 - (17 if minute == minutes else 3))
-            data = read("segments.jsonl")
+            data = read_session(session, "segments.jsonl")
             timestamp = now()
             (folder / f"minute-{minute:02}.jsonl").write_bytes(data)
             state = shell("dumpsys deviceidle get deep")
             log(f"releve {minute} {timestamp} {len(data.splitlines())} {pid()} {state}")
             log("mémoire " + shell(f"dumpsys meminfo {PACKAGE} | grep 'TOTAL PSS'"))
         wait_until(minutes * 60 - 16)
-        (folder / "avant-retour.jsonl").write_bytes(read("segments.jsonl"))
+        (folder / "avant-retour.jsonl").write_bytes(
+            read_session(session, "segments.jsonl")
+        )
         log(f"lecture du disque avant retour {now()}")
         log("veille avant retour " + shell("dumpsys deviceidle get deep"))
         wait_until(minutes * 60 - 15)
         log(f"retour epoch_ms {now()}")
-        wake()
-        sleeping = False
+        sleep_state.close()
         wait_until(minutes * 60 - 12)
         (folder / "retour.png").write_bytes(adb("exec-out", "screencap", "-p"))
         log(f"injection {player.wait(timeout=25)}")
         wait_until(minutes * 60 + 4)
         log("pid avant l'arrêt " + pid())
-    finally:
-        if player and player.poll() is None:
-            player.kill()
-            player.wait()
-        if sleeping:
-            wake()
-        if session is not None:
-            tap("Arrêter l.enregistrement")
-            for _ in range(60):
-                journal = read("journal.jsonl")
-                if b'"evt":"file_videe"' in journal:
-                    break
-                time.sleep(1)
-            (folder / "journal.jsonl").write_bytes(journal)
-            (folder / "segments.jsonl").write_bytes(read("segments.jsonl"))
-            (folder / "audio.pcm").write_bytes(read("audio.pcm"))
 
 
 def wake():
-    shell(
-        "dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"
-    )
-    shell("am", "start", "-n", PACKAGE + "/.MainActivity")
+    # Toutes les étapes de remise en état doivent être tentées, même après un refus.
+    with ExitStack() as cleanup:
+        cleanup.callback(shell, "am", "start", "-n", PACKAGE + "/.MainActivity")
+        cleanup.callback(shell, "wm", "dismiss-keyguard")
+        cleanup.callback(shell, "input", "keyevent", "KEYCODE_WAKEUP")
+        cleanup.callback(shell, "dumpsys", "battery", "reset")
+        shell("dumpsys", "deviceidle", "unforce")
 
 
 if __name__ == "__main__":

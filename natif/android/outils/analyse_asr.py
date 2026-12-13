@@ -53,9 +53,44 @@ def numero(mot):
     return int(mot) if mot.isdigit() else NOMBRES.index(mot) + 1
 
 
+LAST_WORDS = [
+    re.findall(r"\w+", line.casefold())[-1]
+    for line in Path(__file__).with_name("reperes.txt").read_text().splitlines()
+]
+
+
+def markers(text):
+    """Associer mot-clé, numéro et fin sans traverser le repère suivant."""
+    matches = list(STRICT.finditer(text))
+    boundaries = [0, *(m.start() for m in matches), len(text)]
+    for start, end in pairwise(boundaries):
+        label = STRICT.match(text, start)
+        for sentence in re.split(r"[.!?]", text[start:end]):
+            words = re.findall(r"\w+", sentence.casefold())
+            for number, keyword in enumerate(MOTS_CLES, 1):
+                if keyword in words:
+                    tail = words[words.index(keyword) + 1 :]
+                    yield (
+                        number,
+                        LAST_WORDS[number - 1] in tail,
+                        bool(label and numero(label[1]) == number),
+                    )
+
+
+def complete_lines(data):
+    """Seulement les enregistrements JSONL terminés et non vides."""
+    return sum(bool(line.strip()) for line in data.split(b"\n")[:-1])
+
+
 def charger(dossier):
     deroule = (dossier / "deroule.txt").read_text()
-    epoch = lambda cle: int(re.search(cle + r" epoch_ms (\d+)", deroule).group(1))
+
+    def epoch(key):
+        match = re.search(rf"\b{key} epoch_ms (\d+)", deroule)
+        if not match:
+            raise ValueError(f"Horodatage manquant dans deroule.txt ({key})")
+        return int(match[1])
+
     lignes = [
         json.loads(x)
         for x in (dossier / "journal.jsonl").read_text().splitlines()
@@ -74,6 +109,8 @@ def horloge(lignes):
     pts = [((x["s"] + 1), x["t"]) for x in lignes if "s" in x]
 
     def f(sec):
+        if not pts:
+            return None
         for (a, ta), (b, tb) in pairwise(pts):
             if a <= sec <= b:
                 return ta + (tb - ta) * (sec - a) / (b - a)
@@ -103,7 +140,7 @@ def confirmed_segments(folder, log, segments, departure, return_time):
     if not (folder / "segments.jsonl").read_bytes().startswith(data):
         return None
     # La dernière ligne peut être en cours d’écriture au moment de la lecture.
-    complete = sum(bool(line.strip()) for line in data.split(b"\n")[:-1])
+    complete = complete_lines(data)
     return [s for s in segments[:complete] if departure <= s["t"] <= read_at]
 
 
@@ -119,21 +156,17 @@ def analyser(dossier):
             if 1 <= n <= 10:
                 reperes.setdefault(n, s)
     par_phrase = {}
-    references = Path(__file__).with_name("reperes.txt").read_text().splitlines()
     endings_to_check = []
-    for i, mot in enumerate(MOTS_CLES, 1):
-        for s in segs:
-            if mot in s["texte"].lower():
-                par_phrase.setdefault(i, s)
-                # Un mot-clé peut subsister dans une phrase coupée. Signaler les
-                # fins à contrôler, y compris si le moteur a scindé la phrase.
-                last_word = re.findall(r"\w+", references[i - 1].casefold())[-1]
-                if last_word not in re.findall(r"\w+", s["texte"].casefold()):
-                    endings_to_check.append(i)
-                break
+    for segment in segs:
+        for index, complete, _ in markers(segment["texte"]):
+            if index not in par_phrase:
+                par_phrase[index] = segment
+                if not complete:
+                    endings_to_check.append(index)
+    endings_to_check.sort()
     detail = []
     for n in range(1, 11):
-        s = reperes.get(n) or par_phrase.get(n)
+        s = par_phrase.get(n) or reperes.get(n)
         if not s:
             detail.append({"repere": n, "strict": False, "phrase": False})
             continue
@@ -144,7 +177,9 @@ def analyser(dossier):
                 "strict": n in reperes,
                 "phrase": n in par_phrase,
                 "texte": s["texte"],
-                "dit_pendant_absence": dit_deb >= t_depart and dit_fin <= t_retour,
+                "dit_pendant_absence": None
+                if dit_deb is None
+                else dit_deb >= t_depart and dit_fin <= t_retour,
                 "ecrit_pendant_absence": t_depart <= s["t"] < t_retour,
                 "relu_pendant_absence": s in confirmed
                 if confirmed is not None

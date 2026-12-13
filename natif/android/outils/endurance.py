@@ -8,15 +8,15 @@ import argparse
 import json
 import re
 import statistics
+from itertools import pairwise
 from pathlib import Path
 
 from analyse_asr import (
-    MOTS_CLES,
-    STRICT,
     charger,
+    complete_lines,
     confirmed_segments,
     horloge,
-    numero,
+    markers,
     percentile95,
 )
 
@@ -51,7 +51,7 @@ def read_snapshot(folder, minute, log, final, start, departure, wake):
     ):
         return None
     # Ne pas compter une dernière ligne dont l’écriture se poursuit.
-    return timestamp, data.count(b"\n")
+    return timestamp, complete_lines(data)
 
 
 def summarize(folder, duration):
@@ -61,8 +61,6 @@ def summarize(folder, duration):
     clock = horloge(journal)
     final = (folder / "segments.jsonl").read_bytes()
     confirmed = confirmed_segments(folder, log, segments, departure, wake)
-    references = Path(__file__).with_name("reperes.txt").read_text().splitlines()
-    endings = [re.findall(r"\w+", line.casefold())[-1] for line in references]
     # Classer par instant de parole, même si le texte a été produit en retard.
     buckets = [[] for _ in range(duration)]
     for index, segment in enumerate(segments if rows else []):
@@ -78,15 +76,19 @@ def summarize(folder, duration):
         snapshot = read_snapshot(folder, minute, log, final, start, departure, wake)
         keywords, numbers, endings_seen, seen = set(), set(), set(), set()
         for index, segment in bucket:
-            text = segment["texte"]
-            numbers.update(numero(match[1]) for match in STRICT.finditer(text))
-            words = set(re.findall(r"\w+", text.casefold()))
-            for number, keyword in enumerate(MOTS_CLES, 1):
-                if keyword not in words:
-                    continue
+            for number, has_end, exact in markers(segment["texte"]):
+                if exact:
+                    numbers.add(number)
                 keywords.add(number)
-                if endings[number - 1] in words:
+                if has_end:
                     endings_seen.add(number)
+                if not (
+                    departure
+                    <= clock(segment["debut_s"])
+                    <= clock(segment["fin_s"])
+                    <= wake
+                ):
+                    continue
                 if (
                     snapshot
                     and index < snapshot[1]
@@ -118,15 +120,32 @@ def summarize(folder, duration):
     pids.update(str(x["pid"]) for x in journal + segments if "pid" in x)
     memory = [int(x) for x in re.findall(r"TOTAL PSS:\s+(\d+)", log)]
     delays = [s["delai_s"] for s in segments if departure <= s["t"] < wake]
+    # L’essai éteint l’écran à 15 s et le rallume 15 s avant la fin.
+    # Les bornes de la minute excluent un recalcul tronqué à une durée plus courte.
+    window_matches = (
+        start < departure < wake
+        and (wake - start) // 60000 == duration - 1
+        and (departure - start) // 60000 == 0
+    )
     complete = (
         bool(rows)
         and rows[0]["t"] - 1000 <= start
         and rows[-1]["t"] >= start + duration * 60000
         and all(r["s"] == i for i, r in enumerate(rows))
+        and all(0 < right["t"] - left["t"] < 2000 for left, right in pairwise(rows))
     )
-    drained = any(x.get("evt") == "file_videe" and x.get("complet") for x in journal)
+    final_states = [x for x in journal if x.get("evt") == "file_videe"]
+    drained = (
+        bool(final_states)
+        and final_states[-1].get("complet") is True
+        and final_states[-1].get("arriere_depuis_s") is None
+    )
     zeros = zero_runs(rows)
-    muted = sum(r.get("muet_systeme") is True for r in rows)
+    muted = (
+        sum(r["muet_systeme"] is True for r in rows)
+        if rows and all(isinstance(r.get("muet_systeme"), bool) for r in rows)
+        else None
+    )
     count = sum(len(m["mots_cles"]) for m in details)
     end_ok = not any(m["fins_a_verifier"] for m in details)
     injection_ok = "injection 0" in log.splitlines()
@@ -147,6 +166,7 @@ def summarize(folder, duration):
         if confirmed is not None
         else None,
         "journal_complet": complete,
+        "duree_coherente": window_matches,
         "file_videe": drained,
         "injection_reussie": injection_ok,
         "veille_avant_retour": idle_at_end,
@@ -168,7 +188,8 @@ def summarize(folder, duration):
                 injection_ok,
                 len(pids) == 1,
                 not zeros,
-                not muted,
+                muted == 0,
+                window_matches,
                 idle_at_end,
                 text_ok,
             )
