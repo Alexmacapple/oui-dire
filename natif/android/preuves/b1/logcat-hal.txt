@@ -1,0 +1,3 @@
+lignes pcm_readi failed : 438
+12-11 23:47:39.034   456  7982 W android.hardware.audio@7.1-impl.ranchu: pcmRead:221 pcm_readi failed with 'cannot read/write stream data: I/O error' (-1)
+12-11 23:48:24.578   456  7982 W android.hardware.audio@7.1-impl.ranchu: pcmRead:221 pcm_readi failed with 'cannot read/write stream data: I/O error' (-1)

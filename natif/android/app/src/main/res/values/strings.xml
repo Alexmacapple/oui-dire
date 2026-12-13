@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ouï-dire natif</string>
+    <string name="demarrer">Démarrer l’enregistrement</string>
+    <string name="arreter">Arrêter l’enregistrement</string>
+    <string name="etat_arret">Enregistrement arrêté.</string>
+    <string name="etat_actif">Enregistrement en cours. Vous pouvez quitter l’app : le micro reste actif.</string>
+    <string name="permission_refusee">Permission du micro refusée : l’enregistrement ne peut pas démarrer.</string>
+    <string name="canal_nom">Enregistrement en cours</string>
+    <string name="notif_titre">Ouï-dire enregistre</string>
+    <string name="notif_texte">Le micro est actif. Touchez pour revenir à l’app.</string>
+</resources>

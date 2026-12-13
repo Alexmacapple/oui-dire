@@ -1,0 +1,135 @@
+{
+ "essai": "b1-volet0-r3",
+ "secondes_journal": 79,
+ "duree_pcm_s": 79.5,
+ "absence_s": 26.4,
+ "absence": {
+  "secondes": 25,
+  "dbfs_min": -68.2,
+  "dbfs_mediane": -24.5,
+  "rms_nul": 0,
+  "zeros_max": 0.0626,
+  "secondes_100pc_zeros": 0,
+  "muet_systeme_vrai": 0
+ },
+ "toute_seance": {
+  "secondes_100pc_zeros": 11,
+  "muet_systeme_vrai": 0
+ },
+ "recalage": {
+  "nominal_pas": 94,
+  "retenu_pas": 93,
+  "ecart_s": -0.1
+ },
+ "blancs_dbfs_mediane": -67.9,
+ "blancs_absence_dbfs_mediane": -68.1,
+ "phrases": [
+  {
+   "phrase": 1,
+   "debut_s": 0.0,
+   "fin_s": 4.0,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -20.8,
+   "ref_dbfs_mediane": -20.7,
+   "correlation_enveloppe": 0.67
+  },
+  {
+   "phrase": 2,
+   "debut_s": 6.1,
+   "fin_s": 10.0,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -20.7,
+   "ref_dbfs_mediane": -21.4,
+   "correlation_enveloppe": 0.9
+  },
+  {
+   "phrase": 3,
+   "debut_s": 12.4,
+   "fin_s": 16.3,
+   "pendant_absence": false,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -20.7,
+   "ref_dbfs_mediane": -20.5,
+   "correlation_enveloppe": 0.9
+  },
+  {
+   "phrase": 4,
+   "debut_s": 18.4,
+   "fin_s": 23.1,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -22.3,
+   "ref_dbfs_mediane": -23.4,
+   "correlation_enveloppe": 0.82
+  },
+  {
+   "phrase": 5,
+   "debut_s": 25.4,
+   "fin_s": 29.8,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -22.8,
+   "ref_dbfs_mediane": -21.5,
+   "correlation_enveloppe": 0.81
+  },
+  {
+   "phrase": 6,
+   "debut_s": 31.9,
+   "fin_s": 36.2,
+   "pendant_absence": true,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -21.2,
+   "ref_dbfs_mediane": -21.7,
+   "correlation_enveloppe": 0.83
+  },
+  {
+   "phrase": 7,
+   "debut_s": 38.4,
+   "fin_s": 42.7,
+   "pendant_absence": false,
+   "chevauche_absence": true,
+   "capte_dbfs_mediane": -21.1,
+   "ref_dbfs_mediane": -20.7,
+   "correlation_enveloppe": 0.82
+  },
+  {
+   "phrase": 8,
+   "debut_s": 44.8,
+   "fin_s": 48.7,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -22.0,
+   "ref_dbfs_mediane": -21.7,
+   "correlation_enveloppe": 0.93
+  },
+  {
+   "phrase": 9,
+   "debut_s": 50.8,
+   "fin_s": 54.4,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -22.5,
+   "ref_dbfs_mediane": -22.3,
+   "correlation_enveloppe": 0.79
+  },
+  {
+   "phrase": 10,
+   "debut_s": 56.5,
+   "fin_s": 61.2,
+   "pendant_absence": false,
+   "chevauche_absence": false,
+   "capte_dbfs_mediane": -21.6,
+   "ref_dbfs_mediane": -22.8,
+   "correlation_enveloppe": 0.83
+  }
+ ],
+ "evenements": [
+  "debut",
+  "capture_demarree",
+  "arriere_plan",
+  "premier_plan",
+  "arret"
+ ]
+}

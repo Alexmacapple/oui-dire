@@ -1,0 +1,8 @@
+[23:54:36] +0s essai doze-r2, cas doze ; parole epoch_ms 1797029676829
+[23:54:52] +16s depart epoch_ms 1797029692052 : écran éteint
+[23:54:54] +18s force-idle : Now forced in to deep idle mode
+[23:55:20] +44s deep avant réveil : IDLE
+[23:55:20] +44s retour epoch_ms 1797029720609
+[23:55:43] +67s fin de la parole epoch_ms 1797029743078
+[23:55:49] +73s arrêt
+[23:55:49] +73s séance 20261211-235427 ; lignes « silencing » dans logcat : 0

@@ -1,0 +1,6 @@
+[23:45:46] +0s essai temoin, cas temoin ; parole epoch_ms 1797029146063
+[23:46:01] +15s depart epoch_ms 1797029161332 : aucun, reste au premier plan
+[23:46:27] +41s retour epoch_ms 1797029187690
+[23:46:52] +66s fin de la parole epoch_ms 1797029212336
+[23:46:58] +72s arrêt
+[23:46:58] +72s séance 20261211-234536 ; lignes « silencing » dans logcat : 0

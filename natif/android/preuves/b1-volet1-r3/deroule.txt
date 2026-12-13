@@ -1,0 +1,6 @@
+[00:00:40] +0s essai b1-volet1-r3, cas b1 ; parole epoch_ms 1797030040561
+[00:00:55] +15s depart epoch_ms 1797030055834 : Réglages
+[00:01:26] +46s retour epoch_ms 1797030086420
+[00:01:46] +66s fin de la parole epoch_ms 1797030106787
+[00:01:52] +72s arrêt
+[00:01:53] +73s séance 20261212-000031 ; lignes « silencing » dans logcat : 0
