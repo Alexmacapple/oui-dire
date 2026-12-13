@@ -2,6 +2,11 @@
 
 Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail technique est dans l'historique Git et dans [le bilan de la v1](docs/bilan-v1.md).
 
+## Corrections en attente de publication
+
+- Sur le web, « Réessayer le téléchargement » relance le chargement depuis le message d’erreur, sans repasser par le guide d’installation. L’app explique quand le modèle doit être téléchargé à nouveau.
+- Dans le prototype Android, les commandes restent accessibles en paysage avec le texte agrandi. Le message de refus du micro reste affiché et indique comment rétablir l’accès.
+
 ## Mises à jour publiées du 11 au 13 décembre 2026
 
 [Déploiement du 13 décembre](https://github.com/Alexmacapple/oui-dire/actions/runs/49124010900) · [Suivi des issues](docs/suivi.md)

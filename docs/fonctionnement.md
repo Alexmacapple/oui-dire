@@ -210,7 +210,9 @@ Un énoncé est attribué en entier à une voix. Les seuils de ressemblance sont
 
 ## Premier lancement et pannes
 
-Quand le modèle n'est pas sur l'appareil, l'app ouvre sur un écran qui annonce le téléchargement (308 Mo, une seule fois, Wi-Fi conseillé, stockage propre à l'app ajoutée à l'écran d'accueil) et montre sa progression ; l'enregistrement s'ouvre à la fin. Si le modèle manque alors que l'app a déjà servi (repère local ou séances présentes), le même écran explique que le navigateur a effacé des données. Si tout a été effacé d'un coup, rien ne distingue ce cas d'une première ouverture.
+Quand le modèle manque, l’app indique la taille à télécharger (308 Mo pour le modèle complet), conseille le Wi-Fi et montre la progression. Si un repère local ou des séances attestent une utilisation antérieure, elle signale l’effacement. Si tout a été effacé, elle affiche le premier lancement.
+
+Après une panne, « Réessayer le téléchargement » apparaît dans l’alerte. Au premier lancement, le clic conserve le choix du navigateur dans l’entrée d’historique le temps du rechargement. L’app consomme ce choix avant de relancer le téléchargement, même si aucun fichier n’a été reçu. Les autres onglets gardent leur fonctionnement habituel.
 
 Les pannes ont chacune leur message : micro refusé (avec le chemin pour l'autoriser dans Safari), micro absent ou occupé, micro muet ou coupé, plus de place pendant un enregistrement, sauvegarde refusée, modèle téléchargé mais impossible à conserver, téléchargement interrompu (avec un bouton pour réessayer), rattrapage en échec (avec « Réessayer le rattrapage »).
 

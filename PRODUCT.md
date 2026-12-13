@@ -33,7 +33,7 @@ premier téléchargement du modèle. Le téléphone suffit, sans serveur ni comp
 - Appareil de référence : iPhone 12 Pro Max, Safari, app ajoutée à l'écran d'accueil. Chrome sur Android doit
   fonctionner aussi.
 - Salle de réunion, éclairage de bureau, téléphone à plat sur la table, écran maintenu allumé pendant l'enregistrement.
-- Première ouverture avec réseau : téléchargement du modèle, environ 308 Mo, une seule fois, Wi-Fi conseillé.
+- À la première ouverture ou après effacement du modèle, prévoir une connexion pour télécharger environ 308 Mo. Wi-Fi conseillé.
 - Le navigateur peut effacer les données d'une web app : en fin de réunion, l'app rappelle de partager le texte.
 
 ## Capabilities and Constraints

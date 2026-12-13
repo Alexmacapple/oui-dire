@@ -107,6 +107,48 @@ test("#17 : onglet de téléphone neuf : l'écran d'installation, et aucun fichi
   else testInfo.annotations.push({ type: "non vérifié", description: "garde hors site affirmé en Chromium seulement (tests/support/app.ts)" });
 });
 
+test("après une panne complète, Réessayer relance le modèle sans redemander le choix du navigateur", async ({ page }) => {
+  let offline = true;
+  let requestsAfterRetry = 0;
+  await page.route("**/models/nano-q4/**", (route) => {
+    if (offline) return route.abort();
+    requestsAfterRetry++;
+    return route.continue();
+  });
+  await page.goto(GUIDED);
+  await page.locator("#install-browser").click();
+  const retry = page.getByRole("button", { name: "Réessayer le téléchargement" });
+  await expect(retry).toBeVisible();
+  await expect(page.locator("#download-caption")).toHaveText("Téléchargement interrompu.");
+  await expect(page.locator("#download-label")).not.toContainText("préparation");
+  await expect(page.locator("#keep-open")).toBeHidden();
+  // Playwright ferait défiler la page avant le clic et masquerait la superposition du quai.
+  expect.soft(await retry.evaluate((button) => {
+    const r = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), "la commande de reprise est directement accessible").toBe(true);
+
+  offline = false;
+  await retry.click();
+  await expect.poll(() => requestsAfterRetry, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect(page.locator("#view-install")).toBeHidden();
+  await expectReady(page);
+  await expect(page.locator("#record")).toBeEnabled();
+});
+
+test("la reprise après panne ne dispense pas du choix à l’ouverture suivante", async ({ page }) => {
+  await page.route("**/models/nano-q4/**", (route) => route.abort());
+  await page.goto(GUIDED);
+  await page.locator("#install-browser").click();
+  await expect(page.locator("#retry")).toBeVisible();
+  await Promise.all([page.waitForEvent("load"), page.locator("#retry").click()]);
+  await expect(page.locator("#retry")).toBeVisible();
+  // Aucun fichier reçu. Un rechargement ordinaire doit de nouveau laisser le choix.
+  await page.reload();
+  await expect(page.locator("#view-install")).toBeVisible();
+  await expect(page.locator("#view-first")).toBeHidden();
+});
+
 // Critère 2, iPhone. Mutation : installGuide rend "android-steps" pour "ios" ; ou renderInstallGuide ignore platform.
 test("#17 : sur iPhone, les étapes de Safari, même si un événement d'installation arrivait", async ({ page, browserName }) => {
   test.skip(browserName !== "webkit", "projet iPhone");

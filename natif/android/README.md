@@ -28,6 +28,8 @@ L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annex
 
 ## Tests
 
+- Refuser l’accès au micro, attendre au moins deux secondes et tourner l’écran. Le message doit rester lisible et indiquer comment rétablir l’accès. Autoriser ensuite le micro et démarrer un enregistrement. Le message doit disparaître.
+- Pendant un enregistrement, passer en paysage sur un petit écran (essai à 1 540 × 840 pixels, 420 ppp). Agrandir le texte à 200 % et vérifier en thème clair et sombre que le bouton « Arrêter l’enregistrement » reste accessible sans défilement. Le toucher sans changer d’orientation et vérifier que l’état passe à « Enregistrement arrêté ».
 - Parité des log-mel (JVM) : `python3 outils/reference_logmel.py ../../app/assets/reference/fr-courte.wav app/build/reference/fr-courte-logmel.f32`, puis `./gradlew testDebugUnitTest`. Référence numpy écrite à part et contrôlée par ONNX Runtime pour Python.
 - Transcription sur l'émulateur : `outils/essai-asr.sh <sortie.txt>` lance un essai instrumenté (variante debug, sans bibliothèque de test). `fr-courte.wav` doit donner exactement la phrase de référence, et chaque fixture de `tests/fixtures/audio/` un WER d'au plus 15 %.
 

@@ -77,8 +77,7 @@ let desktopNote = false;
 /** onglet de téléphone déjà utilisé : le bandeau d'installation et de partage, aux mêmes endroits */
 let installBanner = false;
 const retry = element<HTMLButtonElement>("retry");
-/** le modèle manque et n'a pas pu être téléchargé, mais des séances existent : elles restent lisibles, l'enregistrement
- * reste indisponible, et ce message d'échec reste affiché, avec « Réessayer », sur tous les écrans */
+/** Le chargement du modèle a échoué. L’alerte et sa commande de reprise restent visibles pendant la navigation. */
 let modelFailure: string | null = null;
 /** l'indice du quai qui va avec modelFailure */
 let modelFailureHint = HINT_NO_MODEL;
@@ -1075,7 +1074,11 @@ stopConfirm.addEventListener("keydown", (event) => {
 
 // --- Démarrage ---
 
-element("retry").addEventListener("click", () => location.reload());
+retry.addEventListener("click", () => {
+  // Le choix du navigateur ne vaut que pour cette relance, sans modifier l’URL ni les autres onglets.
+  if (firstLaunch) history.replaceState({ retryDownload: true, previous: history.state }, "");
+  location.reload();
+});
 
 async function renderRoute(focus: boolean): Promise<void> {
   if (recording) return; // l'écran d'enregistrement ne se quitte que par l'arrêt
@@ -1084,6 +1087,7 @@ async function renderRoute(focus: boolean): Promise<void> {
     return;
   }
   if (firstLaunch) {
+    if (modelFailure) showFailure(modelFailure);
     show("first", "Première ouverture", focus); // nulle part où aller tant que le modèle n'est pas là
     return;
   }
@@ -1122,6 +1126,8 @@ function renderFirstAwake(hold: ScreenHold | null): void {
 async function boot(): Promise<void> {
   // avant le modèle : si la page doit se recharger pour être isolée, autant ne rien avoir commencé
   if ((await ensureIsolation()) === "reloading") return;
+  const retrying = history.state?.retryDownload === true;
+  if (retrying) history.replaceState(history.state.previous, "");
   // Le modèle est-il sur l'appareil ? Sinon c'est une première ouverture, ou le navigateur a effacé des données.
   const { missingBytes, totalBytes } = await modelStatus().catch(() => ({ missingBytes: 0, totalBytes: 0 }));
   firstLaunch = missingBytes > 0;
@@ -1145,7 +1151,7 @@ async function boot(): Promise<void> {
   address.href = address.textContent = APP_BASE;
   if (start.banner) element("install-guide-banner").append(element("install-guide"));
   renderInstallGuide();
-  if (start.screen === "install") {
+  if (start.screen === "install" && !retrying) {
     installFirst = true;
     await renderRoute(false);
     await new Promise<void>((resolve) => (chooseBrowser = resolve));
@@ -1178,24 +1184,24 @@ async function boot(): Promise<void> {
           ? `Le téléchargement du modèle s'est interrompu (${reason.message}). Vérifiez la connexion, puis réessayez : ce qui est déjà téléchargé est gardé.`
           : `Chargement impossible : ${reason.message}`;
     element("download-caption").textContent = "Téléchargement interrompu.";
-    retry.hidden = !firstLaunch;
     await awake?.stop();
     element("first-awake").hidden = true;
+    element("keep-open").hidden = true;
+    modelFailure = message;
+    retry.hidden = false;
     // Le modèle manque (effacé, jamais conservé) et le réseau fait défaut : les séances déjà enregistrées sont
     // intactes et doivent rester lisibles, copiables, partageables. Sans séance, l'écran de premier lancement reste.
     if (firstLaunch && (await listSessions().catch(() => ({ sessions: [] }))).sessions.length > 0) {
-      modelFailure = message;
       firstLaunch = false;
       await renderRoute(true); // l'accueil, l'alerte et « Réessayer » ; le bouton d'enregistrement reste désactivé
     } else if (!firstLaunch) {
       // le modèle est sur l'appareil mais ne se charge pas : l'alerte et « Réessayer » restent à chaque écran
-      modelFailure = message;
       modelFailureHint = HINT_MODEL_FAILED;
       retry.textContent = "Recharger l'app"; // rien à télécharger : le bouton recharge la page (r1-z03-013)
-      retry.hidden = false;
       await renderRoute(false);
     } else {
       showFailure(message);
+      retry.focus();
     }
     return;
   }

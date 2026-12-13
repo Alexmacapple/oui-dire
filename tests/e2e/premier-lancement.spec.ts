@@ -47,9 +47,11 @@ test("au premier lancement, l'écran d'explication puis la progression s'affiche
   await expect(page.locator("#view-first")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Avant la première réunion, un téléchargement" })).toBeVisible();
   await expect(page.locator("#first-size")).toHaveText("308 Mo");
-  await expect(page.locator("#view-first")).toContainText("une seule fois");
+  await expect(page.locator("#view-first")).toContainText("à télécharger");
   await expect(page.locator("#view-first")).toContainText("Wi-Fi conseillé");
-  await expect(page.locator("#view-first")).toContainText("Ajoutée à l'écran d'accueil, l'app a son propre stockage : elle téléchargera le modèle une fois de plus");
+  await expect(page.locator("#view-first")).toContainText("Sur iPhone, l’app installée et Safari ont chacun leur stockage");
+  await expect(page.locator("#view-first")).toContainText("Si le modèle est effacé");
+  await expect(page.locator("#view-first, #view-install").filter({ hasText: /plus jamais|une seule fois/ })).toHaveCount(0);
   await expectReady(page);
 
   // la progression : des étapes croissantes jusqu'à 308 Mo, sur l'écran de premier lancement, bouton indisponible

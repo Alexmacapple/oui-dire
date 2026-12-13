@@ -684,6 +684,12 @@ button:disabled {
   margin-bottom: 0;
 }
 
+#failure > #retry {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
 #failure ol,
 #failure ul {
   padding-left: 1.75rem;

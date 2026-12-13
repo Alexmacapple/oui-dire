@@ -30,7 +30,7 @@ Ouvrir l'adresse sur le téléphone : l'app montre d'abord comment l'ajouter à 
 - **iPhone** : ouvrir le site dans Safari, Partager, « Sur l'écran d'accueil », Ajouter.
 - **Android** : ouvrir le site dans Chrome, toucher « Installer Ouï-dire », ou menu ⋮, « Installer l'application ». Non testé sur un vrai téléphone ([#18](https://github.com/Alexmacapple/oui-dire/issues/18)).
 
-Ouvrir ensuite l'app depuis son icône, en Wi-Fi la première fois (308 Mo, une seule fois). Sur iPhone, l’app installée et Safari conservent leurs séances séparément.
+Ouvrir ensuite l’app depuis son icône, en Wi-Fi pour le premier téléchargement (308 Mo). Si le modèle est effacé, il faudra le télécharger à nouveau. Sur iPhone, l’app installée et Safari conservent leurs séances séparément.
 
 **Si vous devez changer d’app sur iPhone**, testez d’abord la [copie de secours dans Safari](docs/guide.md#changer-dapp-sur-iphone). Elle peut conserver la parole si le traitement en direct se fige. Pour une réunion importante, gardez Ouï-dire au premier plan.
 

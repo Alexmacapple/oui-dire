@@ -72,7 +72,7 @@
     <!-- issue #17 : onglet de téléphone neuf ; rien n'est téléchargé tant que ce choix n'est pas fait -->
     <section id="view-install" hidden>
       <h1 tabindex="-1">Ajouter Ouï-dire à l'écran d'accueil</h1>
-      <p>L’app installée garde ses propres séances et télécharge son modèle de transcription (<span class="figures">308</span>&nbsp;Mo) une seule fois. Dans cet onglet, rien n'est encore téléchargé.</p>
+      <p>À la première ouverture, l’app télécharge le modèle de transcription (<span class="figures">308</span>&nbsp;Mo). Dans cet onglet, rien n'est encore téléchargé.</p>
       <div id="install-guide-home">
         <div class="install-guide" id="install-guide">
           <ol class="steps install-steps" id="install-ios" hidden>
@@ -124,17 +124,17 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
         <div><p>Le modèle de transcription n'est plus sur ce téléphone : le navigateur a effacé des données de l'app, ce qu'il fait quand la place manque ou quand l'app reste longtemps inutilisée. Il est téléchargé de nouveau.</p></div>
       </div>
-      <p class="download-figure"><span class="figures" id="first-size">308 Mo</span> <span>une seule fois</span></p>
-      <label for="download" id="download-label">Modèle : préparation du téléchargement</label>
+      <p class="download-figure"><span class="figures" id="first-size">308 Mo</span> <span>à télécharger</span></p>
+      <label for="download" id="download-label">Modèle de transcription</label>
       <progress id="download" max="1" value="0"></progress>
       <p class="clock-caption" id="download-caption" role="status"></p>
-      <p class="keep-open">
+      <p class="keep-open" id="keep-open">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
         <span><strong>Garder l'app ouverte</strong>L'écran doit rester allumé jusqu'à la fin du téléchargement.</span>
       </p>
       <p id="first-awake" hidden></p>
       <button type="button" id="retry" hidden>Réessayer le téléchargement</button>
-      <p>Ouï-dire transcrit la parole sur ce téléphone. Pour cela, elle télécharge son modèle de transcription, puis fonctionne sans réseau.</p>
+      <p>Une fois le modèle chargé, Ouï-dire transcrit la parole sur ce téléphone, sans réseau. Si le modèle est effacé, il faudra le télécharger à nouveau.</p>
       <ul class="steps">
         <li>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0M12 19.5v.5"/></svg>
@@ -146,7 +146,7 @@
         </li>
         <li>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
-          <span><strong>App de l'écran d'accueil</strong>Ajoutée à l'écran d'accueil, l'app a son propre stockage : elle téléchargera le modèle une fois de plus, puis plus jamais.</span>
+          <span><strong>App de l'écran d'accueil</strong>Sur iPhone, l’app installée et Safari ont chacun leur stockage. Si vous utilisez les deux, chacun télécharge le modèle.</span>
         </li>
       </ul>
     </section>

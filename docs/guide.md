@@ -10,7 +10,7 @@ Ouvrir l'adresse sur le téléphone : l'app montre d'abord ces étapes, sans rie
 
 **Android** : ouvrir la même adresse dans Chrome, toucher « Installer Ouï-dire », ou menu ⋮, puis « Installer l'application ». Android n'a été essayé que sur un émulateur, pas encore sur un vrai téléphone.
 
-Ouvrir ensuite l'app depuis son icône, **en Wi-Fi** : elle télécharge 308 Mo, une seule fois. Garder l'app ouverte jusqu'à la fin.
+Ouvrir ensuite l’app depuis son icône, **en Wi-Fi** pour télécharger le modèle (308 Mo). Garder l’app ouverte jusqu’à la fin. En cas de coupure, rétablir la connexion et toucher « Réessayer le téléchargement ». Si le modèle est effacé, il faudra le télécharger à nouveau.
 
 Sur iPhone, revenir dans le même environnement pour retrouver ses séances. Une app installée et un onglet Safari ont chacun leur stockage et leur modèle. Garder l’app installée si elle contient des enregistrements à conserver.
 

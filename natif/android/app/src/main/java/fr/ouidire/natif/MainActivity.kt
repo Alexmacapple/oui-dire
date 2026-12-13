@@ -10,6 +10,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 /** Écran unique : Démarrer / Arrêter, état annoncé aux lecteurs d'écran. */
@@ -19,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var demarrer: Button
     private lateinit var arreter: Button
     private lateinit var texte: TextView
+    private var microphoneDenied = false
     private val minuteur = object : Runnable {
         override fun run() {
             rafraichir()
@@ -28,6 +30,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        microphoneDenied = savedInstanceState?.getBoolean("microphoneDenied") ?: false
         val marge = (24 * resources.displayMetrics.density).toInt()
         etat = TextView(this).apply {
             textSize = 18f
@@ -56,10 +59,19 @@ class MainActivity : Activity() {
             isAccessibilityHeading = true
             setPadding(0, 0, 0, marge)
         }
-        val racine = LinearLayout(this).apply {
+        // Le titre, l’état et les derniers énoncés peuvent défiler. Les commandes gardent
+        // leur hauteur, y compris en paysage avec la taille de police maximale.
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(titre); addView(etat); addView(demarrer); addView(arreter); addView(texte)
+            addView(titre); addView(etat); addView(texte)
+        }
+        val racine = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ScrollView(context).apply { addView(content) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(demarrer)
+            addView(arreter)
         }
         // Affichage bord à bord imposé (targetSdk 35+) : écarter le contenu des barres système.
         racine.setOnApplyWindowInsetsListener { v, insets ->
@@ -70,8 +82,16 @@ class MainActivity : Activity() {
         setContentView(racine)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("microphoneDenied", microphoneDenied)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onStart() {
         super.onStart()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            microphoneDenied = false
+        }
         CaptureService.evenement("premier_plan")
         minuteur.run()
     }
@@ -84,7 +104,12 @@ class MainActivity : Activity() {
 
     private fun rafraichir() {
         val actif = CaptureService.instance != null
-        etat.setText(if (actif) R.string.etat_actif else R.string.etat_arret)
+        val message = getString(when {
+            actif -> R.string.etat_actif
+            microphoneDenied -> R.string.permission_refusee
+            else -> R.string.etat_arret
+        })
+        if (etat.text.toString() != message) etat.text = message
         demarrer.isEnabled = !actif
         arreter.isEnabled = actif
         val derniers = CaptureService.instance?.derniers.orEmpty()
@@ -103,11 +128,13 @@ class MainActivity : Activity() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             lancer() // la notification est souhaitée mais pas bloquante
         } else {
-            etat.setText(R.string.permission_refusee)
+            microphoneDenied = true
+            rafraichir()
         }
     }
 
     private fun lancer() {
+        microphoneDenied = false
         startForegroundService(Intent(this, CaptureService::class.java).setAction(CaptureService.ACTION_START))
         etat.postDelayed({ rafraichir() }, 500)
     }

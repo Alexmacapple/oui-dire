@@ -5,7 +5,7 @@
     <string name="arreter">Arrêter l’enregistrement</string>
     <string name="etat_arret">Enregistrement arrêté.</string>
     <string name="etat_actif">Enregistrement en cours. Vous pouvez quitter l’app : le micro et la transcription restent actifs.</string>
-    <string name="permission_refusee">Permission du micro refusée : l’enregistrement ne peut pas démarrer.</string>
+    <string name="permission_refusee">Accès au micro refusé. Pour enregistrer, autorisez le micro dans les paramètres de l’application, puis touchez « Démarrer l’enregistrement ».</string>
     <string name="canal_nom">Enregistrement en cours</string>
     <string name="transcription">Derniers énoncés transcrits :</string>
     <string name="notif_titre">Ouï-dire enregistre</string>
