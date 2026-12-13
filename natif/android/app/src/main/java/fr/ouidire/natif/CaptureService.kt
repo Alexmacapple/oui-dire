@@ -14,9 +14,15 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import fr.ouidire.natif.asr.Direct
+import fr.ouidire.natif.asr.Transcripteur
+import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -29,7 +35,9 @@ import kotlin.math.sqrt
 
 /**
  * Service au premier plan de type microphone : capture 16 kHz mono 16 bits,
- * écrit le PCM brut et un journal JSON par seconde dans le stockage privé de l'app.
+ * écrit le PCM brut et un journal JSON par seconde dans le stockage privé de l'app,
+ * et transcrit en direct (moteur ONNX Runtime dans un fil dédié du service) :
+ * chaque énoncé validé va dans segments.jsonl et dans logcat (étiquette OUIDIRE_SEG).
  * Rien ne quitte l'appareil (l'app ne déclare pas la permission INTERNET).
  */
 class CaptureService : Service() {
@@ -38,6 +46,13 @@ class CaptureService : Service() {
         const val ACTION_START = "fr.ouidire.natif.START"
         const val ACTION_STOP = "fr.ouidire.natif.STOP"
         private const val TAG = "OuiDireNatif"
+        private const val TAG_SEG = "OUIDIRE_SEG"
+        /** Dossier du modèle, rempli par adb (voir outils/pousser-modele.sh). */
+        const val DOSSIER_MODELE = "models/nano-q4"
+        const val LANGUE = "fr"
+        private const val FILS = 4
+        /** Délai d'arrêt : au-delà, ce qui reste en file n'est pas transcrit (comme STOP_TIMEOUT_MS de la web app). */
+        private const val ATTENTE_ARRET_MS = 120_000L
         private const val CANAL = "enregistrement"
         private const val NOTIF_ID = 1
         const val TAUX = 16_000
@@ -57,6 +72,14 @@ class CaptureService : Service() {
     private var journal: FileWriter? = null
     private val verrou = Any()
     private var t0 = 0L
+    private var direct: Direct? = null
+    private var transcripteur: Transcripteur? = null
+    private var segments: FileWriter? = null
+    private var arretEnCours = false
+
+    /** Derniers énoncés transcrits, pour l'écran. */
+    @Volatile var derniers: List<String> = emptyList()
+        private set
 
     private val ecran = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -82,7 +105,7 @@ class CaptureService : Service() {
     }
 
     private fun demarrer() {
-        if (actif) return
+        if (actif || arretEnCours) return
         creerCanal()
         // Doit être appelé pendant que l'activité est visible (règle « while-in-use » du micro).
         startForeground(NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -91,10 +114,13 @@ class CaptureService : Service() {
         val dossier = File(filesDir, "seances/$horo").apply { mkdirs() }
         File(filesDir, "seances/derniere.txt").writeText(horo)
         journal = FileWriter(File(dossier, "journal.jsonl"), true)
+        segments = FileWriter(File(dossier, "segments.jsonl"), true)
         t0 = SystemClock.elapsedRealtime()
         instance = this
         actif = true
-        journaliser("debut", "\"dossier\":\"$horo\"")
+        derniers = emptyList()
+        journaliser("debut", "\"dossier\":\"$horo\",\"pid\":${Process.myPid()}")
+        demarrerMoteur()
 
         registerReceiver(ecran, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -103,6 +129,60 @@ class CaptureService : Service() {
         })
 
         thread = Thread({ boucle(File(dossier, "audio.pcm")) }, "capture").apply { start() }
+    }
+
+    private fun demarrerMoteur() {
+        val d = Direct(
+            moteur = { audio ->
+                val t = transcripteur ?: error("moteur non chargé")
+                t.transcrireMorceau(audio, LANGUE)
+            },
+            surEnonce = { e -> ecrireEnonce(e) },
+            surEvenement = { nom, champs -> journaliser(nom, champsJson(champs)) },
+        )
+        direct = d
+        // Premier travail du fil du moteur : contrôler et charger le modèle. Les énoncés attendent derrière.
+        d.avantTout {
+            val t1 = SystemClock.elapsedRealtime()
+            try {
+                journaliser("moteur_chargement")
+                transcripteur = Transcripteur.charger(
+                    File(filesDir, DOSSIER_MODELE),
+                    assets.open("model.json").use { String(it.readBytes()) },
+                    assets.open("mel_filters.bin").use { it.readBytes() },
+                    assets.open("tokenizer.json").use { String(it.readBytes()) },
+                    FILS,
+                ) { nom, champs -> journaliser(nom, champsJson(champs)) }
+                journaliser("moteur_pret", champsJson(mapOf("ms" to SystemClock.elapsedRealtime() - t1)))
+            } catch (e: Throwable) {
+                Log.e(TAG, "chargement du moteur", e)
+                journaliser("moteur_erreur", champsJson(mapOf("message" to (e.message ?: e.toString()))))
+            }
+        }
+    }
+
+    private fun champsJson(champs: Map<String, Any>): String {
+        val o = JSONObject(champs)
+        return o.toString().removePrefix("{").removeSuffix("}")
+    }
+
+    private fun ecrireEnonce(e: Direct.Enonce) {
+        val r = e.resultat
+        val duree = e.fin - e.debut
+        val o = JSONObject()
+            .put("t", System.currentTimeMillis())
+            .put("ms", SystemClock.elapsedRealtime() - t0)
+            .put("debut_s", e.debut).put("fin_s", e.fin)
+            .put("recu_s", e.recu).put("delai_s", e.recu - e.fin)
+            .put("texte", e.texte)
+            .put("jetons", r.jetons)
+            .put("ms_traits", r.msTraits).put("ms_encodeur", r.msEncodeur).put("ms_decodeur", r.msDecodeur)
+            .put("rapport", r.msTotal / 1000.0 / duree)
+            .put("pid", Process.myPid())
+        val ligne = o.toString()
+        Log.i(TAG_SEG, ligne)
+        synchronized(verrou) { segments?.apply { write(ligne); write("\n"); flush() } }
+        derniers = (derniers + e.texte).takeLast(6)
     }
 
     private fun boucle(sortie: File) {
@@ -126,6 +206,7 @@ class CaptureService : Service() {
         val am = getSystemService(AudioManager::class.java)
         val bloc = ShortArray(TAUX / 10)
         val octets = ByteArray(bloc.size * 2)
+        val flottants = FloatArray(bloc.size)
         var somme = 0.0
         var zeros = 0
         var n = 0
@@ -144,8 +225,10 @@ class CaptureService : Service() {
                     if (s == 0) zeros++
                     octets[2 * i] = (s and 0xff).toByte()
                     octets[2 * i + 1] = ((s shr 8) and 0xff).toByte()
+                    flottants[i] = s / 32768f
                 }
                 pcm.write(octets, 0, lus * 2)
+                direct?.ingerer(flottants.copyOf(lus))
                 n += lus
                 if (n >= TAUX) {
                     val rms = sqrt(somme / n) / 32768.0
@@ -178,17 +261,39 @@ class CaptureService : Service() {
         ligne("{\"t\":${System.currentTimeMillis()},\"ms\":${SystemClock.elapsedRealtime() - t0},\"evt\":\"$evt\"$suite}")
     }
 
+    /**
+     * Arrête la capture, puis laisse le moteur finir la file (au plus ATTENTE_ARRET_MS) dans un fil à part :
+     * le fil principal n'attend jamais le moteur.
+     */
     private fun arreter(raison: String) {
-        if (actif) {
-            actif = false
-            thread?.join(2000)
-            journaliser("arret", "\"raison\":\"$raison\"")
-            runCatching { unregisterReceiver(ecran) }
-        }
-        synchronized(verrou) { journal?.close(); journal = null }
-        instance = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (arretEnCours) return
+        arretEnCours = true
+        val etaitActif = actif
+        actif = false
+        Thread({
+            if (etaitActif) {
+                thread?.join(2000)
+                journaliser("arret", "\"raison\":\"$raison\"")
+                runCatching { unregisterReceiver(ecran) }
+            }
+            val d = direct
+            if (d != null) {
+                val fini = d.arreter(ATTENTE_ARRET_MS)
+                journaliser("file_videe", champsJson(mapOf("complet" to fini, "arriere_depuis_s" to (d.echecDepuis?.let { it / 16000.0 } ?: JSONObject.NULL))))
+                d.fermer(10_000)
+            }
+            transcripteur?.close(); transcripteur = null; direct = null
+            synchronized(verrou) {
+                journal?.close(); journal = null
+                segments?.close(); segments = null
+            }
+            Handler(Looper.getMainLooper()).post {
+                instance = null
+                arretEnCours = false
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }, "arret").start()
     }
 
     override fun onDestroy() {

@@ -1,0 +1,14 @@
+[03:32:57] +0s entrée du Mac : BlackHole 2ch
+{"t":1797129188454,"ms":462,"evt":"modele_verifie","ms":458,"fichiers":4}
+{"t":1797129189096,"ms":1104,"evt":"sessions_creees","ms":642,"fils":4,"ort":"1.32.0"}
+{"t":1797129189101,"ms":1109,"evt":"moteur_pret","ms":1108}
+[03:33:21] +1s pid 4953
+[03:33:21] +1s essai b3-asr-2, cas b3 ; parole epoch_ms 1797129201061
+[03:33:36] +16s depart epoch_ms 1797129216182 : écran éteint
+[03:33:41] +21s pid pendant l'absence 4953
+[03:34:06] +46s retour epoch_ms 1797129246204
+[03:34:18] +58s fin de la parole epoch_ms 1797129258960
+[03:34:19] +59s entrée du Mac remise : RØDE NT-USB Mini
+[03:34:22] +62s pid avant l'arrêt 4953
+[03:34:25] +65s arrêt
+[03:34:25] +65s séance 20261213-033307 ; lignes « silencing » : 0 (dont paquet : 0) ; énoncés : 10 ; lignes HAL en erreur : 3

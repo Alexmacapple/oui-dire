@@ -1,0 +1,12 @@
+INSTRUMENTATION_STATUS: chargement=modele_verifie {ms=603, fichiers=4}; sessions_creees {ms=547, fils=4, ort=1.32.0}; 
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: fr-courte=« La principale religion en Moldavie est le christianisme or » (15 jetons, traits 73 ms, encodeur 870 ms, décodeur 197 ms, rapport 0.108)
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: wer fr-courte.wav=11.1 % en 537 ms ; texte : La principale religion en Moldavie est le christianisme or
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: wer fr-deux-voix.wav=89.2 % en 1718 ms ; texte : Les Espagnols ont inauguré la période C'est un peu compliqué.
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: wer fr-une-voix.wav=83.3 % en 852 ms ; texte : Maintenant, largement disponible dans tout l'archipel
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: verdict=FAILED : fr-courte : « La principale religion en Moldavie est le christianisme or » au lieu de « La principale religion en Moldavie est le christianisme orthodoxe. » | fr-deux-voix.wav : WER 89.2 % > 15 % | fr-une-voix.wav : WER 83.3 % > 15 %
+INSTRUMENTATION_CODE: 0

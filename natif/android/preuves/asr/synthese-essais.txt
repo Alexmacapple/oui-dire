@@ -1,0 +1,24 @@
+# Synthèse des essais de transcription en direct (émulateur oui-dire-natif, API 36, arm64)
+# Générée depuis preuves/<essai>/analyse-asr.json par outils/analyse_asr.py ; repères comptés en strict (« Repère N », lettres ou chiffres) et par phrase.
+
+essai | énoncés | strict | par phrase | dits pendant l'absence | écrits pendant l'absence | délai médian (absence) | x témoin | rapport médian (max) | PID | PSS repos / max (Mo) | silencing | HAL I/O
+temoin-asr | 10 | 8/10 | 10/10 | [4, 5, 6, 7] | [3, 4, 5, 6, 7] | 0.35 s (0.36 s) | - | 0.074 (0.081) | 4953 | 311 / 484 | 0 | 0
+b1-asr-1 | 10 | 7/10 | 10/10 | [4, 5, 6, 7] | [3, 4, 5, 6, 7] | 0.39 s (0.36 s) | 1.03 | 0.079 (0.098) | 4953 | 309 / 478 | 0 | 0
+b1-asr-2 | 10 | 7/10 | 10/10 | [4, 5, 6, 7] | [3, 4, 5, 6, 7] | 0.39 s (0.39 s) | 1.11 | 0.076 (0.099) | 4953 | 305 / 461 | 0 | 0
+b3-asr-2 | 10 | 8/10 | 10/10 | [4, 5, 6, 7] | [3, 4, 5, 6, 7] | 0.39 s (0.39 s) | 1.11 | 0.077 (0.092) | 4953 | 301 / 472 | 0 | 0
+b3-asr-3 | 10 | 8/10 | 10/10 | [4, 5, 6, 7] | [3, 4, 5, 6, 7] | 0.35 s (0.33 s) | 0.94 | 0.074 (0.082) | 4953 | 300 / 472 | 0 | 0
+sourd-b3-asr-1 | 3 | 1/10 | 3/10 | [] | [3] | 0.45 s (0.48 s) | 1.37 | 0.08 (0.08) | 4953 | 303 / 440 | 0 | 461
+
+Repères manqués au comptage strict (texte produit) :
+  temoin-asr repère 1 : Repair 1. Le facteur dépose trois colis jaunes devant la mairie.
+  temoin-asr repère 2 : Repère de. Une girafe en peluche attend sur le quai numéro sept.
+  b1-asr-1 repère 1 : Repair 1. Le facteur dépose trois colis jaunes devant la mairie.
+  b1-asr-1 repère 2 : Repère de. Une girafe en peluche attend sur le cas numéro sept.
+  b1-asr-1 repère 9 : Repères neuf. Deux pigeons se disputent une miette de pain.
+  b1-asr-2 repère 1 : Repair 1. Le facteur dépose trois colis jaunes devant la mairie.
+  b1-asr-2 repère 2 : Repère de. Une girafe en peluche attend sur le quai numéro sept.
+  b1-asr-2 repère 9 : Repères neuf. Deux pigeons se disputent une miette de pain.
+  b3-asr-2 repère 1 : Repair 1. Le facteur dépose trois colis jaunes devant la mairie.
+  b3-asr-2 repère 2 : Repère de. Une girafe en peluche attend sur le quai numéro sept.
+  b3-asr-3 repère 1 : Repair 1. Le facteur dépose trois colis jaunes devant la mairie.
+  b3-asr-3 repère 2 : Repère de. Une girafe en peluche attend sur le quai numéro sept.

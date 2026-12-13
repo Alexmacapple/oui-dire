@@ -1,0 +1,117 @@
+{
+ "essai": "sourd-b3-asr-1",
+ "enonces": 3,
+ "reperes_stricts": [
+  3
+ ],
+ "reperes_par_phrase": [
+  1,
+  2,
+  3
+ ],
+ "reperes": [
+  {
+   "repere": 1,
+   "strict": false,
+   "phrase": true,
+   "texte": "Repair 1. Le facteur dépose trois colis jaunes devant la mairie.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": -9.8,
+   "ecrit_avant_retour_s": 39.6,
+   "delai_s": 0.3
+  },
+  {
+   "repere": 2,
+   "strict": false,
+   "phrase": true,
+   "texte": "Repère de. Une girafe en peluche attend sur le quai numéro sept.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": -3.9,
+   "ecrit_avant_retour_s": 33.8,
+   "delai_s": 0.45
+  },
+  {
+   "repere": 3,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère 3. Le boulanger vend des croissants aux amandes le mardi.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": true,
+   "ecrit_apres_depart_s": 2.2,
+   "ecrit_avant_retour_s": 27.7,
+   "delai_s": 0.48
+  },
+  {
+   "repere": 4,
+   "strict": false,
+   "phrase": false
+  },
+  {
+   "repere": 5,
+   "strict": false,
+   "phrase": false
+  },
+  {
+   "repere": 6,
+   "strict": false,
+   "phrase": false
+  },
+  {
+   "repere": 7,
+   "strict": false,
+   "phrase": false
+  },
+  {
+   "repere": 8,
+   "strict": false,
+   "phrase": false
+  },
+  {
+   "repere": 9,
+   "strict": false,
+   "phrase": false
+  },
+  {
+   "repere": 10,
+   "strict": false,
+   "phrase": false
+  }
+ ],
+ "delai_median_s": 0.45,
+ "delai_median_absence_s": 0.48,
+ "delai_max_s": 0.48,
+ "enonces_ecrits_pendant_absence": 1,
+ "rapport_median": 0.08,
+ "rapport_max": 0.08,
+ "pids": [
+  "4953"
+ ],
+ "pid_constant": true,
+ "pss_repos_ko": 309993.0,
+ "pss_max_ko": 450172,
+ "lignes_silencing": 0,
+ "lignes_hal_io_error": 461,
+ "evenements": [
+  "debut",
+  "moteur_chargement",
+  "capture_demarree",
+  "modele_verifie",
+  "sessions_creees",
+  "moteur_pret",
+  "arriere_plan",
+  "ecran_eteint",
+  "premier_plan",
+  "ecran_allume",
+  "deverrouillage",
+  "arret",
+  "file_videe"
+ ],
+ "temoin": {
+  "essai": "temoin-asr",
+  "delai_median_s": 0.35,
+  "delai_median_fenetre_s": 0.36
+ },
+ "rapport_delai_absence_sur_temoin": 1.37
+}

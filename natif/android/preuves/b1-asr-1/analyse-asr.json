@@ -1,0 +1,169 @@
+{
+ "essai": "b1-asr-1",
+ "enonces": 10,
+ "reperes_stricts": [
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  10
+ ],
+ "reperes_par_phrase": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "reperes": [
+  {
+   "repere": 1,
+   "strict": false,
+   "phrase": true,
+   "texte": "Repair 1. Le facteur dépose trois colis jaunes devant la mairie.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": -9.7,
+   "ecrit_avant_retour_s": 39.7,
+   "delai_s": 0.3
+  },
+  {
+   "repere": 2,
+   "strict": false,
+   "phrase": true,
+   "texte": "Repère de. Une girafe en peluche attend sur le cas numéro sept.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": -3.9,
+   "ecrit_avant_retour_s": 33.8,
+   "delai_s": 0.36
+  },
+  {
+   "repere": 3,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère 3. Le boulanger vend des croissants aux amandes le mardi.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": true,
+   "ecrit_apres_depart_s": 2.0,
+   "ecrit_avant_retour_s": 27.9,
+   "delai_s": 0.48
+  },
+  {
+   "repere": 4,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère quatre. La bibliothèque ferme ses portes à dix-huit heures trente.",
+   "dit_pendant_absence": true,
+   "ecrit_pendant_absence": true,
+   "ecrit_apres_depart_s": 8.4,
+   "ecrit_avant_retour_s": 21.6,
+   "delai_s": 0.42
+  },
+  {
+   "repere": 5,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère cinq. Un vélo rouge égaré contre la fontaine du parc.",
+   "dit_pendant_absence": true,
+   "ecrit_pendant_absence": true,
+   "ecrit_apres_depart_s": 14.4,
+   "ecrit_avant_retour_s": 15.6,
+   "delai_s": 0.33
+  },
+  {
+   "repere": 6,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère 6. Le train de Lyon arrive avec douze minutes de retard.",
+   "dit_pendant_absence": true,
+   "ecrit_pendant_absence": true,
+   "ecrit_apres_depart_s": 20.7,
+   "ecrit_avant_retour_s": 9.3,
+   "delai_s": 0.36
+  },
+  {
+   "repere": 7,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère 7. Madame Martin arrose ses tomates avant le déjeuner.",
+   "dit_pendant_absence": true,
+   "ecrit_pendant_absence": true,
+   "ecrit_apres_depart_s": 26.8,
+   "ecrit_avant_retour_s": 3.2,
+   "delai_s": 0.33
+  },
+  {
+   "repere": 8,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère huit. Le concert de jazz commence après la pluie.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": 32.6,
+   "ecrit_avant_retour_s": -2.7,
+   "delai_s": 0.42
+  },
+  {
+   "repere": 9,
+   "strict": false,
+   "phrase": true,
+   "texte": "Repères neuf. Deux pigeons se disputent une miette de pain.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": 38.0,
+   "ecrit_avant_retour_s": -8.0,
+   "delai_s": 0.42
+  },
+  {
+   "repere": 10,
+   "strict": true,
+   "phrase": true,
+   "texte": "Repère dix. La réunion se termine par un café sur la terrasse.",
+   "dit_pendant_absence": false,
+   "ecrit_pendant_absence": false,
+   "ecrit_apres_depart_s": 44.1,
+   "ecrit_avant_retour_s": -14.1,
+   "delai_s": 0.42
+  }
+ ],
+ "delai_median_s": 0.39,
+ "delai_median_absence_s": 0.36,
+ "delai_max_s": 0.48,
+ "enonces_ecrits_pendant_absence": 5,
+ "rapport_median": 0.079,
+ "rapport_max": 0.098,
+ "pids": [
+  "4953"
+ ],
+ "pid_constant": true,
+ "pss_repos_ko": 316252.0,
+ "pss_max_ko": 488991,
+ "lignes_silencing": 0,
+ "lignes_hal_io_error": 0,
+ "evenements": [
+  "debut",
+  "moteur_chargement",
+  "capture_demarree",
+  "modele_verifie",
+  "sessions_creees",
+  "moteur_pret",
+  "arriere_plan",
+  "premier_plan",
+  "arret",
+  "file_videe"
+ ],
+ "temoin": {
+  "essai": "temoin-asr",
+  "delai_median_s": 0.35,
+  "delai_median_fenetre_s": 0.36
+ },
+ "rapport_delai_absence_sur_temoin": 1.03
+}

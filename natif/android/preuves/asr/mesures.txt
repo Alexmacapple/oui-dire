@@ -1,0 +1,33 @@
+# Mesures de l'étape 7 et essais écartés (13 décembre 2026, émulateur oui-dire-natif, API 36, arm64, 4 cœurs)
+
+L'émulateur tourne sur les cœurs d'un Mac M1 Ultra : aucun chiffre de durée ci-dessous ne vaut pour un téléphone.
+
+## Rapport temps de calcul / durée de parole, par énoncé (traits + encodeur + décodeur, 4 fils)
+Médiane 0,074 à 0,079 selon l'essai, maximum 0,099 (synthese-essais.txt, colonne « rapport »).
+fr-courte.wav seul (10,5 s) : traits 73 ms, encodeur 884 ms, décodeur 204 ms pour 20 jetons, rapport 0,110 (essai-instrumente.txt).
+
+## Chargement du moteur (journal de chaque séance, événements modele_verifie et sessions_creees)
+Sur 9 séances et l'essai instrumenté retenu : contrôle taille + sha256 des 4 fichiers (293 Mo) en 271 à 740 ms ;
+création des deux sessions en 571 à 684 ms.
+
+## PSS (dumpsys meminfo fr.ouidire.natif, « TOTAL PSS »)
+- App ouverte, sans enregistrement, processus neuf : 54 230 ko.
+- Même processus après 7 séances, sans enregistrement : 102 351 ko (tas natif 45 228 ko) ; la mémoire du moteur
+  n'est pas toute rendue à l'arrêt. Le PSS au repos des séances successives ne croît pas (311, 309, 305, 301, 300 Mo, dans l'ordre des essais ; Mo = 1 024 ko),
+  mais aucune séance de 10 min ou plus n'a été jouée : une fuite lente n'est pas exclue.
+- Enregistrement en cours, modèle chargé, avant la parole (repos) : 300 à 311 Mo (médiane par essai).
+- Pic pendant la transcription (échantillon toutes les 2 s) : 461 à 484 Mo.
+
+## Taille de l'APK (arm64-v8a seulement)
+- app-debug.apk : 39 283 901 octets ; app-release-unsigned.apk (sans réduction de code) : 38 794 358 octets.
+- libonnxruntime.so y est stocké sans compression : 36 307 784 octets. L'estimation de 20 à 25 Mo de l'étude
+  supposait une bibliothèque compressée ; elle ne tient pas pour cet APK.
+
+## Essais écartés (émulateur sourd)
+- sourd-temoin-asr-1, -2, -3 (non versionnés) : entrée de l'émulateur en panne dès le début (pcm_readi I/O error,
+  audio 100 % zéros, aucun énoncé). Cause observée : chaque panne suit de 0,3 s la mise en veille de la sortie audio
+  (« TinyalsaSink ... entering standby ») après les sons de touches. Correctif : sons des touches coupés
+  (settings system sound_effects_enabled 0, fait par essai.sh) ; tous les essais suivants ont capté.
+- sourd-b3-asr-1 (versionné) : panne identique 0,6 s après l'extinction de l'écran, puis zéros jusqu'à la fin,
+  retour compris ; 0 ligne « silencing », muet_systeme jamais vrai. Essai rejoué (b3-asr-3) ; b3-asr-2 avait capté
+  dans les mêmes conditions. Ne conclut rien sur le comportement de l'app.

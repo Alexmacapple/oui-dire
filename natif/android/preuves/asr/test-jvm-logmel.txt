@@ -1,0 +1,23 @@
+# Test JVM de parité des log-mel (8d2f022), 2026-12-13 03:37
+## Référence numpy
+app/build/reference/fr-courte-logmel.f32 : 1052 trames x 128
+## Contrôle de la référence par ONNX Runtime 1.32.0 pour Python (texte attendu exact)
+La principale religion en Moldavie est le christianisme orthodoxe.
+## Code livré
+    log-mel : 1052 trames, écart max avec numpy = 0.0
+BUILD SUCCESSFUL in 2s
+## Mutation 1 : préaccentuation 0,96 au lieu de 0,97
+> Task :app:testDebugUnitTest FAILED
+    log-mel : 1052 trames, écart max avec numpy = 0.47472938895225525
+TraitsTest > logMelEgalReferenceNumpy FAILED
+    java.lang.AssertionError: écart max 0.47472938895225525 >= 1e-3
+BUILD FAILED in 2s
+## Mutation 2 : écart-type biaisé (division par trames au lieu de trames - 1)
+> Task :app:testDebugUnitTest FAILED
+    log-mel : 1052 trames, écart max avec numpy = 0.002536296844482422
+TraitsTest > logMelEgalReferenceNumpy FAILED
+    java.lang.AssertionError: écart max 0.002536296844482422 >= 1e-3
+BUILD FAILED in 1s
+## Code restauré
+    log-mel : 1052 trames, écart max avec numpy = 0.0
+BUILD SUCCESSFUL in 1s
