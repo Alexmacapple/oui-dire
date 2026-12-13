@@ -1,0 +1,30 @@
+fr.ouidire.natif.asr.TraitsTest tests=1 skipped=0 failures=0 errors=0
+  - logMelEgalReferenceNumpy
+fr.ouidire.natif.AucuneAutreConnexionTest tests=3 skipped=0 failures=0 errors=0
+  - aucuneApiReseauHorsDuComposantReseau
+  - leComposantReseauExisteEtUtiliseHttpUrlConnection
+  - aucuneDependanceReseau
+fr.ouidire.natif.reseau.PolitiqueReseauTest tests=7 skipped=0 failures=0 errors=0
+  - huggingFaceHorsPrefixeRefuse
+  - urlDUnFichierSousLePrefixe
+  - nomDeFichierAvecCheminRefuse
+  - cdnHfCoAccepteSeulementApresRedirection
+  - revisionNonEpingleeRefusee
+  - autresHotesRefuses
+  - httpRefuse
+fr.ouidire.natif.reseau.TelechargeurTest tests=15 skipped=0 failures=0 errors=0
+  - rangeRefuseRepliAuDebut
+  - tentativesBornees
+  - sha256FauxFichierSupprime
+  - redirectionVersHoteNonAutoriseRefuseeSansRequete
+  - modeleEnPlaceAucuneRequete
+  - delaiDInactiviteRelance
+  - coupureAuMilieuPuisRepriseParRange
+  - nombreDeSautsBorne
+  - aucunReseauSansOctetRecuErreurClaireEtPartGarde
+  - tailleFausseFichierSupprime
+  - redirectionHorsPrefixeRefusee
+  - redirectionVersCdnAdmisSuivie
+  - userAgentGeneriqueSansDonneeDeLAppareil
+  - telechargementCompletVerifie
+  - reouvertureRepriseLePartLaisse

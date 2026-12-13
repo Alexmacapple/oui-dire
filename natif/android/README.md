@@ -10,24 +10,36 @@ La web app Ouï-dire transcrit une réunion hors connexion dans le navigateur. S
 - Un service de premier plan de type `microphone`, lancé depuis l'écran visible, capte en 16 kHz mono 16 bits (`AudioRecord`, source `VOICE_RECOGNITION`) : étape 1.
 - Le même service transcrit en direct (étape 2, [étude](docs/etude-transcription-native.md)) : modèle Cohere Transcribe 2 Nano de la web app, ONNX Runtime Android 1.32.0 sur CPU (4 fils), dans un fil dédié du service, jamais dans l'activité. Portage Kotlin de `features.ts`, `asr.ts` (sans horodatage des mots), `tokenizer.ts` et de la file de `live.ts` (validations définitives seulement, file bornée à 120 s, délai moteur de 180 s, une relance). Langue imposée : français.
 - Par séance, dans le stockage privé (`files/seances/<horodatage>/`) : `audio.pcm`, `journal.jsonl` (une ligne par seconde et les événements, dont le chargement du moteur) et `segments.jsonl` (un énoncé validé par ligne : début, fin, texte, heure d'écriture, audio reçu à cet instant, délai, temps de calcul). Chaque énoncé est aussi écrit dans logcat sous l'étiquette `OUIDIRE_SEG`.
-- Aucune permission `INTERNET` : rien ne quitte l'appareil. Le modèle n'est pas dans l'APK.
+- Le modèle n'est pas dans l'APK : l'app le télécharge une fois, sur geste de l'utilisateur (voir ci-dessous), ou il est poussé par câble.
+
+## Réseau : le téléchargement du modèle, et rien d'autre
+
+La permission `INTERNET` existe pour un seul usage : télécharger les quatre fichiers utiles du modèle (`encoder.onnx`, `encoder.onnx.data`, `decoder.onnx`, `decoder.onnx.data`, 293 336 602 octets ; pas `align.*`), avec la même garantie que la web app. `ACCESS_NETWORK_STATE` sert seulement à signaler un réseau mobile ou limité.
+
+- **Ce qui sort de l'appareil** : des requêtes `GET` vers `https://huggingface.co/<repo>/resolve/<révision>/<fichier>` (dépôt et révision épinglée de `app/assets/model.json`), puis vers le CDN où Hugging Face redirige (`us.aws.cdn.hf.co`, mesuré). Ces serveurs voient l'adresse IP, l'heure, les fichiers demandés, les en-têtes `Range` et le User-Agent générique `OuiDire-natif` : ni modèle d'appareil, ni identifiant, ni cookie. Jamais d'audio, de texte ni de télémétrie.
+- **Politique dans le code**, en un seul composant (`reseau/`) : HTTPS seulement ; requête initiale exactement sous `huggingface.co/<repo>/resolve/<révision>/` ; redirections suivies à la main, chaque destination contrôlée avant toute requête vers elle (le même préfixe, ou un hôte se terminant par `.hf.co`), cinq sauts au plus. `network_security_config` interdit le trafic en clair.
+- **Robustesse** : chaque fichier s'écrit dans `<nom>.part` ; une coupure après des octets reçus relance au même octet par en-tête `Range` (cinq fois au plus), une réponse 200 à la place de 206 fait repartir du début, 60 s sans octet reçu valent coupure. Taille puis sha256 sont contrôlés avant le renommage vers `files/models/nano-q4/<nom>` : un fichier faux est supprimé avec une erreur. Le moteur recontrôle taille et sha256 à chaque chargement, comme avant.
+- **Premier lancement** : l'écran dit que le modèle manque et propose « Télécharger le modèle (≈ 293 Mo) » ; rien ne part sans ce geste. Sur un réseau mobile ou limité, il conseille le Wi-Fi. Il montre la progression, puis les erreurs en français. « Démarrer l'enregistrement » reste grisé tant que les quatre fichiers ne sont pas tous en place. Si l'app est fermée en cours de route, le `.part` reste : l'écran propose « Reprendre le téléchargement (N Mo restants) » et repart du même octet.
+- **Ensuite** : une fois les fichiers en place, aucune requête n'est faite (le téléchargeur saute les fichiers présents, et aucune autre classe n'emploie d'API réseau : `AucuneAutreConnexionTest`).
+- `outils/pousser-modele.sh` reste possible : il écrit dans le même dossier, et l'écran passe alors directement à « Modèle complet et vérifié ». L'écran ne regarde que la présence et la taille des fichiers : pour des fichiers poussés, le sha256 n'est contrôlé qu'au chargement du moteur.
 
 ## Construire, installer, pousser le modèle
 
-Prérequis : JDK 21, SDK Android dans `~/Library/Android/sdk` (`local.properties`, non versionné), le modèle dans `models/nano-q4/` du dépôt principal (non versionné, 308 Mo).
+Prérequis : JDK 21, SDK Android dans `~/Library/Android/sdk` (`local.properties`, non versionné) ; pour le pousser par câble plutôt que le télécharger, le modèle dans `models/nano-q4/` du dépôt principal (non versionné, 308 Mo avec `align.*`).
 
 ```bash
 cd natif/android
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew assembleDebug
 ~/Library/Android/sdk/emulator/emulator -avd oui-dire-natif -port 5556 -allow-host-audio &
 adb -s emulator-5556 install -r app/build/outputs/apk/debug/app-debug.apk
-outils/pousser-modele.sh   # encodeur et décodeur, contrôlés au chargement contre app/assets/model.json
+outils/pousser-modele.sh   # facultatif : sinon, toucher « Télécharger le modèle » dans l'app
 ```
 
 L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annexes (`model.json`, `tokenizer.json`, `mel_filters.bin`) sont copiées de `app/assets/` à la construction.
 
 ## Tests
 
+- Téléchargement (JVM, `reseau/TelechargeurTest`, `reseau/PolitiqueReseauTest`) : serveurs HTTP locaux du JDK, politique pointée sur eux par le constructeur interne ; téléchargement vérifié, coupure puis reprise par `Range`, `.part` repris à la réouverture, `Range` refusé puis repli, sha256 ou taille faux (fichier supprimé), redirection admise ou refusée sans requête vers l'hôte refusé, sauts et tentatives bornés, délai d'inactivité, modèle en place sans requête ; politique de production (hors préfixe, `xx.hf.co`, `hf.co.evil.com`, `http://`). `AucuneAutreConnexionTest` garde le composant réseau unique et l'absence de dépendance réseau. Preuves : `preuves/telechargement/`.
 - Parité des log-mel (JVM) : `python3 outils/reference_logmel.py ../../app/assets/reference/fr-courte.wav app/build/reference/fr-courte-logmel.f32`, puis `./gradlew testDebugUnitTest`. Référence numpy écrite à part et contrôlée par ONNX Runtime pour Python.
 - Transcription sur l'émulateur : `outils/essai-asr.sh <sortie.txt>` lance un essai instrumenté (variante debug, sans bibliothèque de test). `fr-courte.wav` doit donner exactement la phrase de référence, et chaque fixture de `tests/fixtures/audio/` un WER d'au plus 15 %.
 
@@ -51,6 +63,9 @@ Pannes de l'émulateur : l'entrée hôte tombe (`pcm_readi failed ... I/O error`
 - Rapport temps de calcul / parole : médiane d'environ 0,075. PSS : 300 à 311 Mo au repos, modèle chargé, et 461 à 484 Mo en pic. APK : 39 Mo, dont 36 Mo pour `libonnxruntime.so`, stocké sans compression.
 
 ## Ce qui n'est pas prouvé
+
+- Le téléchargement tourne dans un fil du processus, pas dans un service de premier plan : si Android tue l'app à l'arrière-plan, il s'arrête, et la reprise attend un nouveau geste. Il n'a été essayé que sur l'émulateur, sur le Wi-Fi du Mac, jamais sur un vrai réseau mobile.
+- `AucuneAutreConnexionTest` lit les sources : il ne verrait pas une connexion ouverte par réflexion ou par une bibliothèque native (ONNX Runtime n'en ouvre pas à notre connaissance, non mesuré). L'absence de requête après l'installation du modèle n'a été mesurée (compteurs `netstats` de l'UID de l'app inchangés, aucune ligne `OuiDireReseau`) que pendant une réouverture et une transcription sur l'émulateur, pas pendant une séance d'enregistrement ni sur la durée.
 
 - Tout a été mesuré sur émulateur, jamais sur un vrai téléphone : ni économiseurs d'énergie de constructeur, ni petits cœurs, ni chauffe, ni batterie. C'est l'étape 8 de l'étude, restante : un Android de milieu de gamme, 10 min puis 1 h.
 - L'émulateur tourne sur les cœurs du Mac : aucun chiffre de débit ou de durée n'y vaut pour un téléphone.

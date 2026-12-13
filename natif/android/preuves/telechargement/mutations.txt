@@ -1,0 +1,82 @@
+Mutations volontaires sur 5804f1c + branche feature/natif-telechargement (non commitée au moment de l'essai), une à la fois,
+puis restaurées (diff -r des sources identique à l'original). Commande : ./gradlew -q testDebugUnitTest (26 tests).
+M11 rejouée seule : sa première forme (fichier .jar absent) cassait la compilation au lieu d'échouer le test.
+
+M1 sans en-tête Range -> exit 1, 5 échec(s)
+    TelechargeurTest.rangeRefuseRepliAuDebut : java.lang.AssertionError: expected:<bytes=100000-> but was:<null>
+    TelechargeurTest.tentativesBornees : java.lang.AssertionError: le .part doit rester pour la reprise
+    TelechargeurTest.delaiDInactiviteRelance : java.lang.AssertionError: expected:<bytes=50000-> but was:<null>
+    TelechargeurTest.coupureAuMilieuPuisRepriseParRange : java.lang.AssertionError: expected:<bytes=120000-> but was:<null>
+    TelechargeurTest.reouvertureRepriseLePartLaisse : java.lang.AssertionError: expected:<bytes=100000-> but was:<null>
+M2 réponse 200 sans retour au début -> exit 1, 1 échec(s)
+    TelechargeurTest.rangeRefuseRepliAuDebut : fr.ouidire.natif.modele.IntegriteErreur: f.bin : plus de 300000 octets reçus
+M3 sha256 final non contrôlé -> exit 1, 1 échec(s)
+    TelechargeurTest.sha256FauxFichierSupprime : java.lang.AssertionError: fichier faux accepté
+M4 Content-Length non contrôlé -> exit 1, 1 échec(s)
+    TelechargeurTest.tailleFausseFichierSupprime : java.io.IOException: f.bin : téléchargement interrompu à 250000 octets sur 300000 (127.0.0.1 : flux terminé à 250000 octets sur 300000)
+M5 redirection non contrôlée -> exit 1, 2 échec(s)
+    TelechargeurTest.redirectionVersHoteNonAutoriseRefuseeSansRequete : java.lang.AssertionError: redirection acceptée
+    TelechargeurTest.redirectionHorsPrefixeRefusee : java.lang.AssertionError: expected:<1> but was:<6>
+M6 CDN par simple suffixe hf.co -> exit 1, 1 échec(s)
+    PolitiqueReseauTest.autresHotesRefuses : java.lang.AssertionError: https://hf.co.evil.com/f
+M7 préfixe non contrôlé -> exit 1, 1 échec(s)
+    PolitiqueReseauTest.huggingFaceHorsPrefixeRefuse : java.lang.AssertionError: https://huggingface.co/rjwittams/cohere-transcribe-2-nano-onnx-q4/resolve/9cc0018099d977756fb517f2f03c118a7661b661/../../x
+M8 schéma du CDN non contrôlé -> exit 1, 1 échec(s)
+    PolitiqueReseauTest.httpRefuse : java.lang.AssertionError: http://xx.hf.co/f
+M9 User-Agent par défaut -> exit 1, 1 échec(s)
+    TelechargeurTest.userAgentGeneriqueSansDonneeDeLAppareil : org.junit.ComparisonFailure: expected:<[OuiDire-natif]> but was:<[Java/21.0.13.1]>
+M10 java.net dans MainActivity -> exit 1, 1 échec(s)
+    AucuneAutreConnexionTest.aucuneApiReseauHorsDuComposantReseau : java.lang.AssertionError: API réseau hors du composant réseau expected:<[]> but was:<[MainActivity.kt:9 : java.net]>
+M12 fichiers en place retéléchargés -> exit 1, 1 échec(s)
+    TelechargeurTest.modeleEnPlaceAucuneRequete : java.lang.AssertionError
+M13 tentatives non bornées -> exit 1, 1 échec(s)
+    TelechargeurTest.tentativesBornees : java.lang.AssertionError: expected:<4> but was:<24>
+M14 sauts non bornés -> exit 1, 1 échec(s)
+    TelechargeurTest.nombreDeSautsBorne : java.lang.AssertionError: expected:<6> but was:<9>
+M15 sans délai de lecture -> exit 1, 1 échec(s)
+    TelechargeurTest.delaiDInactiviteRelance : java.lang.AssertionError: attente 5014 ms
+M16 fichier faux gardé -> exit 1, 1 échec(s)
+    TelechargeurTest.sha256FauxFichierSupprime : java.lang.AssertionError
+M17 pas de renommage final -> exit 1, 6 échec(s)
+    TelechargeurTest.rangeRefuseRepliAuDebut : java.io.FileNotFoundException: <tmp>/models/nano-q4/f.bin (No such file or directory)
+    TelechargeurTest.delaiDInactiviteRelance : java.io.FileNotFoundException: <tmp>/models/nano-q4/f.bin (No such file or directory)
+    TelechargeurTest.coupureAuMilieuPuisRepriseParRange : java.io.FileNotFoundException: <tmp>/models/nano-q4/f.bin (No such file or directory)
+    TelechargeurTest.redirectionVersCdnAdmisSuivie : java.io.FileNotFoundException: <tmp>/models/nano-q4/f.bin (No such file or directory)
+    TelechargeurTest.telechargementCompletVerifie : java.io.FileNotFoundException: <tmp>/models/nano-q4/f.bin (No such file or directory)
+    TelechargeurTest.reouvertureRepriseLePartLaisse : java.io.FileNotFoundException: <tmp>/models/nano-q4/f.bin (No such file or directory)
+
+M11 dépendance réseau ajoutée -> exit 1, 1 échec(s)
+    AucuneAutreConnexionTest.aucuneDependanceReseau : java.lang.AssertionError: expected:<[implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")]> but was:<[implementation("
+
+Seconde série (tests encore jamais vus en échec pour leur propre raison) :
+M18 redirection non suivie -> exit 1, 2 échec(s)
+    TelechargeurTest.nombreDeSautsBorne : java.io.IOException: f.bin : téléchargement interrompu à 0 octets sur 300000 (redirection non suivie)
+    TelechargeurTest.redirectionVersCdnAdmisSuivie : java.io.IOException: f.bin : téléchargement interrompu à 0 octets sur 300000 (redirection non suivie)
+M19 .part supprimé sur erreur réseau -> exit 1, 2 échec(s)
+    TelechargeurTest.tentativesBornees : java.lang.AssertionError: le .part doit rester pour la reprise
+    TelechargeurTest.aucunReseauSansOctetRecuErreurClaireEtPartGarde : java.lang.AssertionError: expected:<10000> but was:<0>
+M20 garde visant un autre dossier -> exit 1, 2 échec(s)
+    AucuneAutreConnexionTest.aucuneApiReseauHorsDuComposantReseau : java.lang.AssertionError: API réseau hors du composant réseau expected:<[]> but was:<[Telechargeur.kt:8 : java.net, Telechargeur.kt:8 : URLConnection, 
+    AucuneAutreConnexionTest.leComposantReseauExisteEtUtiliseHttpUrlConnection : java.lang.AssertionError
+M21 URL sans révision -> exit 1, 15 échec(s)
+    PolitiqueReseauTest.urlDUnFichierSousLePrefixe : java.lang.AssertionError: expected:<https://huggingface.co/rjwittams/cohere-transcribe-2-nano-onnx-q4/resolve/9cc0018099d977756fb517f2f03c118a7661b661/encode
+    TelechargeurTest.rangeRefuseRepliAuDebut : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.tentativesBornees : java.lang.AssertionError: adresse refusée : http://127.0.0.1
+    TelechargeurTest.sha256FauxFichierSupprime : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.redirectionVersHoteNonAutoriseRefuseeSansRequete : java.lang.AssertionError: adresse refusée : http://127.0.0.1
+    TelechargeurTest.delaiDInactiviteRelance : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.coupureAuMilieuPuisRepriseParRange : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.nombreDeSautsBorne : java.lang.AssertionError: adresse refusée : http://127.0.0.1
+    TelechargeurTest.aucunReseauSansOctetRecuErreurClaireEtPartGarde : java.lang.AssertionError: adresse refusée : http://127.0.0.1
+    TelechargeurTest.tailleFausseFichierSupprime : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.redirectionHorsPrefixeRefusee : java.lang.AssertionError: expected:<1> but was:<0>
+    TelechargeurTest.redirectionVersCdnAdmisSuivie : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.userAgentGeneriqueSansDonneeDeLAppareil : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.telechargementCompletVerifie : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+    TelechargeurTest.reouvertureRepriseLePartLaisse : fr.ouidire.natif.reseau.Telechargeur$Refus: adresse refusée : http://127.0.0.1
+M22 CDN admis en requête initiale -> exit 1, 1 échec(s)
+    PolitiqueReseauTest.cdnHfCoAccepteSeulementApresRedirection : java.lang.AssertionError: https://xx.hf.co/f
+M23 révision non épinglée admise -> exit 1, 1 échec(s)
+    PolitiqueReseauTest.revisionNonEpingleeRefusee : java.lang.AssertionError: Expected exception: java.lang.IllegalArgumentException
+M24 nom de fichier non contrôlé -> exit 1, 1 échec(s)
+    PolitiqueReseauTest.nomDeFichierAvecCheminRefuse : java.lang.AssertionError: Expected exception: java.lang.IllegalArgumentException

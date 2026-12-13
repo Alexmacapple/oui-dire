@@ -1,0 +1,75 @@
+Essai réel du téléchargement du modèle, émulateur oui-dire-natif (emulator-5556, Pixel 7, API 36), 2026-12-13.
+Branche feature/natif-telechargement (APK debug construit depuis l'arbre de travail avant le premier commit).
+Réseau de l'émulateur : Wi-Fi « AndroidWifi » non limité, données mobiles limitées (metered=true), via la connexion du Mac.
+
+1. Installation neuve
+   adb uninstall fr.ouidire.natif ; adb install app-debug.apk ; run-as ls files -> « No such file or directory ».
+   Écran : « Télécharger le modèle (≈ 293 Mo) », « Démarrer l'enregistrement » grisé (enabled="false"). Capture 1-telecharger.png.
+
+2. Téléchargement, puis coupure réseau (svc wifi disable ; svc data disable) vers 100 Mo
+   debut 12:16:31
+   12:16:33 encoder.onnx.data.part=0
+   12:16:34 encoder.onnx.data.part=0
+   12:16:35 encoder.onnx.data.part=50099
+   coupure 12:16:47 part=107389204
+   fin 12:18:11 part=107766036
+   Capture 2-en-cours.png (104 Mo sur 293 Mo, 35 %). Après la coupure, écran (3-interrompu.png, formulation d'avant la
+   correction de l'étape 7 : « N Mo sur 293 Mo déjà reçus », devenue « il reste N Mo sur 293 Mo ») :
+     Aucune connexion réseau : connectez-vous, de préférence en Wi-Fi, avant de télécharger.
+     Reprendre le téléchargement (184 Mo restants)
+     Téléchargement du modèle interrompu : 108 Mo sur 293 Mo déjà reçus. Il reprendra là où il s’est arrêté. / Le téléchargement a échoué : encoder.onnx.data : téléchargement interrompu à 107766036 octets sur 237529088 (hôte injoignable (pas de réseau ?))
+
+3. App fermée de force, réseau rétabli, réouverture, puis geste « Reprendre »
+   app fermée 12:18:21 ; pidof=
+   rouverte 12:18:31 part=107766036
+   reprise 12:18:33
+   fin 12:19:02
+   -rw------- 1 u0_a215 u0_a215     36711 2026-12-13 12:18 decoder.onnx
+   -rw------- 1 u0_a215 u0_a215  54906880 2026-12-13 12:18 decoder.onnx.data
+   -rw------- 1 u0_a215 u0_a215    863923 2026-12-13 12:16 encoder.onnx
+   -rw------- 1 u0_a215 u0_a215 237529088 2026-12-13 12:18 encoder.onnx.data
+   Octets de encoder.onnx.data : 107 766 036 déjà présents + 129 763 052 reçus après reprise = 237 529 088 (taille du manifeste).
+   Requêtes de reprise : « Range depuis 107766036 » vers huggingface.co (302) puis us.aws.cdn.hf.co (206). Voir logcat-reseau.txt.
+   Hôtes contactés en tout : huggingface.co et us.aws.cdn.hf.co, aucun autre (logcat-reseau.txt, étiquette OuiDireReseau).
+   Durées : 1re partie 12:16:31 -> coupure 12:16:47 (108 Mo) ; reprise 24 s jusqu'au modèle complet (logcat).
+   Écran prêt : « Modèle complet et vérifié. L'app ne se connecte plus au réseau. », Démarrer actif (enabled="true"). Capture 5-pret.png.
+
+4. Empreintes sur l'appareil (run-as sha256sum) contre le modèle de référence du Mac (shasum -a 256)
+   encoder.onnx       54c4b2730e5ab9d4aa07fe8fe5f2c12d6119be672cfe2fab8a3dab5e4caff162 identique
+   encoder.onnx.data  e16816f27c11cfb0eb1f18ea5b74cf679a46cbea73710607368637e0b7ef63ff identique
+   decoder.onnx       f08f34ae80458cd74e5a5eae16947b8eeb0f3a569c5df50ce80955e72d35748e identique
+   decoder.onnx.data  2de24f541f534126dbda64d8d4eb2aa6dac2bcd8f210143736a7383e36d5405e identique
+   Aucun fichier .part restant.
+
+5. Transcription après téléchargement : outils/essai-asr.sh -> exit 0, verdict=PASSED (essai-asr.txt)
+   fr-courte.wav : « La principale religion en Moldavie est le christianisme orthodoxe. » (texte exact) ; WER 0,0 %, 7,1 %, 13,8 %.
+
+6. Aucune connexion une fois le modèle en place : compteurs de dumpsys netstats pour l'UID de l'app (tag 0, après --poll)
+   uid=10215
+   12:19:58 avant : rb=301954706 tb=2281055
+   Enregistrement arrêté.
+   Modèle complet et vérifié. L’app ne se connecte plus au réseau.
+   essai-asr exit 0 INSTRUMENTATION_RESULT: verdict=PASSED
+   12:20:47 après : rb=301954706 tb=2281055
+   lignes OuiDireReseau ajoutées depuis : 0
+   Entre ces deux relevés : réouverture de l'app (20 s), essai-asr complet (chargement et transcription), réouverture (20 s).
+   Non expliqué : entre la fin du téléchargement et le relevé « avant », tb est passé de 2 281 015 à 2 281 055 (40 octets émis,
+   rb inchangé) ; hypothèse non vérifiée : fermeture des connexions du téléchargement.
+
+7. Réseau limité : decoder.onnx supprimé, Wi-Fi coupé, données mobiles actives (metered=true)
+     Reprendre le téléchargement (1 Mo restants)
+     Réseau mobile ou limité : le Wi-Fi est conseillé pour ce téléchargement.
+     Téléchargement du modèle interrompu : il reste 1 Mo sur 293 Mo. Il reprendra là où il s’est arrêté.
+   Capture 6-reseau-limite.png. Wi-Fi rétabli, geste « Reprendre » : seul decoder.onnx (36 711 octets) est téléchargé.
+   (Ce passage a révélé « 0 Mo restants » quand il manquait 36 Ko ; corrigé avant ce relevé par un arrondi au Mo supérieur.)
+
+8. pousser-modele.sh toujours valable : quatre fichiers supprimés (ls -> 0 fichier), écran « Télécharger le modèle », puis
+   encoder.onnx : 863923 octets
+   encoder.onnx.data : 237529088 octets
+   decoder.onnx : 36711 octets
+   decoder.onnx.data : 54906880 octets
+   Enregistrement arrêté.
+   Modèle complet et vérifié. L’app ne se connecte plus au réseau.
+   nouvelles lignes réseau : 0
+
+Réseau de l'émulateur rétabli en fin d'essai (svc wifi enable ; svc data enable).
