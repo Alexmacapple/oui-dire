@@ -52,6 +52,8 @@ Sur Android :
 
 Pendant chaque absence sur Android, noter la notification affichée, s'il y en a une.
 
+Sur Android, jouer ces essais **économiseur d'énergie désactivé**, téléphone branché de préférence : en s'activant, il relance l'app installée et coupe l'enregistrement, ce qui fausserait l'essai ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)). Pour vérifier ce défaut sur un vrai téléphone, un essai à part : app installée, enregistrement démarré, puis activer l'économiseur. Noter si l'app revient à l'accueil avec la séance « Interrompue », puis si « Reprendre l'enregistrement » y est proposé et repart d'un seul geste.
+
 ## Lire le journal
 
 Chaque entrée du journal porte l'heure et l'audio déjà reçu du micro : la parole est datée par l'audio, pas par l'horloge. Un repère « arrêt » est noté dès que l'arrêt commence : ce qui est écrit ensuite vient du rattrapage de l'arrêt, pas du direct. Chaque morceau est titré par son rang dans la séance (« Morceau 2 sur 3 ») ; un morceau « sans journal d'essai » a été enregistré par une version antérieure. Fermez les autres onglets de l'app avant de lire le journal : un morceau « en cours d'enregistrement dans un autre onglet » n'est pas fini.

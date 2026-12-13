@@ -8,7 +8,7 @@ Ouvrir l'adresse sur le téléphone : l'app montre d'abord ces étapes, sans rie
 
 **iPhone** : ouvrir <https://alexmacapple.github.io/oui-dire/> dans Safari, toucher Partager, puis « Sur l'écran d'accueil », puis Ajouter. Laisser activée l'option « Ouvrir comme app web » si elle apparaît : sans elle, l'icône rouvre Safari.
 
-**Android** : ouvrir la même adresse dans Chrome, toucher « Installer Ouï-dire », ou menu ⋮, puis « Installer l'application ». Android n'a pas encore été essayé sur un vrai téléphone.
+**Android** : ouvrir la même adresse dans Chrome, toucher « Installer Ouï-dire », ou menu ⋮, puis « Installer l'application ». Android n'a été essayé que sur un émulateur, pas encore sur un vrai téléphone.
 
 Ouvrir ensuite l'app depuis son icône, **en Wi-Fi** : elle télécharge 308 Mo, une seule fois. Garder l'app ouverte jusqu'à la fin.
 
@@ -19,6 +19,8 @@ Utiliser toujours l'icône, jamais le navigateur : sur iPhone, ils ne partagent 
 - Régler le verrouillage automatique sur **Jamais** (iPhone : Réglages, Luminosité et affichage). Un téléphone verrouillé coupe l'enregistrement.
 - Activer **Ne pas déranger** : un appel prend le micro.
 - Ouvrir l'app une minute avant : elle met quelques secondes à être « Prête ».
+- **Android** : garder l'app à l'écran. Si vous passez à une autre app, Android coupe le micro au bout de quelques secondes : la suite de la réunion n'est pas enregistrée.
+- **Android** : désactiver l'**économiseur d'énergie** (ou brancher le téléphone). En s'activant, il relance l'app installée et coupe l'enregistrement ; il peut s'activer seul quand la batterie baisse.
 
 ## Enregistrer et arrêter
 
@@ -28,7 +30,7 @@ Pour arrêter, **maintenir** le bouton « Maintenir pour arrêter » une seconde
 
 ## Si ça coupe
 
-Après un appel, une fermeture de l'app ou un verrouillage, ce qui a été enregistré est gardé, à quelques secondes près. Rouvrir l'app et toucher la séance : elle finit d'écrire le texte, puis propose **Reprendre l'enregistrement**. Le texte marque alors la « Coupure de … à … ».
+Après un appel, une fermeture de l'app, un verrouillage ou l'économiseur d'énergie, ce qui a été enregistré est gardé, à quelques secondes près. Rouvrir l'app : si la coupure date de moins de 30 minutes, l'accueil propose directement **Reprendre l'enregistrement**, une fois la fin de l'audio transcrite. Sinon, toucher la séance : elle finit d'écrire le texte, puis propose la reprise. Le texte marque alors la « Coupure de … à … ».
 
 ## Récupérer le texte
 

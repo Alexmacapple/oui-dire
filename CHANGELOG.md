@@ -7,6 +7,7 @@ Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail t
 ### Ajouts
 
 - Journal d'essai dans la page Diagnostic : pour la dernière séance enregistrée, passages à l'arrière-plan, sauvegardes faites pendant, retard du texte et audio manquant, sans audio ni texte. Il sert à qualifier l'enregistrement avec l'app à l'arrière-plan ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
+- Après une coupure récente (moins de 30 minutes), l'accueil propose directement « Reprendre l'enregistrement » : un seul geste suffit, sans ouvrir la séance. C'est le cas sur Android quand l'économiseur d'énergie relance l'app installée et coupe l'enregistrement. Le guide conseille de le désactiver pendant une réunion et de garder l'app à l'écran ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)).
 
 ### Corrections
 
