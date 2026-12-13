@@ -341,6 +341,6 @@ test("r1-z04-003 : un micro déjà coupé au démarrage finit comme une coupure 
   await expect(page.locator("#recording-band")).toBeHidden();
   await expect(page.getByRole("alert")).toContainText("Le micro a été coupé");
   await expect(page.locator("#session-notice-text")).toContainText("Séance interrompue");
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
   expect((await storedSessions(page)).map((session) => session.pieces.at(-1)!.state)).toEqual(["interrupted"]);
 });

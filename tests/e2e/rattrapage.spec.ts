@@ -44,7 +44,7 @@ test("M5 : un rattrapage en échec ne se relance pas seul ; « Réessayer le rat
   // T-02 : un échec durable garde une sortie, dite à l'écran (mutation : retirer ces deux phrases de renderSessionCatchUp)
   await expect(page.locator("#session-catch-up-text")).toContainText("si l'échec se répète, fermez complètement l'app, puis rouvrez-la");
   await expect(page.locator("#session-catch-up-text")).toContainText("démarrez une nouvelle séance depuis l'accueil");
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
   const afterFailure = await calls();
   await page.waitForTimeout(3000);
   expect(await calls(), "aucune relance automatique après l'échec").toBe(afterFailure);
@@ -55,7 +55,7 @@ test("M5 : un rattrapage en échec ne se relance pas seul ; « Réessayer le rat
 
   // Assert : l'arriéré est transcrit, le bloc disparaît, la reprise est proposée
   await expect(page.locator("#session-catch-up")).toBeHidden({ timeout: 60_000 });
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
   expect(await calls()).toBe(afterFailure + 1);
   const [stored] = await storedSessions(page);
   expect(stored.pieces[0].transcribedSeconds).toBe(5);
@@ -68,7 +68,7 @@ test("T-03 : une reprise refusée parce qu'il reste de l'audio à transcrire le 
   await putStoredSession(page, caughtUp);
   await putStoredSlice(page, "arriere", "a", 0, 5);
   await page.evaluate(() => (location.hash = "#seance/arriere"));
-  const resume = page.getByRole("button", { name: "Reprendre l'enregistrement" });
+  const resume = page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" });
   await expect(resume).toBeVisible();
   // la fiche du stockage change sous l'écran affiché : 5 s redeviennent à transcrire (vue périmée)
   await putStoredSession(page, lateInterrupted());

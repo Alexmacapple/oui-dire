@@ -20,7 +20,7 @@ function storedInterrupted(): Record<string, unknown> {
 async function openInterrupted(page: Page): Promise<void> {
   await page.goto(`${ISOLATED}#seance/coupee`);
   await expectReady(page);
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible();
 }
 
 /** Modifie la fiche stockée d'une séance dans une transaction, comme amendSession le fait dans un autre onglet. */
@@ -54,7 +54,7 @@ test("logic-001 : un onglet resté sur une vue périmée ne reprend pas une séa
 
   // A reprend, dicte, arrête : la séance est terminée et porte un second morceau
   await useFakeMic(page, SHORT);
-  await page.getByRole("button", { name: "Reprendre l'enregistrement" }).click();
+  await page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" }).click();
   await expect(page.locator("#recording-band")).toBeVisible();
   await fakeMicDone(page);
   await page.waitForTimeout(1500);
@@ -64,8 +64,8 @@ test("logic-001 : un onglet resté sur une vue périmée ne reprend pas une séa
 
   // Act : B, toujours sur sa copie « interrompue », touche Reprendre
   await useFakeMic(stale, SHORT);
-  await expect(stale.getByRole("button", { name: "Reprendre l'enregistrement" }), "la vue de B est bien périmée").toBeVisible();
-  await stale.getByRole("button", { name: "Reprendre l'enregistrement" }).click();
+  await expect(stale.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" }), "la vue de B est bien périmée").toBeVisible();
+  await stale.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" }).click();
 
   // Assert : refus clair, la fiche est exactement celle laissée par A, le verrou est rendu
   await expect(stale.getByRole("alert")).toContainText("a changé dans un autre onglet");
@@ -81,7 +81,7 @@ test("logic-002 : un renommage fait ailleurs pendant un enregistrement n'est pas
   await putStoredSlice(page, "coupee", "a", 0, 5);
   await openInterrupted(page);
   await useFakeMic(page, ONE_VOICE);
-  await page.getByRole("button", { name: "Reprendre l'enregistrement" }).click();
+  await page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" }).click();
   await expect(page.locator("#recording-band")).toBeVisible();
 
   // Act : un autre onglet renomme un locuteur, puis au moins deux tranches passent, puis l'arrêt
@@ -178,5 +178,5 @@ test("M1 micro coupé : la fin de la piste du micro clôt le morceau « interrom
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("alert")).toContainText("touchez « Reprendre l'enregistrement »");
   await expect(page.locator("#view-session")).not.toContainText("terminée et sauvegardée");
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible({ timeout: 60_000 });
 });

@@ -32,7 +32,7 @@ test("un fichier audio français connu produit une séance avec le texte attendu
   await page.getByRole("button", { name: "Copier" }).click();
   expect((await outbox(page)).copied).toEqual([text]);
   await expect(page.getByRole("button", { name: "Supprimer la séance" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" }), "un fichier importé ne se prolonge pas").toBeHidden();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" }), "un fichier importé ne se prolonge pas").toBeHidden();
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#sessions li")).toHaveCount(1);
   await expect(page.locator("#sessions li")).toContainText(text.slice(0, 30));

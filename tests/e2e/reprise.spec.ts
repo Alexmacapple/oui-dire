@@ -78,7 +78,7 @@ test("l'arriéré non transcrit au moment de la coupure est transcrit à la réo
   await page.locator("#sessions li").getByRole("link").click();
 
   // Assert : la reprise n'est proposée qu'une fois le texte complété
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeVisible({ timeout: 120_000 });
   const whenOffered = await page.evaluate(() => (window as unknown as { textWhenResumeOffered?: string }).textWhenResumeOffered ?? "");
   const rate = wer(references[TWO_VOICES].text, whenOffered);
   console.log(`[${testInfo.project.name}] arriéré de ${backlog.toFixed(1)} s à la coupure : ${textBefore.length} caractères sauvegardés, ${whenOffered.length} au moment de proposer la reprise, WER ${(rate * 100).toFixed(1)} %`);
@@ -96,7 +96,7 @@ test("la reprise ajoute un morceau à la même séance, et le texte enchaîne le
 
   // Act : reprendre, dicter la suite, arrêter
   await useFakeMic(page, SHORT);
-  await page.getByRole("button", { name: "Reprendre l'enregistrement" }).click();
+  await page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" }).click();
   await expect(page.locator("#recording-band")).toBeVisible();
   await fakeMicDone(page);
   await page.waitForTimeout(1500);
@@ -116,7 +116,7 @@ test("la reprise ajoute un morceau à la même séance, et le texte enchaîne le
   expect(wer(references[SHORT].text, secondPart), `après la coupure : ${secondPart}`).toBeLessThanOrEqual(MAX_WER);
 
   // la séance est terminée : elle ne se reprend plus, et la liste n'en compte qu'une
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
   await expect(page.locator("#session-notice")).toBeHidden();
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#sessions li")).toHaveCount(1);
@@ -214,7 +214,7 @@ test("un second onglet ouvert pendant un enregistrement ne marque pas la séance
 
   // Assert : la séance est toujours « en cours », sans proposition de reprise, et le premier onglet enregistre toujours
   expect((await storedSessions(second))[0].pieces.map((piece) => piece.state)).toEqual(["recording"]);
-  await expect(second.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
+  await expect(second.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
   await expect(second.locator("#session-notice")).toContainText("en cours d'enregistrement dans un autre onglet");
   await expect(page.locator("#recording-band")).toBeVisible();
   await stopRecording(page);
@@ -227,10 +227,10 @@ test("une séance terminée ne propose pas de reprise", async ({ page }) => {
   await dictate(page);
 
   await expect(page.locator("#view-session")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
   await page.reload();
   await expectReady(page);
   await expect(page.locator("#view-session")).toBeVisible();
   await expect(page.locator("#session-text")).toContainText(/\p{L}{3,}/u);
-  await expect(page.getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
+  await expect(page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" })).toBeHidden();
 });

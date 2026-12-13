@@ -103,7 +103,7 @@ test("pendant l'identification : pas de reprise de cette séance, et une autre s
   await page.goto(`${ISOLATED}?locuteurs=1#seance/coupee`);
   await page.reload();
   await expectReady(page);
-  const resume = page.getByRole("button", { name: "Reprendre l'enregistrement" });
+  const resume = page.locator("#view-session").getByRole("button", { name: "Reprendre l'enregistrement" });
   const identify = page.getByRole("button", { name: "Identifier les locuteurs" });
   await expect(resume).toBeEnabled();
 
