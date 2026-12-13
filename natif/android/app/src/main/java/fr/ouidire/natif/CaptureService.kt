@@ -38,7 +38,7 @@ import kotlin.math.sqrt
  * écrit le PCM brut et un journal JSON par seconde dans le stockage privé de l'app,
  * et transcrit en direct (moteur ONNX Runtime dans un fil dédié du service) :
  * chaque énoncé validé va dans segments.jsonl et dans logcat (étiquette OUIDIRE_SEG).
- * Rien ne quitte l'appareil (l'app ne déclare pas la permission INTERNET).
+ * Le service ne contacte jamais le réseau : seul reseau/Telechargeur.kt le fait, pour le modèle.
  */
 class CaptureService : Service() {
 
@@ -47,7 +47,7 @@ class CaptureService : Service() {
         const val ACTION_STOP = "fr.ouidire.natif.STOP"
         private const val TAG = "OuiDireNatif"
         private const val TAG_SEG = "OUIDIRE_SEG"
-        /** Dossier du modèle, rempli par adb (voir outils/pousser-modele.sh). */
+        /** Dossier du modèle, rempli par le téléchargement (modele/Modele.kt) ou par adb (outils/pousser-modele.sh). */
         const val DOSSIER_MODELE = "models/nano-q4"
         const val LANGUE = "fr"
         private const val FILS = 4

@@ -4,21 +4,31 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import fr.ouidire.natif.modele.Modele
 
-/** Écran unique : Démarrer / Arrêter, état annoncé aux lecteurs d'écran. */
+/**
+ * Écran unique : état du modèle (téléchargement à la demande), puis Démarrer / Arrêter ;
+ * états annoncés aux lecteurs d'écran. L'enregistrement reste indisponible tant que le modèle n'est pas complet.
+ */
 class MainActivity : Activity() {
 
     private lateinit var etat: TextView
     private lateinit var demarrer: Button
     private lateinit var arreter: Button
     private lateinit var texte: TextView
+    private lateinit var modele: TextView
+    private lateinit var reseau: TextView
+    private lateinit var telecharger: Button
+    private lateinit var barre: ProgressBar
     private val minuteur = object : Runnable {
         override fun run() {
             rafraichir()
@@ -33,6 +43,18 @@ class MainActivity : Activity() {
             textSize = 18f
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, 0, 0, marge)
+        }
+        modele = TextView(this).apply {
+            textSize = 16f
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        reseau = TextView(this).apply { textSize = 14f }
+        barre = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
+        telecharger = Button(this).apply {
+            setOnClickListener {
+                Modele.telecharger(this@MainActivity)
+                rafraichir()
+            }
         }
         demarrer = Button(this).apply {
             setText(R.string.demarrer)
@@ -59,7 +81,8 @@ class MainActivity : Activity() {
         val racine = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(titre); addView(etat); addView(demarrer); addView(arreter); addView(texte)
+            addView(titre); addView(modele); addView(reseau); addView(barre); addView(telecharger)
+            addView(etat); addView(demarrer); addView(arreter); addView(texte)
         }
         // Affichage bord à bord imposé (targetSdk 35+) : écarter le contenu des barres système.
         racine.setOnApplyWindowInsetsListener { v, insets ->
@@ -82,10 +105,53 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    private fun mo(octets: Long) = (octets / 1_000_000).toString()
+    /** Reste à télécharger, arrondi au Mo supérieur : jamais « 0 Mo » tant qu'il manque un octet. */
+    private fun moRestant(octets: Long) = ((octets + 999_999) / 1_000_000).toString()
+
+    /** Affiche l'état du modèle ; rend vrai s'il est complet. */
+    private fun rafraichirModele(): Boolean {
+        val e = Modele.etat(this)
+        val pret = e is Modele.Etat.Pret
+        val manquant = e as? Modele.Etat.Manquant
+        val m = when (e) {
+            is Modele.Etat.Pret -> getString(R.string.modele_pret)
+            is Modele.Etat.EnCours ->
+                if (e.verification != null) getString(R.string.modele_verification, e.verification)
+                else getString(R.string.modele_en_cours, mo(e.enPlace), mo(e.total), (100 * e.enPlace / e.total).toInt())
+            is Modele.Etat.Manquant -> buildString {
+                append(getString(if (e.enPlace > 0) R.string.modele_partiel else R.string.modele_absent, moRestant(e.total - e.enPlace), mo(e.total)))
+                if (e.erreur != null) append("\n").append(getString(R.string.modele_erreur, e.erreur))
+            }
+        }
+        if (modele.text.toString() != m) modele.text = m
+        val enCours = e as? Modele.Etat.EnCours
+        barre.visibility = if (enCours != null) View.VISIBLE else View.GONE
+        if (enCours != null) barre.progress = (1000 * enCours.enPlace / enCours.total).toInt()
+        telecharger.visibility = if (manquant != null) View.VISIBLE else View.GONE
+        if (manquant != null) {
+            telecharger.text = if (manquant.enPlace > 0) getString(R.string.reprendre, moRestant(manquant.total - manquant.enPlace))
+            else getString(R.string.telecharger, mo(manquant.total))
+        }
+        // Réseau mobile ou limité : seulement conseillé, le geste reste possible.
+        val r = if (pret) "" else {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            when {
+                cm.activeNetwork == null -> getString(R.string.reseau_absent)
+                cm.isActiveNetworkMetered -> getString(R.string.reseau_limite)
+                else -> ""
+            }
+        }
+        reseau.text = r
+        reseau.visibility = if (r.isEmpty()) View.GONE else View.VISIBLE
+        return pret
+    }
+
     private fun rafraichir() {
         val actif = CaptureService.instance != null
-        etat.setText(if (actif) R.string.etat_actif else R.string.etat_arret)
-        demarrer.isEnabled = !actif
+        val pret = rafraichirModele()
+        etat.setText(if (actif) R.string.etat_actif else if (pret) R.string.etat_arret else R.string.etat_sans_modele)
+        demarrer.isEnabled = !actif && pret
         arreter.isEnabled = actif
         val derniers = CaptureService.instance?.derniers.orEmpty()
         val t = if (derniers.isEmpty()) "" else getString(R.string.transcription) + "\n" + derniers.joinToString("\n")
@@ -108,6 +174,7 @@ class MainActivity : Activity() {
     }
 
     private fun lancer() {
+        if (Modele.etat(this) !is Modele.Etat.Pret) { rafraichir(); return }
         startForegroundService(Intent(this, CaptureService::class.java).setAction(CaptureService.ACTION_START))
         etat.postDelayed({ rafraichir() }, 500)
     }

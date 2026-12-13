@@ -3,7 +3,8 @@ plugins {
 }
 
 // Annexes du modèle partagées avec la web app (source unique : app/assets à la racine du dépôt).
-// Le modèle lui-même (308 Mo) n'est pas embarqué : il est poussé par adb (voir README).
+// Le modèle lui-même (293 Mo utiles) n'est pas embarqué : l'app le télécharge sur geste de l'utilisateur,
+// ou il est poussé par adb (voir README).
 val annexesWeb = rootProject.file("../../app/assets")
 abstract class CopierAnnexes : DefaultTask() {
     @get:InputFiles abstract val fichiers: ConfigurableFileCollection
@@ -45,6 +46,9 @@ android {
             // Fichiers partagés avec la web app, lus par le test de parité des log-mel.
             it.systemProperty("annexes", annexesWeb.absolutePath)
             it.systemProperty("referenceLogmel", rootProject.file("app/build/reference/fr-courte-logmel.f32").absolutePath)
+            // Sources et build de l'app, lus par le test qui garde le composant réseau unique.
+            it.systemProperty("sourcesApp", file("src").absolutePath)
+            it.systemProperty("buildApp", file("build.gradle.kts").absolutePath)
         }
     }
 }
