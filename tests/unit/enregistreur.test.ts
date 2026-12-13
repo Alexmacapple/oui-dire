@@ -791,10 +791,14 @@ test("F : une page gelée (minuteries suspendues) ne clôt pas le morceau à son
   const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
   context.mock.timers.setTime(T0 + 60_000); // une minute gelée sans tic
   context.mock.timers.tick(1000);
-  context.mock.timers.reset();
+  assert.equal(recording.view().directStalled, false);
+  for (let i = 0; i < 4; i++) context.mock.timers.tick(1000);
   await settle();
   assert.equal(sessionState(storage.sessions.get(recording.session.id)!), "recording");
   await recording.stop();
+  const piece = storage.sessions.get(recording.session.id)!.pieces[0];
+  const stall = piece.trace?.find((event) => event.kind === "stalled");
+  assert.equal(stall?.kind === "stalled" && stall.since, T0, "la surveillance reprend sans inventer un paquet au réveil");
 });
 
 test("r1-z04-010 : une demande de verrou rejetée rend le micro et rejette le démarrage avec sa cause", async () => {
@@ -1321,6 +1325,22 @@ test("la reconnexion ne boucle pas, attend le retour à l’écran et préserve 
   } finally {
     Object.assign(document, { visibilityState: "visible" });
     context.mock.timers.reset();
+    await recording.stop().catch(() => {});
+  }
+});
+
+test("le seuil de silence franchi au milieu du dernier paquet laisse un repère même si le signal revient", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  try {
+    const pcm = new Float32Array(SAMPLE_RATE * 6).fill(0.1);
+    pcm.fill(0, 0, Math.round(5.01 * SAMPLE_RATE));
+    feed(lastLive(), pcm);
+    assert.equal(recording.view().silent, false);
+    assert.equal(recording.view().risk, true);
+    await recording.stop();
+    const events = storage.sessions.get(recording.session.id)!.pieces[0].trace!;
+    assert.deepEqual(events.filter((e) => ["silence", "signal"].includes(e.kind)).map((e) => e.kind), ["silence", "signal"]);
+  } finally {
     await recording.stop().catch(() => {});
   }
 });

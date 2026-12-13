@@ -41,3 +41,18 @@ test("le repère de silence remonte au début de la plage muette dans le fichier
   const ranges = review({ ...mark("silence", 26), since: 28000 }, mark("signal", 49));
   assert.deepEqual(ranges, [{ reason: "silence", from: 18, to: 49, direct: 18 }]);
 });
+
+test("un gel au retour ne masque pas les trente secondes perdues avant ce retour", () => {
+  const ranges = review(mark("hidden", 15), mark("visible", 45, 15),
+    { ...mark("stalled", 49, 15), since: 55000 }, mark("flow", 50, 15));
+  assert.equal(ranges[0].from, 15);
+  assert.equal(ranges[0].direct, 15);
+  assert.equal(ranges.at(-1)?.to, 50);
+});
+
+test("un court incident connu ne masque pas une perte plus longue dans la même absence", () => {
+  const ranges = review(mark("hidden", 10), { ...mark("stalled", 18, 14), since: 24000 },
+    mark("flow", 19, 14), mark("visible", 40, 20));
+  assert.equal(ranges[0].from, 10);
+  assert.equal(ranges[0].to, 40);
+});

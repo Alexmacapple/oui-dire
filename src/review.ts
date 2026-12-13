@@ -1,5 +1,5 @@
 // Les positions dans le direct et les durées écoulées divergent quand le navigateur cesse de livrer du son.
-import { SILENCE_ALERT_SECONDS, summarizeTrace, traceOf } from "./trace.ts";
+import { needsReview, SILENCE_ALERT_SECONDS, summarizeTrace, traceOf } from "./trace.ts";
 import type { TraceEvent, TraceMark, TracedPiece } from "./trace.ts";
 
 export type ReviewRange = {
@@ -55,11 +55,16 @@ export function reviewRanges(piece: TracedPiece): ReviewRange[] {
   if (events.some((e) => e.kind === "hidden")) {
     const summary = summarizeTrace({ ...piece, segments: [], trace: events });
     for (const a of summary.absences) {
-      if (a.missedAudio !== null && a.missedAudio <= 1 && !a.mutedAudio) continue;
+      if (!needsReview(a.missedAudio, a.mutedAudio)) continue;
       const from = elapsed(a.from);
       const to = a.to === null ? null : elapsed(a.to);
-      if (to !== null && ranges.some((r) => r.from <= to && (r.to ?? Infinity) >= from &&
-        ((a.missedAudio ?? 0) > 1 ? r.reason === "gap" : r.reason === "silence"))) continue;
+      // Le seul contact de deux intervalles ne prouve rien. Mesurer leur durée commune.
+      const covered = (reason: ReviewRange["reason"]) => ranges.reduce((sum, range) => {
+        if (range.reason !== reason || to === null) return sum;
+        return sum + Math.max(0, Math.min(to, range.to ?? to) - Math.max(from, range.from));
+      }, 0);
+      if (to !== null && !needsReview((a.missedAudio ?? 0) - covered("gap"),
+        (a.mutedAudio ?? 0) - covered("silence"))) continue;
       const left = events.find((e) => e.kind === "hidden" && e.t === a.from);
       ranges.push({ reason: "away", from, to, direct: left?.heard ?? 0 });
     }
@@ -69,7 +74,7 @@ export function reviewRanges(piece: TracedPiece): ReviewRange[] {
   const merged: ReviewRange[] = [];
   for (const range of ranges.sort((a, b) => a.from - b.from)) {
     const last = merged.at(-1);
-    if (!last || (last.to !== null && last.to <= range.from)) {
+    if (!last || (last.to !== null && last.to < range.from)) {
       merged.push(range);
       continue;
     }

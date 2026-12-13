@@ -2,6 +2,7 @@
 // référence embarqué. Elle sert aux mesures sur l'iPhone de référence (ticket #5).
 import { decodeAudioFile, SAMPLE_RATE } from "./audio.ts";
 import { APP_BASE, localModels, requestedThreads } from "./config.ts";
+import { element } from "./dom.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { recordingInProgress } from "./recorder.ts";
 import { listSessions } from "./store.ts";
@@ -12,12 +13,6 @@ import { loadModel, transcribeFile } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
 const REFERENCE_CLIP = `${APP_BASE}assets/reference/fr-courte.wav`;
-
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (!found) throw new Error(`élément #${id} absent de la page`);
-  return found as T;
-}
 
 const status = element<HTMLParagraphElement>("status");
 const failure = element<HTMLParagraphElement>("failure");
@@ -133,8 +128,8 @@ async function showTrace(): Promise<void> {
       latest: Math.max(0, ...session.pieces.map(lastNoted)),
       seconds: sessionSeconds(session),
       // Le sélecteur n’a besoin ni des mots ni des noms de locuteurs.
-      pieces: session.pieces.map(({ startedAt, state, backup, segments, trace }) => ({
-        startedAt, state, backup, segments: segments.map(({ end }) => ({ end })), trace,
+      pieces: session.pieces.map(({ startedAt, state, backup, backupState, segments, trace }) => ({
+        startedAt, state, backup, backupState, segments: segments.map(({ end }) => ({ end })), trace,
       })),
     })).filter((journal) => journal.latest > 0).sort((a, b) => b.latest - a.latest);
     if (!journals.length) {

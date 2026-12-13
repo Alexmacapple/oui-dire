@@ -1,13 +1,19 @@
 // Le vrai MediaRecorder reçoit le même faux micro que le direct. Seul le contexte du direct est suspendu.
 // Cet essai ne reproduit ni la politique du micro d’iOS ni la mise en veille d’un téléphone.
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import { expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, references, startRecording, stopRecording, storedSessions, storedSliceCount, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
+const test = base.extend<{ networkGuard: void }>({
+  networkGuard: [async ({ context, page }, use) => {
+    const offsite = await forbidOffsiteRequests(context);
+    await use();
+    await expectNoOffsiteRequests(page, offsite);
+  }, { auto: true }],
+});
 test.use({ serviceWorkers: "block" });
 
-test("la copie de secours conserve la parole pendant un gel du direct supérieur à 15 s", async ({ page, context }, info) => {
-  const offsite = await forbidOffsiteRequests(context);
+test("la copie de secours conserve la parole pendant un gel du direct supérieur à 15 s", async ({ page }, info) => {
   await openReady(page, ISOLATED);
   await page.click("#nav-settings");
   const option = page.locator("#backup-enabled");
@@ -36,6 +42,7 @@ test("la copie de secours conserve la parole pendant un gel du direct supérieur
   await expect(page.locator("#recording-band")).toBeVisible();
   await expect(page.locator("#backup-status")).toContainText("direct");
   const [before] = await storedSessions(page);
+  expect(before.pieces[0].backupState).toBe("pending");
   expect(before.pieces[0].backup?.count).toBeGreaterThan(1);
   expect(before.pieces[0].savedSeconds).toBeLessThan(1);
   await page.evaluate(() => {
@@ -50,11 +57,13 @@ test("la copie de secours conserve la parole pendant un gel du direct supérieur
   await expect(page.locator("#clock")).toHaveText(/00:00:0[2-9]/, { timeout: 8000 });
   await stopRecording(page);
   const [after] = await storedSessions(page);
+  expect(after.pieces[0].backupState).toBe("finalized");
   expect(after.pieces[0].savedSeconds).toBeGreaterThanOrEqual(2);
   expect(after.pieces[0].trace?.some((event) => event.kind === "flow")).toBe(true);
   await page.reload();
   const recover = page.getByRole("button", { name: "Transcrire la copie" });
   await expect(recover).toBeEnabled();
+  await expect(page.locator("#backup-warning")).toBeHidden();
   await expect(page.locator("#session-risk")).toBeVisible();
   await page.screenshot({ path: info.outputPath("secours.png"), scale: "css", fullPage: true });
   await expect(page.locator("#audio-track option:checked")).toHaveText("Copie de secours");
@@ -69,7 +78,6 @@ test("la copie de secours conserve la parole pendant un gel du direct supérieur
   console.log(`Copie de secours : WER ${(rate * 100).toFixed(1)} % — ${result}`);
   expect(rate).toBeLessThanOrEqual(MAX_WER);
   expect(await storedSessions(page)).toHaveLength(2);
-  await expectNoOffsiteRequests(page, offsite);
 });
 
 test("un refus du secours laisse le direct actif et le départ conserve une tranche courte", async ({ page }) => {
@@ -102,6 +110,7 @@ test("un refus du secours laisse le direct actif et le départ conserve une tran
   const text = await stopRecording(page);
   expect(await sessionType()).toBe("auto");
   expect(wer(references["fr-courte.wav"].text, text)).toBeLessThanOrEqual(MAX_WER);
+  await expect(page.locator("#backup-warning")).toContainText("Aucune copie");
   await expect(page.locator("#backup-section")).toBeHidden();
   await expect(page.locator("#session-risk")).toBeHidden();
 });
@@ -123,6 +132,7 @@ test("avec les deux pistes actives, le direct reste lisible et la suppression de
   await expect(page.locator("#player-label")).toHaveText("Lire");
   await expect(page.locator("#backup-transcribe")).toBeEnabled();
   const [stored] = await storedSessions(page);
+  await expect(page.locator("#backup-warning")).toBeHidden();
   expect(stored.pieces[0].backup?.count).toBeGreaterThan(0);
   expect(await storedSliceCount(page)).toBe(stored.pieces[0].slices + stored.pieces[0].backup!.count);
   await page.click("#delete-audio");
@@ -214,4 +224,41 @@ test("si le contexte tourne à vide, le direct repart sur le même micro sans de
     const { requests, sources } = (window as unknown as { probe: { requests: number; sources: number } }).probe;
     return { requests, sources };
   })).toEqual({ requests: 1, sources: 2 });
+});
+
+test("une copie interrompue garde son avertissement après réouverture et reste accessible", async ({ page }, info) => {
+  await openReady(page, ISOLATED);
+  await page.click("#nav-settings");
+  await page.check("#backup-enabled");
+  await page.click("#nav-back");
+  await useFakeMic(page, "fr-une-voix.wav");
+  await page.evaluate(() => {
+    const start = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (interval) {
+      Object.assign(window, { failBackup: () => this.dispatchEvent(new Event("error")) });
+      start.call(this, interval);
+    };
+  });
+  await startRecording(page);
+  await expect(page.locator("#backup-status")).toContainText("en cours");
+  await page.evaluate(() => (window as unknown as { failBackup(): void }).failBackup());
+  await expect(page.locator("#backup-status")).toContainText("échoué");
+  await page.waitForTimeout(5100);
+  await stopRecording(page);
+  await page.reload();
+  await expect(page.locator("#view-session")).toBeVisible();
+  const [session] = await storedSessions(page);
+  expect(session.pieces[0].backupState).toBe("failed");
+  expect(session.pieces[0].backup?.count).toBeGreaterThan(0);
+  expect(session.pieces[0].savedSeconds).toBeGreaterThan(7);
+  const warning = page.locator("#backup-warning");
+  await expect(warning).toContainText("incomplète", { timeout: 5000 });
+  await page.locator("#audio-track").selectOption({ label: "Copie de secours" });
+  await expect(page.locator("#backup-transcribe")).toBeEnabled();
+  await expect(warning).toBeVisible();
+  await page.screenshot({ path: info.outputPath("copie-incomplete.png"), scale: "css", fullPage: true });
+  await page.click("#delete-audio");
+  await page.click("#delete-yes");
+  await expect(warning).toBeHidden();
+  expect(await storedSliceCount(page)).toBe(0);
 });

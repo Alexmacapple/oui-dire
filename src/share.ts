@@ -47,10 +47,14 @@ export type AfterStop = { message: string; action: "copy" | "share" };
  * Dictée courte : la copie est proposée tout de suite. Réunion : rappel de partager le texte pour le mettre en
  * sécurité, plus ferme si le navigateur n'a pas garanti la conservation des données (stockage non persistant).
  */
-export function afterStop(seconds: number, hasText: boolean, persisted: boolean): AfterStop | null {
+export function afterStop(seconds: number, hasText: boolean, persisted: boolean, review = false): AfterStop | null {
   if (!hasText) return null;
-  if (seconds < SHORT_DICTATION_SECONDS) return { message: "Dictée terminée. Le texte est prêt à être copié.", action: "copy" };
-  return persisted
-    ? { message: "Séance terminée et sauvegardée sur ce téléphone. Pensez à partager le texte pour en garder une copie ailleurs.", action: "share" }
-    : { message: "Séance terminée. Partagez le texte maintenant : ce navigateur n'a pas garanti la conservation des données, et le texte n'existe que sur ce téléphone.", action: "share" };
+  if (seconds < SHORT_DICTATION_SECONDS) {
+    return review ? null : { message: "Dictée terminée. Le texte est prêt à être copié.", action: "copy" };
+  }
+  const intro = review ? "Vérifier les passages signalés avant le partage." : "Séance terminée.";
+  const reminder = persisted
+    ? "Penser à partager le texte pour en garder une copie ailleurs."
+    : "Partager le texte maintenant. Ce navigateur n'a pas garanti la conservation des données.";
+  return { action: "share", message: `${intro} ${reminder}` };
 }

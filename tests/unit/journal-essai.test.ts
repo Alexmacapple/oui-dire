@@ -476,3 +476,40 @@ test("#27 : avec l'audio muet, le rapport ne contient toujours ni texte ni audio
   assert.doesNotMatch(report, /confidentielle/);
   assert.ok(b1().every((event) => Object.keys(event).every((key) => ["t", "kind", "heard", "segments", "version", "saved", "transcribed", "departure", "muted"].includes(key))));
 });
+
+test("le départ valide la tranche précédente sans gonfler les secondes de l’absence", () => {
+  const trace = [started(0), save(5, 5, 5, 5, 0), mark(9, "hidden", 9, 0),
+    departure(9.01, 9, 9, 9, 0), departure(9.02, 9, 9, 9, 0),
+    save(14, 14, 14, 14, 1), mark(15, "visible", 15, 1)];
+  const [absence] = summarizeTrace(piece(trace, [12])).absences;
+  assert.equal(absence.audioSaved, 5);
+  assert.equal(absence.saves, 1);
+  assert.equal(absence.segmentsSaved, 1);
+});
+
+test("une écriture validée après le retour ne prouve ni texte ni son sauvegardés pendant l’absence", () => {
+  const trace = [started(0), save(5, 5, 5, 5, 0), mark(9, "hidden", 9, 0),
+    departure(9.01, 9, 9, 9, 0), { ...save(14, 14, 14, 14, 1), committed: at(17) },
+    mark(15, "visible", 15, 1)];
+  const summary = summarizeTrace(piece(trace, [12]));
+  const [absence] = summary.absences;
+  assert.equal(absence.segmentsSaved, 0);
+  assert.equal(absence.audioSaved, 0);
+  assert.equal(absence.saves, 0);
+  assert.equal(absence.lagAtReturn, 6);
+  assert.equal(summary.away.count, 0);
+  assert.equal(summary.present.count, 1);
+});
+
+test("le journal distingue une copie incomplète, une ancienne copie et une écriture encore en cours", () => {
+  const piece: TracedPiece = {
+    startedAt: T0, segments: [], trace: [started(0)], state: "interrupted",
+    backup: { count: 1, bytes: 42, type: "audio/mp4" },
+  };
+  const report = (changes: Partial<TracedPiece>) => traceReport({ ...piece, ...changes }, { compact: true }).join("\n");
+  assert.match(report({}), /Ancienne copie/);
+  assert.match(report({ backupState: "pending" }), /incomplète/);
+  assert.match(report({ backupState: "failed" }), /incomplète/);
+  assert.doesNotMatch(report({ backupState: "pending", state: "recording" }), /incomplète/);
+  assert.doesNotMatch(report({ backupState: "finalized" }), /Ancienne|incomplète/);
+});

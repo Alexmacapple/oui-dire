@@ -606,3 +606,21 @@ for (const remove of [deleteSession, deleteAudio]) {
     }
   });
 }
+
+test("la clôture du secours survit aux écritures tardives et disparaît avec l’audio", async () => {
+  const session = newSession("s", "p", "fr", T0);
+  session.pieces[0].backupState = "pending";
+  await putSession(session);
+  await saveBackup("s", "p", 0, "audio/webm", new Uint8Array([1]).buffer);
+  const stale = structuredClone(session);
+  session.pieces[0].backupState = "failed";
+  session.pieces[0].state = "done";
+  await savePiece(session, "p");
+  await savePiece(stale, "p");
+  const piece = (await getSession("s"))!.pieces[0];
+  assert.equal(piece.backupState, "failed");
+  assert.equal(piece.backup?.count, 1);
+  await deleteAudio("s");
+  await savePiece(session, "p");
+  assert.equal((await getSession("s"))!.pieces[0].backupState, undefined);
+});

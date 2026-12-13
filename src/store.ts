@@ -194,12 +194,15 @@ export function mergedPiece(stored: Piece, mine: Piece): Piece {
   // Le secours écrit sa propre progression dans une transaction indépendante du direct.
   if (stored.backup && !stored.audioDeleted) merged.backup = stored.backup;
   else delete merged.backup;
+  // Un rattrapage ou une écriture tardive ne peut pas rouvrir une copie déjà close.
+  if (stored.backupState === "failed" || stored.backupState === "finalized") merged.backupState = stored.backupState;
   if (late) merged.state = stored.state;
   if (late || (stored.state !== "recording" && stored.transcribedSeconds > mine.transcribedSeconds)) {
     merged.segments = stored.segments;
     merged.transcribedSeconds = stored.transcribedSeconds;
   }
   if (stored.audioDeleted) {
+    delete merged.backupState;
     merged.audioDeleted = true;
     merged.slices = stored.slices;
   }

@@ -90,7 +90,7 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
   const old = session.createdAt - 86400000;
   await putStoredSession(page, {
     ...session, id: "ancien", createdAt: old,
-    pieces: [{ ...session.pieces[0], id: "avant", startedAt: old, trace: [{ t: old, kind: "start", heard: 0, segments: 0 }] }],
+    pieces: [{ ...session.pieces[0], id: "avant", startedAt: old, backupState: "failed", trace: [{ t: old, kind: "start", heard: 0, segments: 0 }] }],
   });
 
   // Act
@@ -115,6 +115,7 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
   await page.locator("#trace-session").selectOption("1");
   await expect(details).not.toBeChecked();
   await expect(report).toHaveValue(/Aucun passage/);
+  await expect(report).toHaveValue(/Aucune copie de secours enregistrée/);
   expect(await report.inputValue()).not.toContain(agent);
   await page.locator("#trace-session").selectOption("0");
   await expect(report).toHaveValue(value);

@@ -23,6 +23,8 @@ Sur iPhone, revenir dans le même environnement pour retrouver ses séances. Une
 3. Faire un essai d’une minute avec des phrases faciles à reconnaître. Passer dans Notes pendant 30 secondes, continuer à parler, puis revenir et arrêter. Une alerte signale une perte possible si Ouï-dire a détecté une anomalie. Même sans alerte, vérifier à l’écoute.
 4. Dans la séance, sous **Audio**, choisir la piste à écouter. Comparer les paroles du direct et de la copie. Si la copie est plus complète, choisir **Transcrire la copie**. Elle donne une nouvelle séance, sans modifier l’original. Si le micro a été interrompu et repris, chaque morceau peut avoir sa propre copie.
 
+Si la séance indique **Copie de secours incomplète**, certains fragments peuvent encore être lisibles. Écouter aussi le direct avant de choisir la piste à transcrire. Pour une ancienne copie, l’application ne sait pas si le dernier fragment a été enregistré. Vérifier la fin à l’écoute.
+
 Supprimer l’audio de la séance d’origine efface également ses copies de secours. Une séance créée en transcrivant une copie se supprime séparément. La transcription d’une longue copie peut dépasser la mémoire disponible sur le téléphone.
 
 ## Vérifier une prise

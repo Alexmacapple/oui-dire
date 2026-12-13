@@ -1,7 +1,7 @@
 // L'app : l'accueil et sa liste de séances, l'écran d'enregistrement, l'écran d'une séance, les réglages.
 // Une seule page ; l'écran affiché suit l'ancre de l'adresse (#seance/<id>, #reglages), sauf pendant un
 // enregistrement, où l'écran d'enregistrement s'impose.
-import { SAMPLE_RATE, UnsupportedAudioError } from "./audio.ts";
+import { UnsupportedAudioError } from "./audio.ts";
 import { catchUp, markInterrupted } from "./catchup.ts";
 import type { CatchUpProgress } from "./catchup.ts";
 import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } from "./format.ts";
@@ -14,21 +14,16 @@ import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError, stopOutcome } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, hasAudio, resumeOffer, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
+import { audioBytes, backlogSeconds, resumeOffer, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { hideSpeakers, identifySpeakers, renameSpeaker, showSpeakers } from "./speakers.ts";
 import type { SpeakersStep } from "./speakers.ts";
-import { deleteAudio, deleteSession, getSession, listSessions, readBackup, readPieceAudio, wavFile } from "./store.ts";
-import { reviewRanges } from "./review.ts";
+import { deleteAudio, deleteSession, getSession, listSessions } from "./store.ts";
+import { element, span } from "./dom.ts";
+import { createPlayer } from "./player.ts";
 import { loadModel, modelStatus } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
-
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (!found) throw new Error(`élément #${id} absent de la page`);
-  return found as T;
-}
 
 type Route = { view: "home" } | { view: "session"; id: string } | { view: "settings" } | { view: "about" };
 type ViewName = Route["view"] | "recording" | "first" | "install";
@@ -51,10 +46,7 @@ const stop = element<HTMLButtonElement>("stop");
 const stopAsk = element<HTMLButtonElement>("stop-ask");
 const stopConfirm = element<HTMLDivElement>("stop-confirm");
 const dockHint = element<HTMLParagraphElement>("dock-hint");
-const audio = element<HTMLAudioElement>("player-audio");
-const trackChoice = element<HTMLSelectElement>("audio-track");
-const transcribeCopy = element<HTMLButtonElement>("backup-transcribe");
-const position = element<HTMLInputElement>("player-position");
+
 const wakeWarning = element<HTMLParagraphElement>("wake-warning");
 // Pas de rôle alert (voir app/index.html) : si le navigateur refuse le Wake Lock, l'alerte reste affichée tout
 // l'enregistrement, et #failure doit rester la seule alerte de la page. Le message est annoncé une fois, par l'annonceur poli.
@@ -97,7 +89,6 @@ let modelFailureHint = HINT_NO_MODEL;
 let stopFailure: string | null = null;
 let stopping = false;
 let shown: ViewName = "home";
-let audioUrl: string | null = null;
 /** la séance affichée par l'écran de séance : la reprise part d'elle, sans attendre le stockage, dans le geste */
 let shownSession: Session | null = null;
 /** la séance coupée depuis peu dont l'accueil propose la reprise (#28), et si cette reprise est déjà possible */
@@ -143,13 +134,6 @@ function icon(paths: string): SVGSVGElement {
   const holder = document.createElement("template");
   holder.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`; // tracés écrits ici, jamais des données
   return holder.content.firstElementChild as SVGSVGElement;
-}
-
-function span(className: string, text: string): HTMLSpanElement {
-  const node = document.createElement("span");
-  if (className) node.className = className;
-  node.textContent = text;
-  return node;
 }
 
 /** Une modification de la séance par l'utilisateur : en cas d'échec du stockage, l'alerte le dit et rien ne change. */
@@ -203,7 +187,7 @@ function show(view: ViewName, title: string, focus: boolean): void {
   }
   dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : modelFailure ? modelFailureHint : view === "first" ? HINT_DOWNLOADING : HINT_LOADING;
   document.title = `${title} - Ouï-dire`;
-  if (view !== "session") releaseAudio();
+  if (view !== "session") player.close();
   if (changed && focus) {
     window.scrollTo(0, 0);
     VIEWS[view].querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
@@ -354,15 +338,11 @@ importInput.addEventListener("change", () => {
 
 // --- Séance ---
 
-function releaseAudio(): void {
-  audio.pause();
-  if (audioUrl) {
-    URL.revokeObjectURL(audioUrl);
-    audioUrl = null;
-    audio.removeAttribute("src");
-    audio.load();
-  }
-}
+const player = createPlayer({
+  canImport: () => !!speech && !importing && !recording,
+  importCopy: importChosenFile,
+  showFailure,
+});
 
 /** Écrit le texte de la séance à l'écran. Rend vrai s'il y a du texte. */
 function renderSessionText(session: Session): boolean {
@@ -591,118 +571,25 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("session-feedback").textContent = "";
   // juste après l'arrêt : la copie proposée pour une dictée courte, le rappel du partage pour une réunion
   let proposal = null;
-  const atRisk = renderReview(session);
-  const risk = atRisk.size > 0;
-  if (justStopped === session.id && !risk) {
-    proposal = afterStop(seconds, hasText, await storagePersisted());
+  const risk = player.render(session);
+  if (justStopped === session.id) {
+    proposal = afterStop(seconds, hasText, await storagePersisted(), risk);
+  }
+  for (const action of ["share", "copy"]) {
+    if (proposal?.action === action) {
+      const warning = element("backup-warning").hidden ? "" : "backup-warning ";
+      element(action).setAttribute("aria-describedby", warning + "after-stop-text");
+    } else element(action).removeAttribute("aria-describedby");
   }
   element("after-stop").hidden = !proposal;
   element("after-stop-text").textContent = proposal?.message ?? "";
 
-  element("session-risk").hidden = !risk || state === "recording";
   element("speakers-status").textContent = "";
   renderSpeakers(session);
   await renderManage(session, !focus && sameSession);
-  const backups = state !== "recording" && session.pieces.some((piece) => piece.backup && !piece.audioDeleted);
-  element("session-audio").hidden = !hasAudio(session) && !backups;
-  element("backup-section").hidden = !backups;
-  element("duration-label").textContent = backups ? "Durée du direct" : "Durée";
-  trackChoice.replaceChildren();
-  if (hasAudio(session)) trackChoice.add(new Option("Audio du direct", ""));
-  if (backups) session.pieces.forEach((piece, i) => {
-    if (!piece.backup || piece.audioDeleted) return;
-    const suffix = session.pieces.length > 1 ? ` du morceau ${i + 1}` : "";
-    trackChoice.add(new Option("Copie de secours" + suffix, piece.id));
-    if (atRisk.has(piece.id)) trackChoice.value = piece.id;
-  });
-  selectTrack(session);
   show("session", `Séance du ${fullDate(session.createdAt)}`, focus);
   if (proposal) element(proposal.action).focus(); // l'action proposée est sous le doigt et sous le focus
 }
-
-/** Le direct enchaîne les morceaux conservés. Une copie, elle, commence au début de son seul morceau. */
-function renderReview(session: Session): Set<string> {
-  const list = element("review-list");
-  list.replaceChildren();
-  const ids = new Set<string>();
-  let directOffset = 0;
-  let playable = false;
-  session.pieces.forEach((piece, index) => {
-    const direct = !piece.audioDeleted && piece.slices > 0;
-    for (const range of reviewRanges(piece)) {
-      ids.add(piece.id);
-      const item = document.createElement("li");
-      const prefix = session.pieces.length > 1 ? `Morceau ${index + 1} · ` : "";
-      const time = range.to === null ? `À partir de ${duration(range.from)}` : `${duration(range.from)} – ${duration(Math.ceil(range.to))}`;
-      const reason = { mute: "Micro muet", silence: "Silence prolongé", gap: "Direct interrompu", away: "Passage en arrière-plan" }[range.reason];
-      item.append(span("review-time figures", prefix + time), span("review-reason", reason));
-      const listen = (label: string, track: string, seconds: number) => {
-        playable = true;
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "button--quiet";
-        button.textContent = label;
-        button.setAttribute("aria-label", label + " · " + prefix + time);
-        button.addEventListener("click", () => {
-          if (loadingAudio || trackChoice.disabled || shownSession?.id !== session.id) return;
-          if (trackChoice.value !== track) {
-            trackChoice.value = track;
-            selectTrack(session);
-          }
-          void playAudio(Math.max(0, seconds - 2));
-          element("player-toggle").focus();
-        });
-        item.append(button);
-      };
-      if (direct) listen("Écouter le direct", "", directOffset + Math.min(range.direct, piece.savedSeconds));
-      if (piece.backup && !piece.audioDeleted) listen("Écouter la copie", piece.id, range.from);
-      list.append(item);
-    }
-    if (direct) directOffset += piece.savedSeconds;
-  });
-  element("review-hint").textContent = playable
-    ? "Repères approximatifs depuis le début de la prise. La lecture commence un peu avant le passage."
-    : "L’audio de ces passages n’est plus disponible. Vérifiez le texte avant de le partager.";
-  return ids;
-}
-
-function selectTrack(session: Session): void {
-  releaseAudio();
-  audio.dataset.session = session.id;
-  const copy = Boolean(trackChoice.value);
-  const seconds = copy ? 0 : sessionSeconds(session);
-  position.max = String(Math.floor(seconds));
-  position.value = "0";
-  position.disabled = copy;
-  element("player-total").textContent = copy ? "—" : duration(seconds);
-  element("backup-actions").hidden = !copy;
-  transcribeCopy.disabled = !speech || importing;
-  renderPlayer();
-}
-
-trackChoice.addEventListener("change", () => { if (shownSession) selectTrack(shownSession); });
-transcribeCopy.addEventListener("click", async () => {
-  const session = shownSession;
-  const piece = session?.pieces.find((candidate) => candidate.id === trackChoice.value);
-  if (!session || !piece?.backup || importing || recording || !speech) return;
-  transcribeCopy.disabled = true;
-  trackChoice.disabled = true;
-  audio.pause();
-  const progress = element("backup-progress");
-  progress.textContent = "Lecture de la copie…";
-  try {
-    const blob = await readBackup(session.id, piece);
-    if (shownSession?.id !== session.id || shown !== "session" || piece.id !== trackChoice.value) return;
-    const file = new File([blob], trackChoice.selectedOptions[0].text, { type: blob.type });
-    await importChosenFile(file, session.language);
-  } catch {
-    showFailure("La copie de secours est incomplète ou indisponible. L’original reste inchangé.");
-  } finally {
-    progress.textContent = "";
-    transcribeCopy.disabled = false;
-    trackChoice.disabled = false;
-  }
-});
 
 async function copySession(): Promise<void> {
   if (!shownSession) return;
@@ -904,77 +791,6 @@ async function catchUpInterrupted(): Promise<void> {
   }
 }
 
-function renderPlayer(): void {
-  const playing = !audio.paused && !audio.ended;
-  element("player-label").textContent = playing ? "Pause" : "Lire";
-  element("player-icon").setAttribute("d", playing ? "M7 4h4v16H7zM13 4h4v16h-4z" : "M7 4l13 8-13 8z");
-  // Certains enregistrements compressés n’annoncent pas leur durée avant la fin de la lecture.
-  if (trackChoice.value && audioUrl && Number.isFinite(audio.duration) && audio.duration > 0) {
-    position.max = String(Math.floor(audio.duration));
-    element("player-total").textContent = duration(audio.duration);
-    position.disabled = false;
-  }
-  const current = Math.floor(audio.currentTime || Number(position.value));
-  position.value = String(current);
-  element("player-current").textContent = duration(current);
-  position.setAttribute("aria-valuetext", `${spokenDuration(current)} sur ${spokenDuration(Number(position.max))}`);
-}
-
-/** L'audio d'une séance n'est lu dans le stockage qu'à la première demande de lecture : une heure pèse 115 Mo. */
-/** Rend false si, pendant la lecture du stockage, l'écran a changé : l'audio n'est alors ni posé ni lu. */
-async function loadAudio(sessionId: string): Promise<boolean> {
-  const selected = trackChoice.value;
-  const session = await getSession(sessionId);
-  if (!session) return false;
-  let blob: Blob;
-  if (selected) {
-    const piece = session.pieces.find((candidate) => candidate.id === selected);
-    if (!piece?.backup || piece.audioDeleted) throw new Error("Copie indisponible");
-    blob = await readBackup(session.id, piece);
-  } else {
-    const parts: Int16Array[] = [];
-    for (const piece of session.pieces) {
-      if (!piece.audioDeleted) parts.push(await readPieceAudio(session.id, piece.id));
-    }
-    blob = wavFile(parts, SAMPLE_RATE);
-  }
-  if (shown !== "session" || audio.dataset.session !== sessionId || selected !== trackChoice.value || audioUrl) return false;
-  audioUrl = URL.createObjectURL(blob);
-  audio.src = audioUrl;
-  audio.currentTime = Number(position.value);
-  return true;
-}
-
-/** vrai pendant la lecture de l'audio dans le stockage : un second appui n'en lance pas une autre */
-let loadingAudio = false;
-
-async function playAudio(at?: number): Promise<void> {
-  if (loadingAudio) return;
-  try {
-    if (!audioUrl && audio.dataset.session) {
-      element("player-label").textContent = "Chargement…";
-      loadingAudio = true;
-      const loaded = await loadAudio(audio.dataset.session).finally(() => (loadingAudio = false));
-      if (!loaded) return; // l'utilisateur est passé à un autre écran : rien ne part
-    }
-    if (at !== undefined) {
-      audio.currentTime = at;
-      await audio.play();
-    } else if (audio.paused) await audio.play();
-    else audio.pause();
-  } catch (error) {
-    showFailure(`L'audio n'a pas pu être lu : ${(error as Error).message}`);
-  } finally {
-    renderPlayer();
-  }
-}
-element("player-toggle").addEventListener("click", () => void playAudio());
-position.addEventListener("input", () => {
-  if (audioUrl) audio.currentTime = Number(position.value);
-  else renderPlayer();
-});
-for (const type of ["play", "pause", "ended", "timeupdate", "durationchange"] as const) audio.addEventListener(type, renderPlayer);
-
 // --- Réglages ---
 
 const language = element<HTMLSelectElement>("language");
@@ -1023,10 +839,11 @@ function renderRecording(view: RecordingView): void {
   element("record-risk").hidden = !view.risk || stopping || silent || view.microphoneMuted;
   const backupStatus = element("backup-status");
   const frozen = view.directStalled && view.backup === "saving";
-  const message = view.backup === "failed" ? "La copie de secours a échoué. Vérifiez le direct."
-    : frozen ? "Le direct ne reçoit plus de son. Vérifiez la copie de secours après l’arrêt."
+  const message = view.backup === "failed" ? "La copie de secours a échoué. Vérifier le direct."
+    : frozen ? "Le direct ne reçoit plus de son. Vérifier la copie de secours après l’arrêt."
     : view.backup === "saving" ? "Copie de secours en cours"
     : view.backup ? "Démarrage de la copie de secours…" : "";
+  backupStatus.classList.toggle("capture-warning", frozen || view.backup === "failed");
   backupStatus.hidden = stopping || !message;
   if (backupStatus.textContent !== message) backupStatus.textContent = message;
   const muted = !stopping && view.microphoneMuted && !frozen;
@@ -1072,7 +889,7 @@ const backupEnabled = element<HTMLInputElement>("backup-enabled");
 element("backup-setting").hidden = typeof MediaRecorder === "undefined";
 element("backup-ios").hidden = platform !== "ios";
 element("backup-android").hidden = platform !== "android";
-if (platform === "ios") element("install-heading").textContent = "Vous pouvez continuer dans cet onglet.";
+if (platform === "ios") element("install-heading").textContent = "Continuer dans cet onglet";
 const backupKey = "oui-dire:secours";
 try {
   backupEnabled.checked = !element("backup-setting").hidden && localStorage.getItem(backupKey) === "1";
@@ -1210,9 +1027,11 @@ async function stopRecording(): Promise<void> {
   // la décision est dans stopOutcome (testée) : message, page, séance terminée ou non ; une séance supprimée ailleurs
   // renvoie à l'accueil avec son message tel quel (#25)
   const outcome = stopOutcome(current.view(), current.session.id, error);
-  stopFailure = outcome.failure ?? (current.view().backup === "failed" ? "La copie de secours est absente ou incomplète. Vérifiez l’audio du direct." : null);
-  if (outcome.finished && !current.view().risk) {
-    announce("Séance terminée et sauvegardée.");
+  stopFailure = outcome.failure ?? null;
+  if (outcome.finished) {
+    const view = current.view();
+    announce(view.backup === "failed" ? "Séance terminée. La copie de secours a échoué. Vérifier le direct."
+      : view.risk ? "Séance terminée. Des passages sont à vérifier." : "Séance terminée et sauvegardée.");
     justStopped = current.session.id; // la proposition « terminée et sauvegardée » ne vaut que si c'est vrai
   } else {
     justStopped = null; // interrompue ou en échec : le message reste sous les yeux, avec la reprise s'il y a lieu

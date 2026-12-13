@@ -93,7 +93,7 @@
               <span>Ouvrir Ouï-dire depuis son icône, en Wi-Fi.</span>
             </li>
           </ol>
-          <p id="install-safari" hidden>Sur iPhone, changer d’app peut couper le micro. Pour tester la prise de son en arrière-plan, restez dans un onglet Safari et activez la copie de secours dans Réglages.</p>
+          <p id="install-safari" hidden>Sur iPhone, changer d’app peut couper le micro. Pour tester la prise de son en arrière-plan, rester dans un onglet Safari et activer la copie de secours dans Réglages.</p>
           <button type="button" class="button button--primary install-button" id="install-button" hidden>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
             Installer Ouï-dire
@@ -204,10 +204,10 @@
     <section id="view-recording" hidden>
       <h1 class="visually-hidden" id="recording-title" tabindex="-1">Séance en cours</h1>
       <p id="wake-warning" hidden></p>
-      <p id="record-risk" role="status" hidden>Vérifiez les passages signalés après l’arrêt.</p>
+      <p id="record-risk" role="status" hidden>Vérifier les passages signalés après l’arrêt.</p>
       <p class="clock-caption" id="backup-status" role="status" hidden></p>
       <p id="mic-muted-warning" hidden></p>
-      <p id="signal-warning" hidden>Aucun son détecté depuis au moins 5 secondes. Si quelqu’un parle, vérifiez le micro. L’enregistrement continue.</p>
+      <p id="signal-warning" hidden>Aucun son détecté depuis au moins 5 secondes. Si quelqu’un parle, vérifier le micro. L’enregistrement continue.</p>
       <p class="clock figures" id="clock" role="timer">00:00:00</p>
       <p class="clock-caption" id="clock-caption"></p>
       <p class="lag" id="lag" hidden>
@@ -243,6 +243,7 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
         <div><p id="session-notice-text"></p></div>
       </div>
+      <p class="capture-warning" id="backup-warning" hidden></p>
       <section id="session-risk" aria-labelledby="review-title" hidden>
         <h2 id="review-title">Passages à vérifier</h2>
         <p id="review-hint" class="clock-caption"></p>
@@ -340,9 +341,9 @@
       <p class="clock-caption">La langue parlée pendant la réunion. Une séance garde la langue choisie à son démarrage.</p>
       <div id="backup-setting">
         <label for="backup-enabled"><input type="checkbox" id="backup-enabled" aria-describedby="backup-help">Copie de secours du micro</label>
-        <p class="clock-caption" id="backup-help">Option expérimentale. Si le direct se fige, une seconde piste peut conserver la parole. Elle prend plus de place sur ce téléphone. Vous pourrez la transcrire depuis la séance.</p>
-        <p class="clock-caption" id="backup-android" hidden>Sur Android, passer à une autre app ou éteindre l’écran peut couper les deux pistes. Si possible, essayez l’écran partagé en gardant Chrome visible.</p>
-        <p class="clock-caption" id="backup-ios" hidden>Sur iPhone, essayez dans un onglet Safari. Changer d’app peut couper les deux pistes.</p>
+        <p class="clock-caption" id="backup-help">Option expérimentale. Si le direct se fige, une seconde piste peut conserver la parole. Elle prend plus de place sur ce téléphone. Sa transcription est disponible depuis la séance.</p>
+        <p class="clock-caption" id="backup-android" hidden>Sur Android, passer à une autre app ou éteindre l’écran peut couper les deux pistes. Si possible, essayer l’écran partagé en gardant Chrome visible.</p>
+        <p class="clock-caption" id="backup-ios" hidden>Sur iPhone, faire un essai dans un onglet Safari. Changer d’app peut couper les deux pistes.</p>
       </div>
       <p class="credit"><a href="#a-propos">À propos et mentions</a><a href="diagnostic.html">Diagnostic du moteur</a></p>
     </section>

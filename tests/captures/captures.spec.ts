@@ -254,7 +254,7 @@ test("fin d'enregistrement : rappel de partager", async ({ page }) => {
   await expect(page.locator("#clock")).toHaveText(/^00:01:(0[1-9]|[1-5]\d)$/, { timeout: 60_000 });
   await holdStopButton(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
-  await expect(page.locator("#after-stop")).toContainText("Partagez le texte maintenant");
+  await expect(page.locator("#after-stop")).toContainText("Partager le texte maintenant");
   await shot(page, "fin-enregistrement-rappel-partage");
 });
 

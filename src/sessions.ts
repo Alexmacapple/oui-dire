@@ -34,6 +34,8 @@ export type Piece = {
   segments: TextSegment[];
   /** le journal d'essai de l'arrière-plan (issue #20) : heures et compteurs, ni audio ni texte ; absent des anciens morceaux */
   trace?: TraceEvent[];
+  /** Indépendant du nombre de fragments. Sans état, une ancienne copie reste vérifiable à l’écoute. */
+  backupState?: "pending" | "failed" | "finalized";
   /** Copie facultative, dans le conteneur du navigateur. Les anciens morceaux n’en ont pas. */
   backup?: { type: string; count: number; bytes: number };
 };
@@ -61,16 +63,26 @@ export function sessionState(session: Session): SessionState {
 /** Octets d'audio par seconde enregistrée : PCM 16 bits mono à 16 kHz (voir docs/adr/0001-format-audio.md). */
 export const AUDIO_BYTES_PER_SECOND = 32_000;
 
-const pieceHasAudio = (piece: Piece) => !piece.audioDeleted && piece.slices > 0;
+export const pieceHasDirectAudio = (piece: Piece) => !piece.audioDeleted && piece.slices > 0;
 
-/** La séance a-t-elle encore de l'audio à réécouter ? */
-export function hasAudio(session: Session): boolean {
-  return session.pieces.some(pieceHasAudio);
+/** La séance a-t-elle encore du son sur la piste directe ? */
+export function hasDirectAudio(session: Session): boolean {
+  return session.pieces.some(pieceHasDirectAudio);
+}
+
+/** Un conteneur finalisé peut contenir du silence. Seule la fin de l’écriture est attestée. */
+export function backupWarning(piece: Partial<Pick<Piece, "backup" | "backupState" | "audioDeleted">>): string {
+  if (piece.audioDeleted || piece.backupState === "finalized") return "";
+  if (piece.backup && !piece.backupState) return "Ancienne copie de secours. Fin de l’enregistrement à vérifier à l’écoute.";
+  if (!piece.backupState) return "";
+  return piece.backup
+    ? "Copie de secours incomplète. Une partie du son peut encore être écoutée. Vérifier aussi le direct."
+    : "Aucune copie de secours enregistrée. Vérifier le direct.";
 }
 
 /** L'espace occupé par l'audio d'une séance, en octets. */
 export function audioBytes(session: Session): number {
-  return session.pieces.reduce((total, piece) => total + (piece.backup?.bytes ?? 0) + (pieceHasAudio(piece) ? Math.round(piece.savedSeconds * AUDIO_BYTES_PER_SECOND) : 0), 0);
+  return session.pieces.reduce((total, piece) => total + (piece.backup?.bytes ?? 0) + (pieceHasDirectAudio(piece) ? Math.round(piece.savedSeconds * AUDIO_BYTES_PER_SECOND) : 0), 0);
 }
 
 /** L'espace occupé par une séance, en octets : son audio et sa fiche (le texte). */
@@ -82,6 +94,7 @@ export function sessionBytes(session: Session): number {
 export function dropAudio(session: Session): void {
   for (const piece of session.pieces) {
     delete piece.backup;
+    delete piece.backupState;
     piece.audioDeleted = true;
     piece.slices = 0;
   }
@@ -139,7 +152,7 @@ export function sessionSpeakers(session: Session): number[] {
 
 /** Les morceaux dont les voix peuvent être écoutées : leur audio est gardé et ils ont du texte. */
 export function speakerPieces(session: Session): Piece[] {
-  return session.pieces.filter((piece) => pieceHasAudio(piece) && piece.segments.length > 0);
+  return session.pieces.filter((piece) => pieceHasDirectAudio(piece) && piece.segments.length > 0);
 }
 
 /** Le nombre d'énoncés que l'identification écoutera : ceux des morceaux traités, pas ceux sans audio. */
@@ -195,7 +208,7 @@ export function speakersControls(session: Session, ready: boolean, identifying: 
   const late = backlogSeconds(session) > 0;
   const missing = speakersMissing(session);
   const shown = session.speakers;
-  const possible = hasAudio(session) && !late && ready && !recording && !here;
+  const possible = hasDirectAudio(session) && !late && ready && !recording && !here;
   const hidden = !shown && sessionSpeakers(session).length > 0;
   const hint = here
     ? "Écoute des voix en cours. La reprise de l'enregistrement attend la fin."
@@ -203,7 +216,7 @@ export function speakersControls(session: Session, ready: boolean, identifying: 
       ? "Cette séance est en cours d'enregistrement dans un autre onglet ou une autre fenêtre de l'app : les locuteurs se règlent après l'arrêt."
       : shown && !missing
         ? "Chaque paragraphe du texte porte le nom de la voix qui le dit. Un nom donné ici le remplace partout, y compris dans le texte copié ou partagé."
-        : !hasAudio(session)
+        : !hasDirectAudio(session)
           ? hidden
             ? "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées de nouveau, mais celles déjà trouvées peuvent être réaffichées."
             : "L'audio de cette séance a été supprimé : les voix ne peuvent plus être distinguées."

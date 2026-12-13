@@ -1,7 +1,9 @@
 // Ticket #9 : copier et partager le texte d'une séance ; ce que l'app propose à l'arrêt.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, fakeMicDone, ISOLATED, openReady, outbox, putStoredSession, setStoragePersistence, startRecording, stopRecording, useFakeMic, watchOutbox } from "../support/app.ts";
+import { dictate, expectNoOffsiteRequests, expectReady, forbidOffsiteRequests, fakeMicDone, ISOLATED, openReady, outbox, putStoredSession, setStoragePersistence, startRecording, stopRecording, useFakeMic, watchOutbox } from "../support/app.ts";
+
+test.use({ serviceWorkers: "block" });
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 9, hours, minutes).getTime();
 
@@ -89,7 +91,8 @@ test("à l'arrêt d'une dictée courte, la copie est proposée immédiatement", 
   await expect(page.locator("#after-stop")).toBeHidden();
 });
 
-test("à l'arrêt d'une réunion, le partage est rappelé fermement quand le stockage n'est pas garanti, sans bloquer l'usage", async ({ page }) => {
+test("à l'arrêt d'une réunion, le partage est rappelé fermement quand le stockage n'est pas garanti, même après un silence prolongé", async ({ page, context }) => {
+  const offsite = await forbidOffsiteRequests(context);
   // Arrange : un navigateur qui n'a pas accordé le stockage persistant, et une séance de plus d'une minute
   await setStoragePersistence(page, false);
   await watchOutbox(page, { share: true });
@@ -103,7 +106,9 @@ test("à l'arrêt d'une réunion, le partage est rappelé fermement quand le sto
   await stopRecording(page);
 
   // Assert : le rappel, le bouton de partage sous le focus, et rien n'est bloqué
-  await expect(page.locator("#after-stop")).toContainText("Partagez le texte maintenant");
+  await expect(page.locator("#review-list")).toContainText("Silence prolongé");
+  await expect(page.locator("#after-stop")).toContainText("Vérifier les passages signalés");
+  await expect(page.locator("#after-stop")).toContainText("Partager le texte maintenant");
   await expect(page.locator("#after-stop")).toContainText("n'a pas garanti la conservation des données");
   await expect(page.getByRole("button", { name: "Partager le texte" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -111,4 +116,5 @@ test("à l'arrêt d'une réunion, le partage est rappelé fermement quand le sto
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#sessions li")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeEnabled();
+  await expectNoOffsiteRequests(page, offsite);
 });

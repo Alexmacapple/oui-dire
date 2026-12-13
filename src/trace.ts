@@ -6,6 +6,7 @@
 // correspondance entre les deux date la parole. Les délais ne partent donc ni de la création du morceau (avant
 // l'ouverture du micro) ni d'une horloge qui aurait couru pendant une capture suspendue.
 
+import { backupWarning, type Piece } from "./sessions.ts";
 import { clock } from "./format.ts";
 
 /**
@@ -61,7 +62,7 @@ export class ZeroRuns {
   samples = 0;
   private run = 0;
   /** Durée en échantillons de la plage muette à la réécoute, après conversion par toPcm16. */
-  pcmRun = 0;
+  private pcmRun = 0;
   get current(): number {
     return this.run;
   }
@@ -69,7 +70,9 @@ export class ZeroRuns {
   constructor(minRun: number) {
     this.minRun = minRun;
   }
-  add(pcm: Float32Array): void {
+  /** Nombre d’échantillons depuis le début du silence relisible si le seuil est franchi dans ce paquet. */
+  add(pcm: Float32Array, alertAt = Infinity): number {
+    let crossing = 0;
     const min = this.minRun;
     let run = this.run;
     let pcmRun = this.pcmRun;
@@ -80,10 +83,12 @@ export class ZeroRuns {
       if (pcm[i] !== 0) run = 0;
       else if (++run > min) samples++;
       else if (run === min) samples += min;
+      if (run === alertAt) crossing = pcmRun + pcm.length - i - 1;
     }
     this.run = run;
     this.pcmRun = pcmRun;
     this.samples = samples;
+    return crossing;
   }
 }
 
@@ -153,7 +158,10 @@ export type TraceSummary = {
 };
 
 /** Ce que le résumé lit d'un morceau (voir Piece dans sessions.ts). */
-export type TracedPiece = { backup?: { count: number; bytes: number }; startedAt: number; state?: string; segments: { end: number }[]; trace?: TraceEvent[] };
+export type TracedPiece = Pick<Piece, "backup" | "backupState" | "startedAt" | "trace"> & {
+  state?: string;
+  segments: { end: number }[];
+};
 
 const isSave = (event: TraceEvent): event is TraceSave => event.kind === "save";
 
@@ -189,10 +197,18 @@ export const traceOf = (piece: TracedPiece): TraceEvent[] => (Array.isArray(piec
 
 const ordered = (piece: TracedPiece): TraceEvent[] => [...traceOf(piece)].sort((a, b) => a.t - b.t);
 
+/** Une perte de plus d’une seconde, une absence non close ou des zéros mesurés justifient une vérification. */
+export function needsReview(missed: number | null, muted: number | null): boolean {
+  return missed === null || missed > 1 || (muted ?? 0) > 0;
+}
+
+// La validation est connue à l’écriture suivante. Les anciens journaux ne donnent que le début.
+const savedAt = (save: TraceSave): number => save.committed ?? save.t;
+
 export function summarizeTrace(piece: TracedPiece): TraceSummary {
   const trace = ordered(piece);
   const saves = trace.filter(isSave);
-  const lastSaveBefore = (t: number): TraceSave | undefined => saves.findLast((save) => save.t <= t);
+  const lastSaveBefore = (t: number): TraceSave | undefined => saves.findLast((save) => savedAt(save) <= t);
   // l'arrêt clôt la capture : ce qui est écrit ensuite vient du rattrapage, jamais du direct
   const stop = trace.find((event) => event.kind === "stop");
   const start = trace.find((event) => event.kind === "start");
@@ -208,12 +224,15 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
     if (stop && stop.t <= start.t) return; // parti pendant le rattrapage : la capture était déjà finie
     const until = back && (!stop || back.t <= stop.t) ? "return" : stop ? "stop" : "none";
     const end = until === "return" ? back! : until === "stop" ? stop! : trace.at(-1)!;
-    const during = saves.filter((save) => !save.departure && save.t > start.t && save.t <= end.t);
+    const during = saves.filter((save) => !save.departure && save.t > start.t && savedAt(save) <= end.t);
     // l'écriture du départ part après les écritures en route : elle peut finir après un retour rapide, jamais après
     // le départ suivant
     const next = trace.find((event) => event.kind === "hidden" && event.t > start.t);
     const departed = saves.some((save) => save.departure === true && save.t >= start.t && (!next || save.t < next.t));
-    const before = lastSaveBefore(start.t);
+    // Le départ peut écrire la fin d’une tranche antérieure, puis sa fiche seule.
+    // Les deux portent le même cumul. Ne créditer que les incréments des écritures ordinaires.
+    const before = saves.findLast((save) => save.t <= start.t ||
+      (save.departure && save.t >= start.t && save.t <= end.t && (!next || save.t < next.t)));
     const last = during.at(-1);
     // jusqu'à l'arrêt : les énoncés acquis en direct avant lui sont écrits par lui, s'il a pu écrire
     const acquired = until === "stop" && saves.some((save) => save.t > end.t && save.segments >= end.segments) ? end.segments : (last?.segments ?? start.segments);
@@ -229,7 +248,7 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
       saves: during.length,
       // un énoncé acquis avant le départ mais écrit après ne prouve pas que la transcription a continué
       segmentsSaved: Math.max(0, acquired - start.segments),
-      audioSaved: last ? last.saved - (before?.saved ?? 0) : 0,
+      audioSaved: last ? Math.max(0, last.saved - (before?.saved ?? 0)) : 0,
       lagAtReturn: atReturn ? end.heard - atReturn.transcribed : null,
       mutedAudio: mutedMeasured ? Math.max(0, mutedOf(end) - mutedOf(start)) : null,
     });
@@ -262,9 +281,9 @@ export function summarizeTrace(piece: TracedPiece): TraceSummary {
       undated++;
       return;
     }
-    const hidden = absences.some((absence) => save.t > absence.from && (absence.to === null || save.t <= absence.to) && !save.departure);
+    const hidden = absences.some((absence) => save.t > absence.from && (absence.to === null || savedAt(save) <= absence.to) && !save.departure);
     // jusqu'à la réussite de l'écriture quand elle est connue (#22) : un stockage lent allonge le délai
-    (hidden ? away : present).push(((save.committed ?? save.t) - spoken) / 1000);
+    (hidden ? away : present).push((savedAt(save) - spoken) / 1000);
   });
 
   const first = trace[0];
@@ -339,6 +358,8 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   const time = (t: number) => options.compact ? clock((t - piece.startedAt) / 1000) : clockTime(t);
   const lines = [`${options.compact ? "Direct" : "Morceau commencé à " + time(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}, ${muted}`];
   if (piece.backup) lines.push(`Copie de secours : ${piece.backup.count} fragments, ${piece.backup.bytes} octets. Les durées et les silences mesurés concernent le direct. Vérifier la copie à l’écoute.`);
+  const warning = piece.state === "recording" ? "" : backupWarning(piece);
+  if (warning) lines.push(warning);
   if (!summary.mutedMeasured) lines.push(MUTED_UNMEASURED);
   else if (summary.mutedAudio) lines.push(MUTED_HINT);
   if (summary.legacy) lines.push("Journal d'une version antérieure de l'app : le rattrapage de l'arrêt et l'écriture du départ n'y sont pas distingués, ses chiffres peuvent les compter comme du direct");
@@ -351,6 +372,10 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   else if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
   if (full) lines.push(`Journal plein à ${time(full.t)} : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont`);
   else if (summary.truncated) lines.push(`Journal tronqué à ${MAX_TRACE_EVENTS} entrées : la suite du morceau n'est pas notée`);
+  if (summary.absences.some((a) => trace.some((e) => isSave(e) && !e.departure &&
+      e.committed === undefined && e.t > a.from && (a.to === null || e.t <= a.to)))) {
+    lines.push("Heure de validation inconnue pour certaines écritures. Leur attribution à l’absence est estimée.");
+  }
   if (!summary.absences.length) lines.push("Aucun passage à l'arrière-plan");
   summary.absences.forEach((absence, index) => {
     const duration = absence.until === "none" ? `durée inconnue (au moins ${seconds(absence.seconds)})` : absence.until === "stop" ? `${seconds(absence.seconds)} jusqu'à l'arrêt` : seconds(absence.seconds);

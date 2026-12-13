@@ -7,7 +7,7 @@ import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.t
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
 import type { PieceSaved } from "./store.ts";
-import { MAX_TRACE_EVENTS, messageOf, MUTED_RUN_SECONDS, SILENCE_ALERT_SECONDS, TRACE_NOTE_LIMIT, TRACE_VERSION, ZeroRuns } from "./trace.ts";
+import { MAX_TRACE_EVENTS, messageOf, needsReview, MUTED_RUN_SECONDS, SILENCE_ALERT_SECONDS, TRACE_NOTE_LIMIT, TRACE_VERSION, ZeroRuns } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
@@ -343,6 +343,7 @@ export class Recording {
   private left?: TraceMark;
   private lastAudioAt = 0;
   private lastTickAt = 0;
+  private watchdogRestartedAt = 0;
   private watchdog: ReturnType<typeof setInterval> | undefined;
   /** l'audio refusé par le stockage, à réécrire en tête de la tranche suivante (le temps du texte reste celui de l'audio stocké) */
   private unsaved: Int16Array | null = null;
@@ -369,7 +370,7 @@ export class Recording {
     } else {
       const left = this.left;
       this.left = undefined;
-      if (left && ((Date.now() - left.t) / 1000 - (this.heard() - left.heard) > 1 || this.muted() > (left.muted ?? 0))) {
+      if (left && needsReview((Date.now() - left.t) / 1000 - (this.heard() - left.heard), this.muted() - (left.muted ?? 0))) {
         this.risk = true;
         this.emit();
       }
@@ -420,20 +421,21 @@ export class Recording {
   }
 
   /** Ajoute un événement au journal d'essai ; il est stocké avec la prochaine écriture de la fiche. */
-  private note(kind: TraceKind): void {
+  private note(kind: TraceKind, since?: number): void {
     const trace = (this.piece.trace ??= []);
     // après le départ de la dernière écriture de l'arrêt, plus rien n'est noté ; après la clôture, plus rien ne peut
     // l'être : les écoutes de la page et du micro sont retirées et le chien de garde arrêté (end)
     if (this.sealed) return;
     // l'arrêt a sa place réservée jusqu'au plafond ; les autres repères s'arrêtent avant (TRACE_NOTE_LIMIT, #21)
     if (trace.length >= (kind === "stop" ? MAX_TRACE_EVENTS : TRACE_NOTE_LIMIT)) return this.full();
-    trace.push(this.mark(kind));
+    const event = this.mark(kind);
+    if (since !== undefined) event.since = since;
+    trace.push(event);
   }
 
   private mark(kind: TraceKind): TraceMark {
     const mark: TraceMark = { t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length, muted: this.muted() };
     if (kind === "stalled") mark.since = this.lastAudioAt;
-    if (kind === "silence") mark.since = mark.t - Math.round(1000 * this.zeros.pcmRun / SAMPLE_RATE);
     if (kind === "start") mark.version = TRACE_VERSION; // la version du journal, pour le lire avec les bonnes règles
     return mark;
   }
@@ -519,6 +521,8 @@ export class Recording {
       }
       // le repère de début part avec l'écriture initiale (#22) : un morceau tué avant sa première tranche garde son journal
       recording.note("start");
+      // Sans clôture explicite, une copie interrompue ne doit jamais paraître complète à la réouverture.
+      if (options.backup && live.stream) recording.piece.backupState = "pending";
       // la séance existe dans le stockage dès le démarrage. Seule cette écriture crée une séance neuve : les suivantes,
       // tardives comprises (arrêt abandonné), ne recréent pas une séance supprimée (#25). Une reprise ne crée rien : sa
       // séance, supprimée depuis sa relecture, ne se reprend plus. Son morceau est neuf : l'audio supprimé des précédents
@@ -602,6 +606,7 @@ export class Recording {
         await this.drainWrites();
       }
       await backupDone;
+      if (this.backup) this.piece.backupState = this.backup.state === "saving" ? "finalized" : "failed";
       this.piece.state = state;
       // sans échec du moteur, tout l'audio sauvegardé est transcrit ; sinon, la suite reste de l'arriéré à rattraper
       this.syncText();
@@ -721,9 +726,9 @@ export class Recording {
     this.watchdog = setInterval(() => {
       const now = Date.now();
       // la page était gelée (arrière-plan) : l'audio en file arrive peut-être juste après, recompter d'ici
-      if (now - this.lastTickAt > 3 * WATCH_EVERY_MS) this.lastAudioAt = now;
+      if (now - this.lastTickAt > 3 * WATCH_EVERY_MS) this.watchdogRestartedAt = now;
       this.lastTickAt = now;
-      const silentFor = now - this.lastAudioAt;
+      const silentFor = now - Math.max(this.lastAudioAt, this.watchdogRestartedAt);
       // Ne pas arrêter un encodeur indépendant qui écrit encore lorsque seul le direct paraît gelé.
       if (silentFor > STALL_CUT_MS && !this.trackMuted && !this.backup?.progressing(now)) {
         this.cut();
@@ -783,15 +788,20 @@ export class Recording {
 
   private onAudio(pcm: Float32Array): void {
     this.lastAudioAt = Date.now();
-    this.zeros.add(pcm);
-    // Laisser passer les pauses brèves. Le seuil du journal reste distinct de l’alerte visible.
-    const silent = this.zeros.current >= SILENCE_ALERT_SECONDS * SAMPLE_RATE;
-    if (silent !== this.silent) {
-      this.silent = silent;
-      if (silent) this.risk = true;
-      this.note(silent ? "silence" : "signal");
-      this.emit();
+    const threshold = SILENCE_ALERT_SECONDS * SAMPLE_RATE;
+    const crossing = this.zeros.add(pcm, threshold);
+    if (crossing) {
+      this.risk = true;
+      this.silent = true;
+      this.note("silence", this.lastAudioAt - Math.round(1000 * crossing / SAMPLE_RATE));
     }
+    // Si la parole reprend dans ce même paquet, conserver les deux repères sans faire clignoter l’alerte.
+    const resumed = this.silent && this.zeros.current < threshold;
+    if (resumed) {
+      this.silent = false;
+      this.note("signal");
+    }
+    if (crossing || resumed) this.emit();
     if (this.stalled) {
       this.retriedInput = false;
       this.note("flow");

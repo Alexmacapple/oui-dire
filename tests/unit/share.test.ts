@@ -27,12 +27,21 @@ test("à l'arrêt d'une réunion, le partage est rappelé, plus fermement si le 
   const fragile = afterStop(3600, true, false)!;
   assert.equal(kept.action, "share");
   assert.equal(fragile.action, "share");
-  assert.match(kept.message, /Pensez à partager/);
-  assert.match(fragile.message, /Partagez le texte maintenant/);
+  assert.match(kept.message, /Penser à partager/);
+  assert.match(fragile.message, /Partager le texte maintenant/);
   assert.match(fragile.message, /n'a pas garanti la conservation/);
 });
 
 test("sans texte, rien n'est proposé à l'arrêt", () => {
   assert.equal(afterStop(12, false, true), null);
   assert.equal(afterStop(3600, false, false), null);
+});
+
+test("le rappel de partage reste prudent après une réunion avec des passages à vérifier", () => {
+  const reminder = afterStop(3600, true, false, true)!;
+  assert.equal(reminder.action, "share");
+  assert.match(reminder.message, /Vérifier les passages.*Partager.*pas garanti/);
+  assert.doesNotMatch(afterStop(3600, true, true, true)!.message, /pas garanti/);
+  assert.equal(afterStop(3600, false, true, true), null);
+  assert.equal(afterStop(10, true, true, true), null);
 });

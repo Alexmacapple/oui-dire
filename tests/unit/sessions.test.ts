@@ -1,7 +1,7 @@
 // Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, resumeOffer, resumeRefusal, RESUME_OFFER_MINUTES, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
+import { audioBytes, backupWarning, backlogSeconds, dropAudio, hasDirectAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, resumeOffer, resumeRefusal, RESUME_OFFER_MINUTES, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
 import type { Piece, PieceState, Session } from "../../src/sessions.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 13, 2);
@@ -108,14 +108,14 @@ test("l'espace d'une séance est celui de son audio, à 32 ko par seconde, plus 
   assert.equal(audioBytes(recorded), 1_920_000);
   const record = sessionBytes(recorded) - audioBytes(recorded);
   assert.ok(record > 100 && record < 2000, `la fiche pèse ${record} octets`);
-  assert.equal(hasAudio(recorded), true);
+  assert.equal(hasDirectAudio(recorded), true);
 });
 
 test("retirer l'audio garde le texte et la durée, et ne compte plus d'audio", () => {
   const recorded = session(piece("interrupted", { savedSeconds: 60, slices: 12, segments: [{ start: 0, end: 2, text: "Bonjour." }] }), piece("done", { savedSeconds: 30, slices: 6 }));
   dropAudio(recorded);
   assert.equal(audioBytes(recorded), 0);
-  assert.equal(hasAudio(recorded), false);
+  assert.equal(hasDirectAudio(recorded), false);
   assert.equal(sessionSeconds(recorded), 90);
   assert.equal(recorded.pieces[0].segments[0].text, "Bonjour.");
   assert.deepEqual(recorded.pieces.map((each) => [each.audioDeleted, each.slices]), [[true, 0], [true, 0]]);
@@ -123,7 +123,7 @@ test("retirer l'audio garde le texte et la durée, et ne compte plus d'audio", (
 });
 
 test("un morceau sans tranche sauvegardée n'a pas d'audio", () => {
-  assert.equal(hasAudio(session(piece("done", { savedSeconds: 0, slices: 0 }))), false);
+  assert.equal(hasDirectAudio(session(piece("done", { savedSeconds: 0, slices: 0 }))), false);
 });
 
 test("une séance importée est close, garde le nom du fichier, et tout son audio reste à transcrire", () => {
@@ -222,4 +222,13 @@ test("#28 : pas de reprise proposée à l'accueil si la dernière séance active
   const elsewhere = { ...cut("ailleurs", T0 + MINUTE), pieces: [piece("recording", { endedAt: T0 + MINUTE })] };
   assert.equal(resumeOffer([recent, elsewhere], T0 + 2 * MINUTE), null);
   assert.equal(resumeOffer([], T0), null);
+});
+
+test("les anciennes copies restent accessibles sans promesse de finalisation", () => {
+  const saved = piece("done", { backup: { count: 1, bytes: 42, type: "audio/mp4" } });
+  assert.match(backupWarning(saved), /Ancienne copie/);
+  assert.match(backupWarning({ ...saved, backupState: "pending" }), /incomplète/);
+  assert.match(backupWarning({ ...saved, backupState: "failed" }), /incomplète/);
+  assert.equal(backupWarning({ ...saved, backupState: "finalized" }), "");
+  assert.equal(backupWarning({ ...saved, audioDeleted: true }), "");
 });
