@@ -51,7 +51,9 @@ L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annex
 2. Lancer `bash outils/essai.sh <nom> <temoin|b1|b3|doze> reperes.wav`. Le script réserve l’entrée audio du Mac, sélectionne BlackHole 2ch, attend le moteur et lance la parole. À 15 s, il ouvre les Réglages (`b1`), éteint l’écran (`b3`) ou force la veille profonde (`doze`). Il lit le fichier de transcription à 44 s, avant le retour à 45 s. Il coupe ensuite l’entrée hôte de l’émulateur et rétablit la source initiale du Mac. Les résultats restent dans `essais/<nom>/`, ignoré par Git.
 3. Lancer `python3 outils/analyse_asr.py essais/<nom> essais/<témoin>` et `python3 outils/analyse.py essais/<nom> reperes.wav`. Comparer les délais sur la même fenêtre. Un relevé absent, tardif ou incompatible avec le fichier final donne « non mesuré ». Seules les lignes complètes du relevé comptent. Voir les [essais en veille profonde](../../docs/protocoles/continuite-android-2026-12-13.md).
 
-Pour tester les deux analyses, exécuter `python3 -m unittest discover -s outils` depuis `natif/android`.
+Choisir un nom de dossier inédit pour chaque essai. Si le verrou audio est occupé, le script s’arrête sans modifier le micro. Une lecture ADB en échec invalide l’identification de la prise. La collecte exige un nouvel identifiant et la fin du traitement. En cas d’interruption, vérifier les messages de remise en état avant de recommencer.
+
+Pour tester les analyses et les scripts de prise avec des doubles d’ADB et des outils audio, exécuter `python3 -m unittest discover -s outils` depuis `natif/android`.
 
 ## Endurance en veille profonde sur émulateur
 

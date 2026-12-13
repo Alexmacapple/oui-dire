@@ -2,6 +2,14 @@
 
 Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail technique est dans l'historique Git et dans [le bilan de la v1](docs/bilan-v1.md).
 
+## Protection des séances du 13 décembre 2026
+
+- Une ancienne confirmation de suppression ne peut plus effacer le texte quand on demande de supprimer uniquement le son. Une fiche qui finit de charger pendant une prise laisse le bouton d’arrêt visible.
+- Si le navigateur refuse de mémoriser le chargement du modèle, l’enregistrement reste disponible une fois le modèle prêt. Sur Android, les consignes en cas de refus du micro correspondent au navigateur ou à l’application installée.
+- Les séances lisibles restent accessibles si une autre fiche est abîmée. Après une mesure en échec, le diagnostic ne reprend plus le texte de la mesure précédente.
+
+Voir les [captures avant et après correction](docs/preuves/controle-2026-12-13/README.md).
+
 ## Hors connexion et clavier du 13 décembre 2026
 
 - Au démarrage, Ouï-dire tente de récupérer les fichiers manquants si le réseau est disponible. L’indication « Prête, hors connexion. » exige désormais la présence des fichiers de l’application et du modèle.

@@ -56,6 +56,8 @@ Le serveur de test (`scripts/serve.mjs`) sert l'app sur deux origines, pour exer
 - `http://127.0.0.1:8791/oui-dire/` avec les en-têtes COOP et COEP : page isolée, plusieurs fils ;
 - `http://127.0.0.1:8792/oui-dire/` sans ces en-têtes, comme GitHub Pages : le service worker de l'app (`app/sw.js`) les ajoute et recharge la page une fois, qui devient isolée. Si le service worker est refusé, l'app tourne à un seul fil.
 
+Pour lancer un second essai indépendant, choisir deux ports libres avec `OUI_DIRE_PORT_ISOLE=19091 OUI_DIRE_PORT_SIMPLE=19092 npm test` dans une autre copie du projet. Le serveur, le journal et les pages de test lisent les mêmes paramètres. Ne pas partager le journal entre deux suites ni reconstruire le site pendant un essai.
+
 ### Garde du réseau
 
 Les tests de dictée, de séance, d'import et de transcription avec réseau interdisent toute requête hors du poste (`forbidOffsiteRequests`, `tests/support/app.ts`). Chacun émet une requête témoin hors site et vérifie qu'elle est la seule consignée, pour prouver que le garde voyait bien le réseau.
@@ -138,11 +140,15 @@ Le texte ne quitte le téléphone que par un geste de l'utilisateur, sur l'écra
 
 Pour une dictée de moins d’une minute sans passage suspect, l’app propose de copier le texte à l’arrêt. À partir d’une minute, elle rappelle de partager le texte après vérification des éventuels passages signalés. Ce rappel est plus ferme quand le navigateur n’a pas accordé le stockage persistant. Il ne bloque aucune action.
 
+La confirmation de suppression associe une demande à une séance et à une opération. Une réponse devenue obsolète est ignorée. La suppression tient le verrou d’enregistrement pendant la transaction de stockage. Si la vérification échoue, l’application signale le problème et permet de réessayer.
+
 ## Hors connexion et installation
 
 Le service worker (`app/sw.js`) met en cache, à son installation, la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y inscrit les empreintes SHA-256 des fichiers et une version tirée de leur contenu.
 
-Quand le modèle est conservé, la page demande au service worker actif de vérifier les adresses présentes dans son cache. Il tente de récupérer les fichiers manquants. Le navigateur vérifie leur empreinte au téléchargement pour éviter de mélanger deux versions. Les fichiers déjà présents ne sont pas relus intégralement.
+Quand le modèle est conservé, la page demande au service worker actif de vérifier les adresses présentes dans son cache. Il tente de récupérer les fichiers manquants. Le navigateur vérifie leur empreinte au téléchargement, même pour une requête directe après éviction. Si le cache est illisible, la même vérification s’applique aux fichiers de la version active demandés au réseau. Les fichiers déjà présents ne sont pas relus intégralement.
+
+Chaque installation distingue ses caches par le chemin du site. La vérification ne retarde ni le micro ni l’import. Le témoin du modèle dans `localStorage` est facultatif. Un refus de lecture ou d’écriture de ce témoin n’empêche pas l’usage du modèle chargé.
 
 Si la vérification échoue, si le contrôleur change ou si la réponse tarde plus de trois secondes, la page utilisable indique « Prête. ». Une page d’accueil déjà perdue ne peut pas se réparer sans réseau. Voir les [essais de perte du cache et de reprise](audit-ux/qualite-web-2026-12-13.md).
 
