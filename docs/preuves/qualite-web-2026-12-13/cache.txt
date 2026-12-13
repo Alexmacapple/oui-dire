@@ -1,0 +1,20 @@
+Avant
+{"device":"Pixel 7","step":"initial","keys":["oui-dire-app-c32d12bf1dba"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"Pixel 7","step":"reseau","keys":["oui-dire-app-c32d12bf1dba"],"taille":58,"index":false,"statut":"Prête, hors connexion."}
+Pixel 7 Error: page.reload: net::ERR_FAILED
+Call log:
+  - waiting for navigation until "load"
+
+{"device":"iPhone 12 Pro Max","step":"initial","keys":["oui-dire-app-c32d12bf1dba"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"iPhone 12 Pro Max","step":"reseau","keys":["oui-dire-app-c32d12bf1dba"],"taille":58,"index":false,"statut":"Prête, hors connexion."}
+iPhone 12 Pro Max Error: page.reload: FetchEvent.respondWith received an error: TypeError: Load failed
+Call log:
+  - waiting for navigation until "load"
+
+Après
+{"device":"Pixel 7","step":"initial","keys":["oui-dire-app-be2b01c352f5"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"Pixel 7","step":"reseau","keys":["oui-dire-app-be2b01c352f5"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"Pixel 7","step":"avion","keys":["oui-dire-app-be2b01c352f5"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"iPhone 12 Pro Max","step":"initial","keys":["oui-dire-app-be2b01c352f5"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"iPhone 12 Pro Max","step":"reseau","keys":["oui-dire-app-be2b01c352f5"],"taille":59,"index":true,"statut":"Prête, hors connexion."}
+{"device":"iPhone 12 Pro Max","step":"avion","keys":["oui-dire-app-be2b01c352f5"],"taille":59,"index":true,"statut":"Prête, hors connexion."}

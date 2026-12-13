@@ -1,0 +1,4 @@
+{"navigateur":"chromium","contenuDifferent":true,"disponible":false,"erreur":false,"statut":"Prête."}
+{"navigateur":"chromium","contenuDifferent":false,"disponible":true,"erreur":false,"statut":"Prête, hors connexion."}
+{"navigateur":"webkit","contenuDifferent":true,"disponible":false,"erreur":false,"statut":"Prête."}
+{"navigateur":"webkit","contenuDifferent":false,"disponible":true,"erreur":false,"statut":"Prête, hors connexion."}

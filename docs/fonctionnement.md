@@ -140,7 +140,11 @@ Pour une dictée de moins d’une minute sans passage suspect, l’app propose d
 
 ## Hors connexion et installation
 
-Le service worker (`app/sw.js`) met en cache, à son installation, tout ce que le site contient : la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y écrit la liste des fichiers et une version tirée de leur contenu.
+Le service worker (`app/sw.js`) met en cache, à son installation, la page, ses scripts, ses ressources et le runtime ONNX. `scripts/build.mjs` y inscrit les empreintes SHA-256 des fichiers et une version tirée de leur contenu.
+
+Quand le modèle est conservé, la page demande au service worker actif de vérifier les adresses présentes dans son cache. Il tente de récupérer les fichiers manquants. Le navigateur vérifie leur empreinte au téléchargement pour éviter de mélanger deux versions. Les fichiers déjà présents ne sont pas relus intégralement.
+
+Si la vérification échoue, si le contrôleur change ou si la réponse tarde plus de trois secondes, la page utilisable indique « Prête. ». Une page d’accueil déjà perdue ne peut pas se réparer sans réseau. Voir les [essais de perte du cache et de reprise](audit-ux/qualite-web-2026-12-13.md).
 
 - À la première installation, il prend la main tout de suite : la page se recharge une fois et devient isolée.
 - Une mise à jour installe un nouveau cache, puis attend que plus aucune page ne tourne sur l'ancienne version, c'est-à-dire la fermeture de l'app, avant de prendre la main et de supprimer l'ancien cache. Une page ouverte ne voit donc jamais ses fichiers remplacés en cours de route.

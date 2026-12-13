@@ -2,6 +2,13 @@
 
 Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail technique est dans l'historique Git et dans [le bilan de la v1](docs/bilan-v1.md).
 
+## Hors connexion et clavier du 13 décembre 2026
+
+- Au démarrage, Ouï-dire tente de récupérer les fichiers manquants si le réseau est disponible. L’indication « Prête, hors connexion. » exige désormais la présence des fichiers de l’application et du modèle.
+- Dans la confirmation de suppression du son ou de la séance, Échap annule la demande et ramène le focus au bouton de départ.
+
+Voir le [bilan des essais web et les captures](docs/audit-ux/qualite-web-2026-12-13.md).
+
 ## Premier lancement et enregistrement du 13 décembre 2026
 
 - Sur le web, « Réessayer le téléchargement » relance le chargement depuis le message d’erreur, sans repasser par le guide d’installation. L’app explique quand le modèle doit être téléchargé à nouveau.

@@ -1,0 +1,10 @@
+{"browser":"chromium","step":"avant","tranches":3,"pieces":[{"state":"recording","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0}]}
+{"browser":"chromium","step":"coupure","tranches":3,"pieces":[{"state":"interrupted","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0}]}
+{"browser":"chromium","step":"arret","tranches":6,"pieces":[{"state":"interrupted","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0},{"state":"done","sauve":13.056000000000001,"transcrit":13.056000000000001,"taux":0}]}
+{"browser":"chromium","step":"rouvert","tranches":6,"pieces":[{"state":"interrupted","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0},{"state":"done","sauve":13.056000000000001,"transcrit":13.056000000000001,"taux":0}]}
+chromium réussi
+{"browser":"webkit","step":"avant","tranches":3,"pieces":[{"state":"recording","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0}]}
+{"browser":"webkit","step":"coupure","tranches":3,"pieces":[{"state":"interrupted","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0}]}
+{"browser":"webkit","step":"arret","tranches":6,"pieces":[{"state":"interrupted","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0},{"state":"done","sauve":13.056000000000001,"transcrit":13.056000000000001,"taux":0}]}
+{"browser":"webkit","step":"rouvert","tranches":6,"pieces":[{"state":"interrupted","sauve":15.104000000000001,"transcrit":15.104000000000001,"taux":0},{"state":"done","sauve":13.056000000000001,"transcrit":13.056000000000001,"taux":0}]}
+webkit réussi

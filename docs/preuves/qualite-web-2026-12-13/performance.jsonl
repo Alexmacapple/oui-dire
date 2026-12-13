@@ -1,0 +1,18 @@
+{"version":"159.0.8154.6","moteur":{"device":"wasm","threads":4,"isolated":"oui","source":"network"},"ouverture_ms":2917}
+{"etat":"Prête, hors connexion.","reouverture_ms":1822}
+{"n":"avant","ms":33,"rss_kio":1997072,"rendus":2,"tas":6200292}
+{"n":10,"ms":10038,"rss_kio":1492048,"rendus":2,"tas":8691504,"sauve":10.0693125,"transcrit":2.85,"segments":0,"etat":"recording"}
+{"n":30,"ms":30049,"rss_kio":850256,"rendus":2,"tas":3882348,"sauve":25.1733125,"transcrit":23.79,"segments":2,"etat":"recording"}
+{"n":60,"ms":60038,"rss_kio":874096,"rendus":2,"tas":4368112,"sauve":55.38131250000001,"transcrit":55.38131250000001,"segments":5,"etat":"recording"}
+{"n":90,"ms":90037,"rss_kio":883616,"rendus":2,"tas":4258332,"sauve":85.58931250000003,"transcrit":85.58931250000003,"segments":8,"etat":"recording"}
+{"n":120,"ms":120043,"rss_kio":765216,"rendus":2,"tas":4012304,"sauve":115.79731250000006,"transcrit":115.79731250000006,"segments":11,"etat":"recording"}
+{"n":150,"ms":150037,"rss_kio":774896,"rendus":2,"tas":4686844,"sauve":146.00531250000006,"transcrit":139.62,"segments":13,"etat":"recording"}
+{"n":180,"ms":180036,"rss_kio":786080,"rendus":2,"tas":4108120,"sauve":176.21331250000003,"transcrit":171.18,"segments":16,"etat":"recording"}
+{"n":210,"ms":210039,"rss_kio":783696,"rendus":2,"tas":4721896,"sauve":206.4213125,"transcrit":202.74,"segments":19,"etat":"recording"}
+{"n":240,"ms":240049,"rss_kio":785424,"rendus":2,"tas":3764000,"sauve":236.62931249999997,"transcrit":234.3,"segments":22,"etat":"recording"}
+{"n":270,"ms":270050,"rss_kio":684944,"rendus":2,"tas":3101044,"sauve":266.8373125,"transcrit":265.86,"segments":25,"etat":"recording"}
+{"n":300,"ms":300077,"rss_kio":674272,"rendus":2,"tas":3254552,"sauve":297.0453125000001,"transcrit":297.0453125000001,"segments":28,"etat":"recording"}
+{"n":318,"ms":318052,"rss_kio":690528,"rendus":2,"tas":2686276,"sauve":317.18400000000014,"transcrit":317.18400000000014,"segments":30,"etat":"recording"}
+{"arret_ms":97,"wer":0}
+{"n":"fin","ms":318205,"rss_kio":699808,"rendus":2,"tas":3156572,"sauve":318.12262500000014,"transcrit":318.12262500000014,"segments":30,"etat":"done"}
+{"n":"rouvert","ms":320597,"rss_kio":1052096,"rendus":2,"tas":4946796,"sauve":318.12262500000014,"transcrit":318.12262500000014,"segments":30,"etat":"done"}

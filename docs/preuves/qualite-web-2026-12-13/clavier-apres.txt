@@ -1,0 +1,34 @@
+{"browser":"chromium","screen":"accueil","focus":"","debordement":false,"version":"4.14.1","regles":22,"incomplets":[["color-contrast",[["#import"],["#import-hint"]]]],"alertes":[]}
+chromium clavier H1,import,record,BODY,nav-home,nav-settings
+{"browser":"chromium","screen":"reglages","focus":"","debordement":false,"version":"4.14.1","regles":20,"incomplets":[["color-contrast",[["#language"]]]],"alertes":[]}
+chromium clavier H1,language,backup-enabled,A,A,BODY,nav-back
+chromium clavier H1,import,record
+{"browser":"chromium","screen":"prise","focus":"recording-title","debordement":false,"version":"4.14.1","regles":21,"incomplets":[],"alertes":[]}
+chromium clavier recording-title,stop
+{"browser":"chromium","screen":"arret","focus":"stop-confirm-title","debordement":false,"version":"4.14.1","regles":21,"incomplets":[],"alertes":[]}
+chromium Échap arrêt stop
+chromium clavier stop
+chromium clavier stop-confirm-title,stop-yes
+{"browser":"chromium","screen":"lecture","focus":"copy","debordement":false,"version":"4.14.1","regles":26,"incomplets":[],"alertes":[]}
+chromium clavier copy,player-toggle,player-position,delete-audio,delete-session
+{"browser":"chromium","screen":"suppression","focus":"delete-confirm-title","debordement":false,"version":"4.14.1","regles":26,"incomplets":[],"alertes":[]}
+{"browser":"chromium","screen":"echap","focus":"delete-session","debordement":false,"version":"4.14.1","regles":26,"incomplets":[],"alertes":[]}
+chromium Échap suppression false delete-session
+chromium après annulation delete-session 1
+{"browser":"webkit","screen":"accueil","focus":"","debordement":false,"version":"4.14.1","regles":22,"incomplets":[["color-contrast",[["#sessions-empty"],["#import"]]]],"alertes":[]}
+webkit clavier H1,import,record,BODY,nav-home,nav-settings
+{"browser":"webkit","screen":"reglages","focus":"","debordement":false,"version":"4.14.1","regles":20,"incomplets":[["color-contrast",[["#language"]]]],"alertes":[]}
+webkit clavier H1,language,backup-enabled,A,A,BODY,nav-back
+webkit clavier H1,import,record
+{"browser":"webkit","screen":"prise","focus":"recording-title","debordement":false,"version":"4.14.1","regles":21,"incomplets":[],"alertes":[]}
+webkit clavier recording-title,stop
+{"browser":"webkit","screen":"arret","focus":"stop-confirm-title","debordement":false,"version":"4.14.1","regles":21,"incomplets":[],"alertes":[]}
+webkit Échap arrêt stop
+webkit clavier stop
+webkit clavier stop-confirm-title,stop-yes
+{"browser":"webkit","screen":"lecture","focus":"copy","debordement":false,"version":"4.14.1","regles":26,"incomplets":[],"alertes":[]}
+webkit clavier copy,player-toggle,player-position,delete-audio,delete-session
+{"browser":"webkit","screen":"suppression","focus":"delete-confirm-title","debordement":false,"version":"4.14.1","regles":26,"incomplets":[],"alertes":[]}
+{"browser":"webkit","screen":"echap","focus":"delete-session","debordement":false,"version":"4.14.1","regles":26,"incomplets":[],"alertes":[]}
+webkit Échap suppression false delete-session
+webkit après annulation delete-session 1
