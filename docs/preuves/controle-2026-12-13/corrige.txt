@@ -1,0 +1,16 @@
+chromium suppression Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible.
+chromium suppression séances 1 tranches 0
+chromium direct arrêt visible true Enregistrement en cours - Ouï-dire
+chromium lecture Séances - Ouï-dire true Prête, hors connexion.
+chromium quota Séances - Ouï-dire true Prête, hors connexion.
+chromium micro L'accès au micro a été refusé : sans lui, l'app ne peut rien enregistrer. Pour l'autoriser : Ouvrez les autorisations de ce site dans le navigateur. Autorisez l’accès au micro. Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».
+chromium diagnostic ancien texte dans le résumé false
+chromium endommagee séances lisibles 1 en base 2
+webkit suppression Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible.
+webkit suppression séances 1 tranches 0
+webkit direct arrêt visible true Enregistrement en cours - Ouï-dire
+webkit lecture Séances - Ouï-dire true Prête, hors connexion.
+webkit quota Séances - Ouï-dire true Prête, hors connexion.
+webkit micro L'accès au micro a été refusé : sans lui, l'app ne peut rien enregistrer. Pour l'autoriser : Dans Safari, touchez le bouton à gauche de l'adresse. Touchez « Réglages du site web ». Touchez Micro, puis « Autoriser ». Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».
+webkit diagnostic ancien texte dans le résumé false
+webkit endommagee séances lisibles 1 en base 2

@@ -1,0 +1,20 @@
+chromium suppression Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible.
+chromium suppression séances 0 tranches 0
+chromium direct arrêt visible false Séance du mercredi 9 décembre 2026 - Ouï-dire
+chromium lecture Stockage indisponible
+chromium lecture Séances - Ouï-dire false Démarrage…
+chromium quota Stockage indisponible
+chromium quota Première ouverture - Ouï-dire false Chargement du modèle : 308 Mo sur 308 Mo
+chromium micro L'accès au micro a été refusé : sans lui, l'app ne peut rien enregistrer. Pour l'autoriser : Dans Safari, touchez le bouton à gauche de l'adresse. Touchez « Réglages du site web ». Touchez Micro, puis « Autoriser ». Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».
+chromium diagnostic ancien texte dans le résumé true
+chromium endommagee séances lisibles 0 en base 2
+webkit suppression Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible.
+webkit suppression séances 0 tranches 0
+webkit direct arrêt visible false Séance du mercredi 9 décembre 2026 - Ouï-dire
+webkit lecture SecurityError: Stockage indisponible
+webkit lecture Séances - Ouï-dire false Démarrage…
+webkit quota QuotaExceededError: Stockage indisponible
+webkit quota Première ouverture - Ouï-dire false Chargement du modèle : 308 Mo sur 308 Mo
+webkit micro L'accès au micro a été refusé : sans lui, l'app ne peut rien enregistrer. Pour l'autoriser : Dans Safari, touchez le bouton à gauche de l'adresse. Touchez « Réglages du site web ». Touchez Micro, puis « Autoriser ». Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».
+webkit diagnostic ancien texte dans le résumé true
+webkit endommagee séances lisibles 0 en base 2
