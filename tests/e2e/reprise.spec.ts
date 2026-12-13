@@ -194,6 +194,11 @@ test("#28 : avec de l'audio à transcrire au rechargement, le bloc de reprise es
   expect(after.pieces[0].transcribedSeconds).toBeGreaterThanOrEqual(after.pieces[0].savedSeconds - 0.5);
   await expect(page.locator("#resume-offer-text")).not.toContainText("La reprise sera proposée");
   await expect(page.locator("#announcer")).toHaveText("La reprise de l'enregistrement est possible depuis l'accueil.");
+  // grisé, le bouton doit se voir grisé : un bouton qui a l'air actif et ne répond pas trompe
+  const look = () => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const enabledLook = await look();
+  await button.evaluate((node) => { (node as HTMLButtonElement).disabled = true; });
+  expect(await look(), "fond du bouton grisé").not.toBe(enabledLook);
 });
 
 test("un second onglet ouvert pendant un enregistrement ne marque pas la séance interrompue", async ({ page, context }) => {

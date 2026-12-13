@@ -1097,11 +1097,15 @@ body:has(#view-recording:not([hidden])) main {
 #resume-offer-button {
   width: 100%;
   margin-top: var(--space-3);
+}
+
+/* grisé tant que la reprise n'est pas possible : la couleur d'action ne vaut que pour le bouton actif */
+#resume-offer-button:not(:disabled) {
   background: var(--board);
   color: var(--on-board);
 }
 
-#resume-offer-button:active {
+#resume-offer-button:not(:disabled):active {
   background: var(--board-deep);
 }
 
