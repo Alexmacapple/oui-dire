@@ -1,0 +1,4 @@
+{
+  "unprotected": ["^/android[.]emulation[.]control[.]EmulatorController/injectAudio$"],
+  "allowlist": []
+}
