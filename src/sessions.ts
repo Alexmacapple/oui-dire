@@ -251,6 +251,21 @@ export function resumeRefusal(fresh: Session | null): string {
   return "Cette séance a changé dans un autre onglet ou une autre fenêtre de l'app. Son écran vient d'être mis à jour.";
 }
 
+/** Une coupure plus ancienne n'est plus proposée à la reprise depuis l'accueil : la réunion est sans doute finie (#28). */
+export const RESUME_OFFER_MINUTES = 30;
+
+/**
+ * La séance à proposer de reprendre dès l'accueil, en un geste (#28) : la dernière séance active, si elle a été
+ * interrompue il y a moins de RESUME_OFFER_MINUTES et que son audio est entièrement transcrit, comme l'exige la
+ * reprise (T-03). Sinon null. Le moteur prêt reste à vérifier par l'appelant.
+ */
+export function resumeOffer(sessions: Session[], now: number): Session | null {
+  const lastActivity = (session: Session) => session.pieces.at(-1)?.endedAt ?? -Infinity;
+  const latest = sessions.reduce<Session | null>((best, session) => (!best || lastActivity(session) > lastActivity(best) ? session : best), null);
+  if (!latest || sessionState(latest) !== "interrupted" || backlogSeconds(latest) > 0) return null;
+  return now - lastActivity(latest) <= RESUME_OFFER_MINUTES * 60_000 ? latest : null;
+}
+
 /** Un silence d'au moins cette durée entre deux énoncés ouvre un nouveau paragraphe. */
 export const PARAGRAPH_PAUSE_SECONDS = 2;
 

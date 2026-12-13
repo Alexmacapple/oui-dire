@@ -123,6 +123,32 @@ test("la reprise ajoute un morceau à la même séance, et le texte enchaîne le
   await expect(page.locator("#sessions li .state")).toHaveCount(0);
 });
 
+test("#28 : après une coupure, l'accueil propose de reprendre en un geste, dans la même séance", async ({ page }) => {
+  // Arrange : une coupure récente, comme le rechargement imposé par l'économiseur d'énergie d'Android ; la page
+  // rechargée s'ouvre sur l'accueil
+  await openReady(page, ISOLATED);
+  await recordThenCrash(page, ONE_VOICE);
+  const offer = page.locator("#resume-offer");
+  await expect(offer).toBeVisible();
+  await expect(page.locator("#resume-offer-text")).toHaveText(/^La séance de \d{1,2} h \d{2} a été coupée à \d{1,2} h \d{2}\. Ce qui a été enregistré est conservé\.$/);
+
+  // Act : un seul geste, depuis l'accueil
+  await useFakeMic(page, SHORT);
+  await offer.getByRole("button", { name: "Reprendre l'enregistrement" }).click();
+  await expect(page.locator("#recording-band")).toBeVisible();
+  await fakeMicDone(page);
+  await page.waitForTimeout(1500);
+  await stopRecording(page);
+
+  // Assert : la même séance a un second morceau, et l'accueil ne propose plus rien
+  const stored = await storedSessions(page);
+  expect(stored).toHaveLength(1);
+  expect(stored[0].pieces.map((piece) => piece.state)).toEqual(["interrupted", "done"]);
+  await page.getByRole("link", { name: "Séances" }).click();
+  await expect(page.locator("#sessions li")).toHaveCount(1);
+  await expect(offer).toBeHidden();
+});
+
 test("un second onglet ouvert pendant un enregistrement ne marque pas la séance interrompue", async ({ page, context }) => {
   // Arrange : le premier onglet enregistre
   await openReady(page, ISOLATED);

@@ -1,7 +1,7 @@
 // Le modèle des séances : état dérivé des morceaux, texte, arriéré, migration de schéma.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, resumeRefusal, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
+import { audioBytes, backlogSeconds, dropAudio, hasAudio, importedSession, migrate, newPiece, newSession, NewerSchemaError, resumeOffer, resumeRefusal, RESUME_OFFER_MINUTES, SCHEMA_VERSION, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, sessionText, speakerName } from "../../src/sessions.ts";
 import type { Piece, PieceState, Session } from "../../src/sessions.ts";
 
 const T0 = Date.UTC(2026, 11, 9, 13, 2);
@@ -184,4 +184,37 @@ test("T-03 : une reprise refusée parce qu'il reste de l'audio à transcrire le 
   assert.match(resumeRefusal(session(piece("done"))), /autre onglet/);
   assert.match(resumeRefusal(session(piece("recording"))), /autre onglet/);
   assert.match(resumeRefusal(null), /n'existe plus/);
+});
+
+// #28 : une coupure récente se reprend dès l'accueil, en un geste
+const MINUTE = 60_000;
+const cut = (id: string, endedAt: number, overrides: Partial<Piece> = {}): Session =>
+  ({ ...newSession(id, "m", "fr", endedAt - 10 * MINUTE), pieces: [piece("interrupted", { endedAt, savedSeconds: 600, transcribedSeconds: 600, slices: 120, ...overrides })] });
+
+test("#28 : l'accueil propose de reprendre la dernière séance active, interrompue depuis peu", () => {
+  const recent = cut("recente", T0);
+  assert.equal(resumeOffer([recent], T0 + 2 * MINUTE)?.id, "recente");
+  // la plus récemment active, pas la première de la liste ni la plus récemment créée
+  const older = cut("ancienne", T0 - 5 * MINUTE);
+  assert.equal(resumeOffer([older, recent], T0 + MINUTE)?.id, "recente");
+  const createdLaterEndedBefore = { ...cut("creee-apres", T0 - 3 * MINUTE), createdAt: T0 - MINUTE };
+  assert.equal(resumeOffer([recent, createdLaterEndedBefore], T0 + MINUTE)?.id, "recente");
+});
+
+test("#28 : pas de reprise proposée à l'accueil après RESUME_OFFER_MINUTES", () => {
+  const recent = cut("recente", T0);
+  assert.equal(resumeOffer([recent], T0 + RESUME_OFFER_MINUTES * MINUTE)?.id, "recente");
+  assert.equal(resumeOffer([recent], T0 + RESUME_OFFER_MINUTES * MINUTE + 1), null);
+});
+
+test("#28 : pas de reprise proposée à l'accueil si la dernière séance active est terminée, en cours ou en retard de transcription", () => {
+  const recent = cut("recente", T0);
+  const finished = { ...cut("finie", T0 + MINUTE), pieces: [piece("done", { endedAt: T0 + MINUTE })] };
+  // une séance finie plus récente l'emporte : l'ancienne coupure n'est plus la dernière activité
+  assert.equal(resumeOffer([recent, finished], T0 + 2 * MINUTE), null);
+  const elsewhere = { ...cut("ailleurs", T0 + MINUTE), pieces: [piece("recording", { endedAt: T0 + MINUTE })] };
+  assert.equal(resumeOffer([recent, elsewhere], T0 + 2 * MINUTE), null);
+  // T-03 : l'arriéré se transcrit d'abord, la reprise vient ensuite
+  assert.equal(resumeOffer([cut("en-retard", T0, { transcribedSeconds: 590 })], T0 + MINUTE), null);
+  assert.equal(resumeOffer([], T0), null);
 });

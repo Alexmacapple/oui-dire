@@ -170,6 +170,18 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
         <div><p>Ce navigateur n'a pas garanti la conservation des données : il peut effacer les séances si la place manque ou si l'app reste longtemps inutilisée. Partagez les textes importants.</p></div>
       </div>
+      <!-- #28 : une séance coupée depuis peu (app relancée par le système, économiseur d'énergie d'Android) se reprend
+           d'ici en un geste ; src/main.ts écrit la phrase et ne montre le bloc que si la reprise est possible -->
+      <div class="notice resume-offer" id="resume-offer" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
+        <div>
+          <p id="resume-offer-text"></p>
+          <button type="button" id="resume-offer-button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
+            Reprendre l'enregistrement
+          </button>
+        </div>
+      </div>
       <div class="list-heading">
         <h2 id="sessions-title">Séances</h2>
         <p class="clock-caption" id="sessions-space" hidden></p>

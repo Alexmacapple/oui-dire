@@ -14,7 +14,7 @@ import { ensureIsolation } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError, stopOutcome } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, hasAudio, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
+import { audioBytes, backlogSeconds, hasAudio, resumeOffer, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { hideSpeakers, identifySpeakers, renameSpeaker, showSpeakers } from "./speakers.ts";
@@ -97,6 +97,8 @@ let shown: ViewName = "home";
 let audioUrl: string | null = null;
 /** la séance affichée par l'écran de séance : la reprise part d'elle, sans attendre le stockage, dans le geste */
 let shownSession: Session | null = null;
+/** la séance coupée depuis peu dont l'accueil propose la reprise (#28) */
+let offeredSession: Session | null = null;
 /** la séance qui vient d'être arrêtée dans cet onglet : son écran propose la copie ou rappelle le partage */
 let justStopped: string | null = null;
 /** les séances dont l'arriéré est en cours de transcription dans cet onglet, avec leur dernière progression */
@@ -241,6 +243,13 @@ async function renderHome(focus: boolean): Promise<void> {
   element("sessions-title").textContent = sessions.length === 0 ? "Aucune séance" : sessions.length === 1 ? "1 séance" : `${sessions.length} séances`;
   element("sessions").replaceChildren(...sessions.map(sessionItem));
   element("sessions-empty").hidden = sessions.length > 0;
+  // #28 : une coupure récente (app relancée par le système, économiseur d'énergie d'Android) se reprend d'ici, en
+  // un geste, aux mêmes conditions que « Reprendre » dans la séance : moteur prêt, audio entièrement transcrit
+  offeredSession = speech ? resumeOffer(sessions, Date.now()) : null;
+  element("resume-offer").hidden = !offeredSession || offeredSession.id === identifying;
+  if (offeredSession) {
+    element("resume-offer-text").textContent = `La séance de ${hour(offeredSession.createdAt)} a été coupée à ${hour(offeredSession.pieces.at(-1)!.endedAt)}. Ce qui a été enregistré est conservé.`;
+  }
   const occupied = element("sessions-space");
   occupied.hidden = sessions.length === 0;
   occupied.textContent = `Espace occupé : ${space(sessions.reduce((total, session) => total + sessionBytes(session), 0))}`;
@@ -987,7 +996,7 @@ async function startRecording(resumed?: Session): Promise<void> {
       // la vue affichée était périmée : relire la séance, pour que l'écran (et « Reprendre ») dise où elle en est,
       // et dire la vraie raison du refus : changée ailleurs, ou de l'audio encore à transcrire (T-03)
       showFailure(resumeRefusal(resumed ? await getSession(resumed.id).catch(() => null) : null));
-      if (shown === "session") void renderRoute(false);
+      if (shown === "session" || shown === "home") void renderRoute(false);
     }
     else showFailure(`L'enregistrement n'a pas pu démarrer : ${(error as Error).message}`);
     return;
@@ -1047,6 +1056,9 @@ element("catch-up-retry").addEventListener("click", () => {
 });
 element("resume").addEventListener("click", () => {
   if (shownSession && sessionState(shownSession) === "interrupted" && shownSession.id !== identifying) void startRecording(shownSession);
+});
+element("resume-offer-button").addEventListener("click", () => {
+  if (offeredSession && offeredSession.id !== identifying) void startRecording(offeredSession);
 });
 onHold(stop, () => void stopRecording());
 stopAsk.addEventListener("click", () => {
@@ -1211,7 +1223,7 @@ async function boot(): Promise<void> {
   record.disabled = false;
   importButton.disabled = false;
   if (!recording) dockHint.textContent = HINT_READY;
-  if (shown === "session") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
+  if (shown === "session" || shown === "home") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
   void catchUpInterrupted();
 }
 

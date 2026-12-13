@@ -1093,6 +1093,18 @@ body:has(#view-recording:not([hidden])) main {
   background: var(--board-deep);
 }
 
+/* #28 : la même reprise, proposée dès l'accueil après une coupure récente */
+#resume-offer-button {
+  width: 100%;
+  margin-top: var(--space-3);
+  background: var(--board);
+  color: var(--on-board);
+}
+
+#resume-offer-button:active {
+  background: var(--board-deep);
+}
+
 #session-actions:has(> #resume:not([hidden])) > #share {
   flex-basis: 9rem;
   background: var(--paper);
