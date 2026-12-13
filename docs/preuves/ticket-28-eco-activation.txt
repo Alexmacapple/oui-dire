@@ -1,0 +1,5 @@
+1797178245431
+4322
+  Battery Saver is currently: ON
+4322
+  mCurrentFocus=Window{c40d9c4 u0 com.android.chrome/org.chromium.chrome.browser.webapps.WebappActivity}

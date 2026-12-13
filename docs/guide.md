@@ -41,7 +41,7 @@ Pour examiner un essai, ouvrez **Réglages** puis **Diagnostic du moteur** et ch
 - Activer **Ne pas déranger** : un appel prend le micro.
 - Ouvrir l'app une minute avant : elle met quelques secondes à être « Prête ».
 - **Sur Android**, garder Chrome visible et l’écran allumé. Pour consulter une autre application, essayer l’écran partagé si le téléphone le permet. Faire un essai avant la réunion en prononçant des phrases faciles à reconnaître et vérifier les deux pistes. Le passage complet à une autre application peut rendre le micro muet en quelques secondes.
-- **Android** : désactiver l'**économiseur d'énergie** (ou brancher le téléphone). En s'activant, il relance l'app installée et coupe l'enregistrement ; il peut s'activer seul quand la batterie baisse.
+- **Android** — Désactiver l’**économiseur d’énergie** ou brancher le téléphone avant la réunion. Quand la batterie baisse, l’économiseur peut s’activer seul. Sur certains appareils, Chrome recharge alors l’app installée et coupe l’enregistrement.
 
 ## Enregistrer et arrêter
 

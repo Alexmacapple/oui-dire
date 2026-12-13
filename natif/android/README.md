@@ -48,8 +48,10 @@ L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annex
 ## Jouer un essai d'absence
 
 1. `outils/preparer-reperes.sh reperes.wav` : les dix repères du protocole dits par la voix Thomas, séparés par 2 s (58 s).
-2. `outils/essai.sh <nom> <temoin|b1|b3|doze> reperes.wav` : verrou audio partagé, entrée du Mac sur BlackHole 2ch, attente du moteur, parole à t = 0, départ à 15 s (Réglages pour `b1`, écran éteint pour `b3`, Doze forcé pour `doze`), retour à 45 s, arrêt, puis entrée remise sur le RØDE. Sorties dans `essais/<nom>/` (ignoré par Git).
-3. `outils/analyse_asr.py essais/<nom> essais/<témoin>` (repères, heures d'écriture, délais, PID, PSS) et `outils/analyse.py essais/<nom> reperes.wav` (niveau capté par phrase).
+2. Lancer `bash outils/essai.sh <nom> <temoin|b1|b3|doze> reperes.wav`. Le script réserve l’entrée audio du Mac, sélectionne BlackHole 2ch, attend le moteur et lance la parole. À 15 s, il ouvre les Réglages (`b1`), éteint l’écran (`b3`) ou force la veille profonde (`doze`). Il lit le fichier de transcription à 44 s, avant le retour à 45 s. Il coupe ensuite l’entrée hôte de l’émulateur et rétablit la source initiale du Mac. Les résultats restent dans `essais/<nom>/`, ignoré par Git.
+3. Lancer `python3 outils/analyse_asr.py essais/<nom> essais/<témoin>` et `python3 outils/analyse.py essais/<nom> reperes.wav`. Comparer les délais sur la même fenêtre. Un relevé absent, tardif ou incompatible avec le fichier final donne « non mesuré ». Seules les lignes complètes du relevé comptent. Voir les [essais en veille profonde](../../docs/protocoles/continuite-android-2026-12-13.md).
+
+Pour tester l’analyse, exécuter `python3 -m unittest discover -s outils -p 'test_analyse_asr.py'` depuis `natif/android`.
 
 Pannes de l'émulateur : l'entrée hôte tombe (`pcm_readi failed ... I/O error`, audio tout à zéro) quand la sortie audio se met en veille ; `essai.sh` coupe donc les sons des touches. Un essai « sourd » ne conclut rien : relancer et rejouer.
 

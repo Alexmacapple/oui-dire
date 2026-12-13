@@ -1,0 +1,15 @@
+pid 2927
+parole epoch_ms 1797178472721
+début {"t":1797178479253,"ms":10049,"s":9,"rms":0.201451,"dbfs":-13.9,"zeros":0.0740,"muet_systeme":false}
+depart epoch_ms 1797178487725
+Now forced in to deep idle mode
+pid pendant l'absence 2927
+énergie 0
+IDLE
+lecture du disque avant retour 1797178516762
+veille avant retour IDLE
+retour epoch_ms 1797178517725
+injection 0
+pid avant l'arrêt 2927
+séance 20261213-171429
+énoncés 10

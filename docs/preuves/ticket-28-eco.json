@@ -1,0 +1,105 @@
+[
+  {
+    "etape": "debut",
+    "origine": 1797178201966.6,
+    "navigation": "reload",
+    "installee": true,
+    "reprise_proposee": false,
+    "nb": 18,
+    "dernier": "e85ff4db-bcd3-4044-b493-a7caee3163dd",
+    "morceaux": [
+      [
+        "recording",
+        15.104000000000001,
+        2.76,
+        0
+      ]
+    ]
+  },
+  {
+    "etape": "apres",
+    "origine": 1797178245624.8,
+    "navigation": "reload",
+    "installee": true,
+    "reprise_proposee": true,
+    "nb": 18,
+    "dernier": "e85ff4db-bcd3-4044-b493-a7caee3163dd",
+    "morceaux": [
+      [
+        "interrupted",
+        19.7973125,
+        19.7973125,
+        1
+      ]
+    ]
+  },
+  {
+    "etape": "reprise",
+    "origine": 1797178245624.8,
+    "navigation": "reload",
+    "installee": true,
+    "reprise_proposee": false,
+    "nb": 18,
+    "dernier": "e85ff4db-bcd3-4044-b493-a7caee3163dd",
+    "morceaux": [
+      [
+        "interrupted",
+        19.7973125,
+        19.7973125,
+        1
+      ],
+      [
+        "recording",
+        15.104000000000001,
+        2.76,
+        0
+      ]
+    ]
+  },
+  {
+    "etape": "fin",
+    "origine": 1797178245624.8,
+    "navigation": "reload",
+    "installee": true,
+    "reprise_proposee": false,
+    "nb": 18,
+    "dernier": "e85ff4db-bcd3-4044-b493-a7caee3163dd",
+    "morceaux": [
+      [
+        "interrupted",
+        19.7973125,
+        19.7973125,
+        1
+      ],
+      [
+        "done",
+        20.778625,
+        20.778625,
+        1
+      ]
+    ]
+  },
+  {
+    "etape": "extinction",
+    "origine": 1797178292170.9,
+    "navigation": "reload",
+    "installee": true,
+    "reprise_proposee": false,
+    "nb": 18,
+    "dernier": "e85ff4db-bcd3-4044-b493-a7caee3163dd",
+    "morceaux": [
+      [
+        "interrupted",
+        19.7973125,
+        19.7973125,
+        1
+      ],
+      [
+        "done",
+        20.778625,
+        20.778625,
+        1
+      ]
+    ]
+  }
+]

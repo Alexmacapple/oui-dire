@@ -1,0 +1,14 @@
+pid 2927
+parole epoch_ms 1797178262799
+début {"t":1797178269304,"ms":10050,"s":9,"rms":0.199054,"dbfs":-14.0,"zeros":0.0740,"muet_systeme":false}
+depart epoch_ms 1797178277802
+pid pendant l'absence 2927
+énergie 0
+ACTIVE
+lecture du disque avant retour 1797178306840
+veille avant retour ACTIVE
+retour epoch_ms 1797178307804
+injection 0
+pid avant l'arrêt 2927
+séance 20261213-171059
+énoncés 10
