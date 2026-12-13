@@ -1,31 +1,88 @@
-# audit-results.toon
-# run:audit-20261211-recette-f34368a base:64392a54852df74e8bec5135a8850b03f5410c79 repo:oui-dire mode:standard ts:2026-12-11T15:48:30Z rounds:1 agents:1
-# scope:diff diff_files:6 total:9
-# summary: total=24 critical=0 high=0 medium=7 low=17
-# verified: checked=0 confirmed=0 uncertain=0 rejected=0
-# lifecycle: new=2 persistent=22 fixed=8 not_rechecked=3 vs:audit-20261211-123944447-de6e794d
-# bugs[24]{id,severity,category,fix_tier,file,line,title,verified,score}:
-r1-z01-001,low,logic-error,human-only,src/recorder.ts,347,Cap reached by a racing mark drops the successful save from the stored journal,null,null
-r1-z01-002,low,resource-leak,mechanical,tests/unit/enregistreur.test.ts,939,Cap test leaves the recording running and storage.sliceHold set if it fails early,null,null
-r1-z01-003,low,error-handling,mechanical,src/diagnostic.ts,121,Catch block dereferences .message of a possibly null rejection,null,null
-r1-z01-004,low,logic-error,test-first,src/diagnostic.ts,160,Copy journal button reports success while the field is still empty,null,null
-r1-z01-005,low,logic-error,test-first,src/diagnostic.ts,151,Copy button success label is never reset after the content changes,null,null
-r1-z01-006,low,logic-error,human-only,src/diagnostic.ts,118,An ongoing recording in another tab is reported as killed by the system,null,null
-r1-z01-007,low,api-guard,test-first,src/diagnostic.ts,101,One malformed stored trace makes the whole journal unreadable,null,null
-r1-z01-008,low,other,human-only,src/diagnostic.ts,109,Diagnostic page rewrites stored sessions through listSessions migrations,null,null
-r1-z01-009,medium,logic-error,human-only,src/recorder.ts,338,"Save entries are dated at write departure, not commit, hiding storage stalls",null,null
-r1-z01-010,medium,performance,human-only,src/recorder.ts,673,Whole trace cloned and rewritten with every 5 s slice (O(n^2) growth),null,null
-r1-z01-011,low,logic-error,test-first,src/recorder.ts,472,Events noted after the final save of end() are never persisted,null,null
-r1-z01-012,low,logic-error,test-first,src/recorder.ts,289,Hidden-page write saves the piece without syncing acquired text,null,null
-r1-z01-013,low,api-guard,mechanical,src/trace.ts,113,Stored trace used as array without Array.isArray guard,null,null
-r1-z01-014,low,dead-code,mechanical,src/recorder.ts,511,Two JSDoc blocks stacked on cut(); the first is orphaned,null,null
-r1-z01-015,low,resource-leak,test-first,src/recorder.ts,554,Track listeners (now including the new ended closure) are never removed,null,null
-r1-z01-016,medium,other,test-first,tests/unit/journal-essai.test.ts,20,No test feeds an out-of-order trace: removing the sort by t in ordered() passes,null,null
-r1-z01-017,medium,other,test-first,tests/unit/journal-essai.test.ts,91,"Percentile untested: every Delays bucket holds one value, p95 equals median",null,null
-r1-z01-018,medium,other,test-first,tests/unit/enregistreur.test.ts,886,"#20 test name claims mic and page events, but freeze/resume/ended/stalled/cut are untested",null,null
-r1-z01-019,medium,other,test-first,tests/unit/enregistreur.test.ts,925,heard on save entries is never asserted: zeroing it passes,null,null
-r1-z01-020,medium,other,test-first,tests/unit/enregistreur.test.ts,902,#20 test relies on settle() = 20 ms for async writes before exact-sequence asserts,null,null
-r1-z01-021,low,other,test-first,tests/unit/enregistreur.test.ts,880,closed guards in stamp() and stamped() are untested individually,null,null
-r1-z01-022,low,other,test-first,tests/unit/journal-essai.test.ts,20,Repeated 'hidden' without 'visible' untested: dropping the !left guard passes,null,null
-r1-z01-023,low,other,test-first,tests/unit/enregistreur.test.ts,925,"saves.slice(0, 4) hides extra or duplicate save entries",null,null
-r1-z01-024,low,resource-leak,mechanical,tests/unit/enregistreur.test.ts,907,"On assertion failure the #20 recording is never stopped (timers, lock)",null,null
+# repo:oui-dire timestamp:2026-12-13T17:44:37Z mode:standard rounds:1 agents:3
+# scope:diff diff_files:17 total:19
+# summary: total=83 critical=1 high=10 medium=54 low=18
+# verified: checked=11 confirmed=11 uncertain=0 rejected=0
+# bugs[83]{id,severity,category,fix_tier,file,line,title,verified,score}:
+r1-z01-001,high,silent-exception,human-only,natif/android/outils/essai_endurance.py,128,Une panne de lecture peut faire récupérer une ancienne séance,true,100
+r1-z01-002,medium,resource-leak,human-only,natif/android/outils/essai_endurance.py,193,La prise peut rester active après un échec d’identification,null,null
+r1-z01-003,medium,error-handling,test-first,natif/android/outils/essai_endurance.py,192,Un échec de réveil interrompt le nettoyage de la prise,null,null
+r1-z01-004,medium,integration,test-first,natif/android/outils/essai_endurance.py,195,La collecte peut figer les preuves avant la fin de la transcription,null,null
+r1-z01-005,low,api-guard,test-first,natif/android/outils/essai_endurance.py,87,Une réponse vide sur le nom de l’AVD provoque une IndexError,null,null
+r1-z01-006,medium,integration,test-first,natif/android/outils/essai_endurance.py,35,Les clics utilisent un autre chemin ADB que le reste de l’essai,null,null
+r1-z01-007,medium,race-condition,test-first,natif/android/outils/essai_endurance.py,156,Une dernière ligne en cours d’écriture peut annuler la prise,null,null
+r1-z01-008,medium,logic-error,test-first,natif/android/outils/endurance.py,71,Une durée trop courte peut valider une prise sans son réveil,null,null
+r1-z01-009,medium,logic-error,test-first,natif/android/outils/endurance.py,54,Une ligne vide fait créditer un repère absent du relevé,null,null
+r1-z01-010,medium,logic-error,human-only,natif/android/outils/endurance.py,101,Les repères dits entièrement en veille dépendent du rang seul,null,null
+r1-z01-011,medium,logic-error,test-first,natif/android/outils/endurance.py,121,Le journal peut être déclaré complet malgré une rupture temporelle,null,null
+r1-z01-012,medium,integration,test-first,natif/android/outils/endurance.py,127,Un arriéré signalé par le moteur est compatible avec un succès,null,null
+r1-z01-013,low,logic-error,human-only,natif/android/outils/endurance.py,129,Un état de sourdine inconnu est assimilé à une mesure négative,null,null
+r1-z01-014,low,logic-error,human-only,natif/android/outils/endurance.py,109,Deux numéros inversés sont comptés comme exacts,null,null
+r1-z01-015,medium,logic-error,test-first,natif/android/outils/endurance.py,88,Un mot de la phrase suivante peut valider une fin tronquée,null,null
+r1-z01-016,low,logic-error,test-first,natif/android/outils/analyse_asr.py,131,Le contrôle court accepte aussi le dernier mot d’une autre phrase,null,null
+r1-z01-017,low,logic-error,test-first,natif/android/outils/analyse_asr.py,126,Une partie de mot suffit à créditer un repère,null,null
+r1-z01-018,medium,logic-error,human-only,natif/android/outils/analyse_asr.py,149,Le numéro seul peut attester la relecture d’une phrase tardive,null,null
+r1-z01-019,medium,api-guard,test-first,natif/android/outils/analyse_asr.py,80,Le bilan court plante quand le journal ne contient aucune seconde,null,null
+r1-z01-020,medium,input-validation,test-first,natif/android/outils/analyse_asr.py,58,Un journal de déroulement incomplet provoque une AttributeError,null,null
+r1-z01-021,medium,logic-error,test-first,natif/android/outils/test_endurance.py,105,Le test de prise active accepte un refus systématique,null,null
+r1-z01-022,medium,logic-error,test-first,natif/android/outils/test_endurance.py,130,Le test des prises antérieures laisse passer une lecture par shell,null,null
+r1-z01-023,medium,error-handling,human-only,natif/android/outils/essai.sh,29,Le script poursuit la remise en état si hostmicoff échoue,null,null
+r1-z01-024,medium,error-handling,test-first,natif/android/outils/essai.sh,31,La restauration de l’entrée Mac peut échouer malgré un succès,null,null
+r1-z01-025,medium,error-handling,human-only,natif/android/outils/essai.sh,24,Une erreur de création du verrou entraîne une attente infinie,null,null
+r1-z01-026,medium,resource-leak,test-first,natif/android/outils/essai.sh,62,Le moteur indisponible laisse la capture active,null,null
+r1-z01-027,medium,resource-leak,test-first,natif/android/outils/essai.sh,35,Une interruption en veille laisse la batterie et la veille forcées,null,null
+r1-z01-028,medium,error-handling,test-first,natif/android/outils/essai.sh,119,Un échec de SoX est suivi du message de fin de parole,null,null
+r1-z01-029,medium,error-handling,test-first,natif/android/outils/essai.sh,126,Le script annonce un arrêt même si le clic a échoué,null,null
+r1-z01-030,medium,integration,human-only,natif/android/outils/essai.sh,17,La variable SERIE peut diriger les clics vers un autre appareil,null,null
+r1-z01-031,medium,logic-error,human-only,natif/android/outils/essai.sh,16,Deux essais de même nom peuvent mélanger leurs mesures,null,null
+r1-z01-032,low,input-validation,test-first,natif/android/outils/essai.sh,80,Un cas inconnu poursuit la prise avec un déroulé inexploitable,null,null
+r1-z01-033,medium,error-handling,test-first,natif/android/outils/essai.sh,132,Une panne de collecte logcat ressemble à zéro erreur audio,null,null
+r1-z01-034,medium,logic-error,human-only,natif/android/outils/essai.sh,97,Le relevé des notifications inclut les autres applications,null,null
+r1-z01-035,medium,error-handling,test-first,natif/android/outils/essai.sh,58,L’échec de lecture de la séance peut être masqué par tr,null,null
+r1-z01-036,medium,error-handling,test-first,natif/android/outils/essai.sh,130,La copie finale peut livrer des fichiers vides malgré un succès,null,null
+r1-z02-001,critical,race-condition,human-only,src/main.ts,693,Un échec tardif peut transformer une suppression audio en suppression totale,true,94
+r1-z02-002,high,race-condition,human-only,src/main.ts,658,Une confirmation différée peut viser une autre séance,true,93
+r1-z02-003,high,race-condition,test-first,src/main.ts,583,Un rendu de séance tardif masque la commande d’arrêt du direct,true,97
+r1-z02-004,high,race-condition,human-only,src/main.ts,677,Le contrôle du verrou précède la suppression sans la protéger,true,95
+r1-z02-005,medium,error-handling,test-first,src/main.ts,652,Une erreur de lecture avant confirmation laisse le clic sans réponse,null,null
+r1-z02-006,medium,logic-error,test-first,src/main.ts,682,La suppression audio annonce du texte conservé après disparition de la fiche,null,null
+r1-z02-007,medium,error-handling,human-only,src/main.ts,684,Un échec d’affichage est présenté comme un échec de suppression,null,null
+r1-z02-008,high,error-handling,test-first,src/main.ts,1140,Un accès refusé à localStorage interrompt la première ouverture,true,100
+r1-z02-009,high,error-handling,test-first,src/main.ts,1150,Le témoin du modèle peut bloquer le démarrage avec un modèle déjà présent,true,100
+r1-z02-010,high,error-handling,test-first,src/main.ts,1214,Un quota localStorage atteint bloque les commandes après le chargement,true,100
+r1-z02-011,high,logic-error,test-first,src/main.ts,1233,La vérification hors connexion retarde l’enregistrement et l’import,true,100
+r1-z02-012,high,integration,human-only,app/sw.js,83,Une ressource manquante peut mélanger deux versions en cours de chargement,true,100
+r1-z02-013,high,error-handling,test-first,app/sw.js,82,Un cache illisible empêche aussi l’ouverture avec réseau,true,100
+r1-z02-014,medium,logic-error,human-only,app/sw.js,61,L’activation peut effacer le cache d’une autre installation de même origine,null,null
+r1-z02-015,low,resource-leak,test-first,src/isolation.ts,45,Les écouteurs de contrôle survivent à la fin de l’attente,null,null
+r1-z02-016,medium,logic-error,human-only,src/main.ts,956,Le refus du micro sur Android renvoie aux réglages de l’iPhone,null,null
+r1-z02-017,medium,logic-error,test-first,src/diagnostic.ts,83,Le diagnostic mélange une ancienne mesure et un nouvel échec,null,null
+r1-z02-018,medium,error-handling,test-first,src/diagnostic.ts,116,Le diagnostic déduit un arrêt de la capture d’une erreur de verrou,null,null
+r1-z02-019,medium,logic-error,human-only,src/diagnostic.ts,151,Le diagnostic attribue le même verrou à toutes les séances,null,null
+r1-z02-020,medium,logic-error,test-first,src/main.ts,769,L’erreur de rattrapage reste proposée après suppression de l’audio,null,null
+r1-z02-021,medium,error-handling,test-first,src/main.ts,989,Une erreur de relecture est assimilée à la suppression de la séance,null,null
+r1-z02-022,medium,silent-exception,test-first,src/main.ts,269,Un échec de rafraîchissement laisse la reprise désactivée sans explication,null,null
+r1-z02-023,medium,silent-exception,test-first,src/main.ts,318,Le rafraîchissement après suppression pendant l’import peut échouer en silence,null,null
+r1-z02-024,medium,error-handling,test-first,src/main.ts,1199,Des séances existantes peuvent rester inaccessibles après un échec réseau,null,null
+r1-z02-025,medium,logic-error,human-only,src/main.ts,1149,Une lecture refusée peut déclencher le téléchargement avant le choix mobile,null,null
+r1-z02-026,medium,race-condition,test-first,src/main.ts,503,Masquer les locuteurs peut rétablir le texte de la séance précédente,null,null
+r1-z02-027,medium,race-condition,test-first,src/main.ts,516,Réafficher les locuteurs peut rétablir le texte de la séance précédente,null,null
+r1-z02-028,low,race-condition,test-first,src/main.ts,592,Une copie tardive peut apparaître comme celle de la nouvelle séance,null,null
+r1-z02-029,low,race-condition,test-first,src/main.ts,604,Un partage tardif peut être attribué à la nouvelle séance,null,null
+r1-z02-030,low,accessibility,test-first,src/main.ts,210,Les messages français d’une séance vide héritent de la langue transcrite,null,null
+r1-z02-031,medium,error-handling,test-first,src/diagnostic.ts,87,La mesure reste indisponible si le chargement de l’extrait reste en attente,null,null
+r1-z02-032,medium,logic-error,test-first,src/diagnostic.ts,134,Un journal entièrement illisible peut être annoncé comme inexistant,null,null
+r1-z02-033,medium,api-guard,test-first,src/diagnostic.ts,132,Un morceau abîmé peut priver du diagnostic les autres séances,null,null
+r1-z02-034,medium,api-guard,human-only,src/main.ts,224,Une fiche au schéma courant abîmée peut empêcher tout rendu de la liste,null,null
+r1-z03-001,low,accessibility,test-first,tests/e2e/espace.spec.ts,142,Le test Échap accepte un état ARIA toujours fermé,null,null
+r1-z03-002,medium,logic-error,test-first,tests/e2e/hors-connexion.spec.ts,52,Le bouton actif sert de preuve de prise avec un cache incomplet,null,null
+r1-z03-003,low,accessibility,test-first,tests/e2e/installation.spec.ts,171,Le guide iPhone accepte un avertissement Safari masqué,null,null
+r1-z03-004,low,accessibility,test-first,tests/e2e/installation.spec.ts,210,Le test Android accepte une confirmation invisible après installation,null,null
+r1-z03-005,medium,logic-error,test-first,tests/e2e/reprise.spec.ts,147,La reprise hors ligne accepte la perte de tranches audio,null,null
+r1-z03-006,medium,logic-error,test-first,tests/e2e/reprise.spec.ts,150,Les deux dictées identiques masquent une transcription recopiée,null,null
+r1-z03-007,medium,logic-error,test-first,tests/unit/isolation.test.ts,44,Le test du contrôleur silencieux se bloque si le délai augmente,null,null
+r1-z03-008,low,race-condition,test-first,tests/e2e/hors-connexion.spec.ts,121,Une activation prématurée différée échappe à la fenêtre de deux secondes,null,null
+r1-z03-009,low,race-condition,test-first,tests/e2e/installation.spec.ts,91,La frontière du choix d’installation précède le clic réel,null,null
+r1-z03-010,low,race-condition,test-first,tests/e2e/reprise.spec.ts,21,Le délai de six secondes ne garantit pas une nouvelle sauvegarde,null,null
+r1-z03-011,medium,logic-error,test-first,tests/e2e/reprise.spec.ts,174,Le test de reprise en un geste accepte une séance de remplacement,null,null
+r1-z03-012,low,logic-error,test-first,tests/e2e/espace.spec.ts,120,La prise concurrente peut masquer la perte du son de la séance protégée,null,null
+r1-z03-013,low,logic-error,test-first,tests/e2e/installation.spec.ts,34,Le type déclaré d’une icône peut contredire le fichier livré,null,null
