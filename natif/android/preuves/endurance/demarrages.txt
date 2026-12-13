@@ -1,0 +1,13 @@
+Premier démarrage
+pid 2024
+parole epoch_ms 1797179457738
+depart epoch_ms 1797179472743
+retour epoch_ms 1797179493226
+12-13 17:30:59.304   458  3930 W android.hardware.audio@7.1-impl.ranchu: pcmRead:221 pcm_readi failed with 'cannot read/write stream data: I/O error' (-1)
+{"t":1797179460552,"ms":8616,"s":7,"rms":0.000000,"dbfs":-200.0,"zeros":1.0000,"muet_systeme":false}
+
+Deuxième démarrage
+pid 2024
+parole epoch_ms 1797179510558
+12-13 17:31:57.044   458  4320 W android.hardware.audio@7.1-impl.ranchu: pcmRead:221 pcm_readi failed with 'cannot read/write stream data: I/O error' (-1)
+{"t":1797179518893,"ms":12051,"s":11,"rms":0.000000,"dbfs":-200.0,"zeros":1.0000,"muet_systeme":false}

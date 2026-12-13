@@ -1,0 +1,11 @@
+pid 2024
+parole epoch_ms 1797180158754
+depart epoch_ms 1797180173759
+Now forced in to deep idle mode
+releve 1 1797180201801 7 2024 IDLE
+mémoire TOTAL PSS:   456366            TOTAL RSS:   499008       TOTAL SWAP PSS:    17310
+lecture du disque avant retour 1797180202796
+veille avant retour IDLE
+retour epoch_ms 1797180203756
+injection 0
+pid avant l'arrêt 2024

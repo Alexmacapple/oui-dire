@@ -1,0 +1,64 @@
+{
+  "attendus": 10,
+  "mots_cles": 8,
+  "numeros_exacts": 6,
+  "relus_avant_retour": 5,
+  "attendus_entierement_en_veille": 4,
+  "manquants_en_veille": [],
+  "journal_complet": true,
+  "file_videe": true,
+  "injection_reussie": true,
+  "veille_avant_retour": true,
+  "reperes_confirmes": false,
+  "processus": [
+    "2024"
+  ],
+  "secondes_muettes_systeme": 0,
+  "plages_nulles_s": [
+    [
+      48,
+      68
+    ]
+  ],
+  "secondes_journal": 68,
+  "delai_median_veille_s": 0.42,
+  "delai_p95_veille_s": 0.54,
+  "pss_ko": [
+    456366
+  ],
+  "minutes": [
+    {
+      "minute": 1,
+      "mots_cles": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "numeros_exacts": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "fins_a_verifier": [
+        8
+      ],
+      "relus": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "releve_complet": true
+    }
+  ],
+  "continuite_verifiee": false
+}

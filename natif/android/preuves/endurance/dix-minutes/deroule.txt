@@ -1,0 +1,45 @@
+pid 2024
+parole epoch_ms 1797179540720
+début {"t":1797179551150,"ms":13049,"s":12,"rms":0.134994,"dbfs":-17.4,"zeros":0.1679,"muet_systeme":false}
+depart epoch_ms 1797179555724
+Now forced in to deep idle mode
+pid pendant l'absence 2024
+énergie 0
+IDLE
+releve 1 1797179597754 9 2024 IDLE
+mémoire TOTAL PSS:   461250            TOTAL RSS:   505664       TOTAL SWAP PSS:    17587
+son {"t":1797179598142,"ms":60041,"s":59,"rms":0.203199,"dbfs":-13.8,"zeros":0.0003,"muet_systeme":false}
+releve 2 1797179657757 19 2024 IDLE
+mémoire TOTAL PSS:   489634            TOTAL RSS:   534872       TOTAL SWAP PSS:    17338
+son {"t":1797179658142,"ms":120040,"s":119,"rms":0.207172,"dbfs":-13.7,"zeros":0.0003,"muet_systeme":false}
+releve 3 1797179717756 29 2024 IDLE
+mémoire TOTAL PSS:   489557            TOTAL RSS:   533924       TOTAL SWAP PSS:    17334
+son {"t":1797179718142,"ms":180041,"s":179,"rms":0.213793,"dbfs":-13.4,"zeros":0.0003,"muet_systeme":false}
+releve 4 1797179777758 39 2024 IDLE
+mémoire TOTAL PSS:   489184            TOTAL RSS:   533640       TOTAL SWAP PSS:    17334
+son {"t":1797179778146,"ms":240044,"s":239,"rms":0.226341,"dbfs":-12.9,"zeros":0.0003,"muet_systeme":false}
+releve 5 1797179837758 49 2024 IDLE
+mémoire TOTAL PSS:   489531            TOTAL RSS:   534028       TOTAL SWAP PSS:    17334
+son {"t":1797179838143,"ms":300042,"s":299,"rms":0.234033,"dbfs":-12.6,"zeros":0.0003,"muet_systeme":false}
+releve 6 1797179897759 59 2024 IDLE
+mémoire TOTAL PSS:   489864            TOTAL RSS:   534364       TOTAL SWAP PSS:    17334
+son {"t":1797179898145,"ms":360044,"s":359,"rms":0.233896,"dbfs":-12.6,"zeros":0.0003,"muet_systeme":false}
+releve 7 1797179957761 69 2024 IDLE
+mémoire TOTAL PSS:   489692            TOTAL RSS:   534084       TOTAL SWAP PSS:    17334
+son {"t":1797179958142,"ms":420041,"s":419,"rms":0.233211,"dbfs":-12.6,"zeros":0.0003,"muet_systeme":false}
+releve 8 1797180017763 79 2024 IDLE
+mémoire TOTAL PSS:   489629            TOTAL RSS:   534036       TOTAL SWAP PSS:    17334
+son {"t":1797180018142,"ms":480041,"s":479,"rms":0.233638,"dbfs":-12.6,"zeros":0.0004,"muet_systeme":false}
+releve 9 1797180077770 89 2024 IDLE
+mémoire TOTAL PSS:   491065            TOTAL RSS:   535480       TOTAL SWAP PSS:    17334
+son {"t":1797180078149,"ms":540047,"s":539,"rms":0.236043,"dbfs":-12.5,"zeros":0.0004,"muet_systeme":false}
+releve 10 1797180123765 97 2024 IDLE
+mémoire TOTAL PSS:   489410            TOTAL RSS:   533828       TOTAL SWAP PSS:    17334
+son {"t":1797180124142,"ms":586040,"s":585,"rms":0.031991,"dbfs":-29.9,"zeros":0.7090,"muet_systeme":false}
+lecture du disque avant retour 1797180124773
+veille avant retour IDLE
+retour epoch_ms 1797180125724
+injection 0
+pid avant l'arrêt 2024
+séance 20261213-173218
+énoncés 98

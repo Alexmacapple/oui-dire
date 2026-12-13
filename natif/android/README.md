@@ -51,7 +51,41 @@ L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annex
 2. Lancer `bash outils/essai.sh <nom> <temoin|b1|b3|doze> reperes.wav`. Le script réserve l’entrée audio du Mac, sélectionne BlackHole 2ch, attend le moteur et lance la parole. À 15 s, il ouvre les Réglages (`b1`), éteint l’écran (`b3`) ou force la veille profonde (`doze`). Il lit le fichier de transcription à 44 s, avant le retour à 45 s. Il coupe ensuite l’entrée hôte de l’émulateur et rétablit la source initiale du Mac. Les résultats restent dans `essais/<nom>/`, ignoré par Git.
 3. Lancer `python3 outils/analyse_asr.py essais/<nom> essais/<témoin>` et `python3 outils/analyse.py essais/<nom> reperes.wav`. Comparer les délais sur la même fenêtre. Un relevé absent, tardif ou incompatible avec le fichier final donne « non mesuré ». Seules les lignes complètes du relevé comptent. Voir les [essais en veille profonde](../../docs/protocoles/continuite-android-2026-12-13.md).
 
-Pour tester l’analyse, exécuter `python3 -m unittest discover -s outils -p 'test_analyse_asr.py'` depuis `natif/android`.
+Pour tester les deux analyses, exécuter `python3 -m unittest discover -s outils` depuis `natif/android`.
+
+## Endurance en veille profonde sur émulateur
+
+L’[essai automatisé](outils/essai_endurance.py) répète les dix phrases fictives chaque minute, sans ouvrir le micro du Mac. Il accepte une durée entière de 1 à 60 minutes. Commencer par une minute. L’essai utilise ADB, Python 3.12, SoX et Node.js. La préparation des phrases utilise la voix Thomas de macOS.
+
+Utiliser une instance de test dédiée à la place de l’émulateur décrit plus haut. La configuration gRPC autorise uniquement l’injection audio sans jeton sur le port local 18656. Ne pas exposer ce port. L’option `-read-only` abandonne les changements de l’instance à sa fermeture. Garder les ports 5556 et 18656 pour ce seul essai.
+
+```bash
+# Depuis natif/android, avec le SDK et l’APK de débogage déjà construits
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+mkdir -p essais
+bash outils/preparer-reperes.sh essais/reperes.wav
+"$ANDROID_HOME/emulator/emulator" -avd oui-dire-natif -port 5556 \
+  -read-only -no-snapshot -no-boot-anim -no-window -gpu auto \
+  -grpc 18656 -grpc-use-jwt -grpc-allowlist "$PWD/outils/audio-emulateur.json" &
+adb -s emulator-5556 wait-for-device
+until [ "$(adb -s emulator-5556 shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+adb -s emulator-5556 install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5556 shell pm grant fr.ouidire.natif android.permission.RECORD_AUDIO
+adb -s emulator-5556 shell pm grant fr.ouidire.natif android.permission.POST_NOTIFICATIONS
+adb -s emulator-5556 shell settings put system sound_effects_enabled 0
+adb -s emulator-5556 shell settings put system lockscreen_sounds_enabled 0
+# Si le modèle manque sur l’AVD, lancer ici bash outils/pousser-modele.sh.
+python3 outils/essai_endurance.py 1 essais/reperes.wav
+python3 outils/essai_endurance.py 10 essais/reperes.wav
+adb -s emulator-5556 emu kill
+```
+
+Le programme affiche le dossier de sortie dans `essais/`. Il éteint l’écran à 15 s, force la veille profonde, lit le fichier de transcription chaque minute et réveille l’émulateur 15 s avant la fin. Le relevé à 57 s attend les neuf premiers repères de la minute. Pour la dernière minute, il intervient à 43 s et attend les sept premiers. La première minute exclut les trois repères commencés avant le départ du contrôle en veille.
+
+Pour recalculer le bilan sans relancer l’émulateur, utiliser `python3 outils/endurance.py <dossier> <minutes>`. Le code de sortie vaut 1 dès qu’un contrôle de continuité échoue. Examiner les plages nulles, les fins de phrase, la mémoire et les relevés. Un mot-clé ne prouve pas l’exactitude de toute une phrase. Une seconde entièrement nulle peut aussi correspondre au silence ajouté entre deux séries. L’analyse conserve ce signal même dans ce cas. Le décompte des numéros exacts reste distinct.
+
+Les fichiers de travail contiennent la voix de référence et le texte synthétique. Ne jamais utiliser un enregistrement de réunion. Voir le [bilan des essais d’endurance](../../docs/protocoles/endurance-android-2026-12-13.md).
 
 Pannes de l'émulateur : l'entrée hôte tombe (`pcm_readi failed ... I/O error`, audio tout à zéro) quand la sortie audio se met en veille ; `essai.sh` coupe donc les sons des touches. Un essai « sourd » ne conclut rien : relancer et rejouer.
 
