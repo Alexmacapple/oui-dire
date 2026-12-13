@@ -12,11 +12,14 @@
 //    plusieurs fils. C'est une optimisation : sans service worker, l'app fonctionne à un seul fil.
 
 const VERSION = "__VERSION__";
-const ASSETS = ["__ASSETS__"];
+const INTEGRITY = "__INTEGRITY__";
 
 const CACHE_PREFIX = "oui-dire-app-";
 const CACHE = CACHE_PREFIX + VERSION;
 const SCOPE = new URL("./", self.location.href);
+// Les empreintes empêchent une publication survenue entre-temps de mélanger deux versions.
+const assets = () => Object.entries(INTEGRITY).map(([path, integrity]) =>
+  new Request(new URL(path, SCOPE), { cache: "reload", integrity }));
 
 const ISOLATION_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -28,12 +31,27 @@ const ISOLATION_HEADERS = {
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(ASSETS.map((path) => new Request(new URL(path, SCOPE), { cache: "reload" })));
+    await cache.addAll(assets());
     // Première installation : prendre la main tout de suite, la page se recharge une fois dès qu'elle est
     // contrôlée (isolation). Mise à jour : attendre. Une page ouverte reste servie par l'ancienne version et
     // son cache jusqu'à sa fermeture ; la nouvelle prend la main au lancement suivant, sans mélange de fichiers.
     if (!self.registration.active) await self.skipWaiting();
   })());
+});
+
+// Un navigateur peut conserver le contrôleur après la perte de fichiers. Vérifier son propre
+// cache, jamais celui d'une version en attente. Le modèle et les séances sont indépendants.
+async function verifyOfflineCache() {
+  const cache = await caches.open(CACHE);
+  const present = new Set((await cache.keys()).map((key) => key.url));
+  const missing = assets().filter((request) => !present.has(request.url));
+  if (missing.length) await cache.addAll(missing);
+}
+
+self.addEventListener("message", (event) => {
+  const port = event.ports[0];
+  if (event.data !== "verify-offline-cache" || !port) return;
+  event.waitUntil(verifyOfflineCache().then(() => port.postMessage(true), () => port.postMessage(false)));
 });
 
 // Ne supprimer que les anciens caches de l'app : le modèle vit sous un autre nom et doit survivre aux mises à jour.

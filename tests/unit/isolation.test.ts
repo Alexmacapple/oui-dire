@@ -23,7 +23,44 @@ function activeButUncontrolled(state: ServiceWorkerState): void {
   Object.defineProperty(globalThis, "navigator", { value: { serviceWorker }, configurable: true });
 }
 
-const { ensureIsolation } = await import("../../src/isolation.ts");
+const { ensureIsolation, offlineCacheReady } = await import("../../src/isolation.ts");
+
+test("sans contrôleur ou si le canal échoue, aucune promesse de démarrage hors connexion", async () => {
+  activeButUncontrolled("activated");
+  assert.equal(await offlineCacheReady(), false);
+  const controller = { postMessage() { throw new Error("canal indisponible"); } };
+  Object.defineProperty(navigator.serviceWorker, "controller", { value: controller });
+  assert.equal(await offlineCacheReady(), false);
+});
+
+test("un service worker silencieux ne bloque pas la prise au-delà de trois secondes", async (context) => {
+  activeButUncontrolled("activated");
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let queries = 0;
+  const controller = { postMessage() { queries++; } };
+  Object.defineProperty(navigator.serviceWorker, "controller", { value: controller });
+  const ready = offlineCacheReady();
+  context.mock.timers.tick(3001);
+  assert.equal(await ready, false);
+  assert.equal(queries, 1);
+});
+
+test("la réponse doit venir du contrôleur courant et confirmer explicitement le cache", async () => {
+  for (const [answer, change, expected] of [[true, false, true], [false, false, false], ["oui", false, false], [true, true, false]] as const) {
+    activeButUncontrolled("activated");
+    const worker = navigator.serviceWorker;
+    const controller = {
+      postMessage(message: string, [reply]: MessagePort[]) {
+        assert.equal(message, "verify-offline-cache");
+        if (change) Object.assign(worker, { controller: {} });
+        reply.postMessage(answer);
+        reply.close();
+      },
+    };
+    Object.assign(worker, { controller });
+    assert.equal(await offlineCacheReady(), expected);
+  }
+});
 
 async function outcomeAfter(context: TestContext, ms: number): Promise<string> {
   context.mock.timers.enable({ apis: ["setTimeout"] });

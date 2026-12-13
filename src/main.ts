@@ -9,7 +9,7 @@ import { IMPORT_AUDIO_DELETED, importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
 import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
 import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "./install.ts";
-import { ensureIsolation } from "./isolation.ts";
+import { ensureIsolation, offlineCacheReady } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
 import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError, stopOutcome } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
@@ -698,10 +698,15 @@ async function confirmDeletion(): Promise<void> {
 element("delete-audio").addEventListener("click", () => void askDeletion("audio"));
 element("delete-session").addEventListener("click", () => void askDeletion("session"));
 element("delete-yes").addEventListener("click", () => void confirmDeletion());
-element("delete-no").addEventListener("click", () => {
+function cancelDeletion(): void {
+  if (!pendingDeletion) return;
   const origin = element(pendingDeletion === "audio" ? "delete-audio" : "delete-session");
   closeDeletion();
   origin.focus();
+}
+element("delete-no").addEventListener("click", cancelDeletion);
+element("delete-confirm").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") cancelDeletion();
 });
 
 element("copy").addEventListener("click", () => void copySession());
@@ -1225,7 +1230,7 @@ async function boot(): Promise<void> {
   });
   // poignée de mise au point et de test : le moteur chargé, exposé seulement sur le poste de développement
   if (devHost) Object.assign(globalThis, { ouiDire: { speech } });
-  status.textContent = readyStatus(Boolean(navigator.serviceWorker?.controller), modelKept);
+  status.textContent = readyStatus(modelKept === true && await offlineCacheReady(), modelKept);
   record.disabled = false;
   importButton.disabled = false;
   if (!recording) dockHint.textContent = HINT_READY;

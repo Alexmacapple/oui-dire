@@ -33,13 +33,15 @@ const assets = readdirSync(at("site"), { recursive: true, withFileTypes: true })
   .filter((path) => path !== "sw.js")
   .sort();
 const digest = createHash("sha256");
+const integrity = {};
 // chemin et longueur avant chaque contenu : deux sites différents ne peuvent pas donner le même flux d'octets
 for (const path of [...assets, "sw.js"]) {
   const content = readFileSync(at(`site/${path}`));
+  if (path !== "sw.js") integrity[path] = "sha256-" + createHash("sha256").update(content).digest("base64");
   digest.update(`${path}\0${content.length}\0`).update(content);
 }
 const version = digest.digest("hex").slice(0, 12);
 const worker = readFileSync(at("site/sw.js"), "utf8");
-if (!worker.includes('"__VERSION__"') || !worker.includes('["__ASSETS__"]')) throw new Error("app/sw.js : repères de version ou de liste absents");
-writeFileSync(at("site/sw.js"), worker.replace('"__VERSION__"', JSON.stringify(version)).replace('["__ASSETS__"]', JSON.stringify(assets)));
+if (!worker.includes('"__VERSION__"') || !worker.includes('"__INTEGRITY__"')) throw new Error("app/sw.js : repères de version ou de liste absents");
+writeFileSync(at("site/sw.js"), worker.replace('"__VERSION__"', JSON.stringify(version)).replace('"__INTEGRITY__"', JSON.stringify(integrity)));
 console.log(`site/ est prêt : version ${version}, ${assets.length} fichiers gardés hors connexion`);

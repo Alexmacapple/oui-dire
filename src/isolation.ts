@@ -10,6 +10,28 @@ const RELOAD_MARK = "oui-dire:isolation-reload";
 const CONTROL_TIMEOUT_MS = 60_000;
 const IDLE_TIMEOUT_MS = 3000;
 
+/** Une vérification sans réponse ne doit ni bloquer la prise ni promettre une réouverture hors ligne. */
+export async function offlineCacheReady(): Promise<boolean> {
+  try {
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) return false;
+    const { port1, port2 } = new MessageChannel();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), IDLE_TIMEOUT_MS);
+        port1.onmessage = ({ data }) => resolve(data === true && navigator.serviceWorker.controller === worker);
+        worker.postMessage("verify-offline-cache", [port2]);
+      });
+    } finally {
+      clearTimeout(timer);
+      port1.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** Attend que le service worker contrôle la page (il prend la main dès son activation), ou renonce : délai
  * dépassé, ou installation échouée (réseau coupé pendant la mise en cache, par exemple). */
 function controlled(registration: ServiceWorkerRegistration): Promise<boolean> {

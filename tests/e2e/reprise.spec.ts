@@ -1,7 +1,7 @@
 // Ticket #8 : coupure en cours d'enregistrement, rattrapage de l'arriéré, reprise dans la même séance.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, fakeMicDone, ISOLATED, MAX_WER, openReady, references, slowEngine, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
+import { dictate, expectReady, fakeMicDone, ISOLATED, MAX_WER, openReady, PLAIN, references, slowEngine, startRecording, stopRecording, storedSessions, storedSliceCount, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const ONE_VOICE = "fr-une-voix.wav";
@@ -121,6 +121,34 @@ test("la reprise ajoute un morceau à la même séance, et le texte enchaîne le
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#sessions li")).toHaveCount(1);
   await expect(page.locator("#sessions li .state")).toHaveCount(0);
+});
+
+test("hors connexion, une prise coupée puis reprise conserve ses deux morceaux après réouverture", async ({ page, context }) => {
+  await openReady(page, PLAIN);
+  await context.setOffline(true);
+  expect(await page.evaluate(() => fetch("/__test/journal").then(() => true, () => false))).toBe(false);
+  await recordThenCrash(page, SHORT);
+  const [cut] = await storedSessions(page);
+  const slices = await storedSliceCount(page);
+  expect(slices).toBeGreaterThan(0);
+
+  await useFakeMic(page, SHORT);
+  await page.locator("#resume-offer-button").click();
+  await fakeMicDone(page);
+  await stopRecording(page);
+  const [finished] = await storedSessions(page);
+  await page.reload();
+  await expectReady(page);
+  const sessions = await storedSessions(page);
+  expect(sessions).toHaveLength(1);
+  expect(sessions[0].id).toBe(cut.id);
+  expect(sessions[0].pieces).toEqual(finished.pieces);
+  expect(sessions[0].pieces.map((piece) => piece.state)).toEqual(["interrupted", "done"]);
+  expect(await storedSliceCount(page)).toBeGreaterThan(slices);
+  for (const piece of sessions[0].pieces) {
+    const text = piece.segments.map((segment) => segment.text).join(" ");
+    expect(wer(references[SHORT].text, text)).toBeLessThanOrEqual(MAX_WER);
+  }
 });
 
 test("#28 : après une coupure, l'accueil propose de reprendre en un geste, dans la même séance", async ({ page }) => {

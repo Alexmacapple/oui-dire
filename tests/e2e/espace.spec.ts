@@ -127,6 +127,24 @@ test("pendant un enregistrement, les actions de suppression sont indisponibles",
   await expect(removeSession).toBeEnabled();
 });
 
+test("Échap annule la suppression au clavier et rend le focus au bouton d'origine", async ({ page }) => {
+  await openStoredMeeting(page);
+  const before = await storedSessions(page);
+  for (const id of ["delete-audio", "delete-session"]) {
+    const origin = page.locator("#" + id);
+    await origin.press("Enter");
+    await expect(page.locator("#delete-confirm-title")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#delete-yes")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#delete-confirm")).toBeHidden({ timeout: 2000 });
+    await expect(origin).toBeFocused();
+    await expect(origin).toHaveAttribute("aria-expanded", "false");
+    expect(await storedSessions(page)).toEqual(before);
+    expect(await storedSliceCount(page)).toBe(1);
+  }
+});
+
 test("supprimer une séance demande confirmation, puis la retire de la liste et du stockage", async ({ page }) => {
   // Arrange
   await openStoredMeeting(page);

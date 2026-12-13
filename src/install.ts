@@ -68,10 +68,10 @@ export function installGuideEnabled(devHost: boolean, search: string): boolean {
   return new URLSearchParams(search).get("installation") === "1";
 }
 
-/** Issue #19 : le message de l'app prête. « Hors connexion » exige deux preuves distinctes : la page est servie par
- * le service worker (l'app se rouvrira sans réseau) et le modèle est resté sur l'appareil (null : état illisible,
+/** Issue #19 : le message de l'app prête. « Hors connexion » exige deux preuves distinctes : le service worker
+ * a vérifié la présence des fichiers de l'app et le modèle est resté sur l'appareil (null : état illisible,
  * qui ne prouve rien). Un modèle non conservé sert cette séance, mais il faudra le retélécharger. */
-export function readyStatus(controlled: boolean, modelKept: boolean | null): string {
+export function readyStatus(cacheReady: boolean, modelKept: boolean | null): string {
   if (modelKept === false) return "Prête pour cette séance. Connexion nécessaire au prochain démarrage.";
-  return controlled && modelKept ? "Prête, hors connexion." : "Prête.";
+  return cacheReady && modelKept ? "Prête, hors connexion." : "Prête.";
 }

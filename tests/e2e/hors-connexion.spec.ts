@@ -13,6 +13,48 @@ test.afterEach(async ({ request }) => {
   await publishAppVersion(request, "");
 });
 
+test("après la perte de la page en cache, la réouverture avec réseau rétablit le démarrage hors connexion", async ({ page, context, request }) => {
+  await openReady(page, PLAIN);
+  const [installed] = await appCaches(page);
+  const lost = ["index.html", "diagnostic.html"];
+  const missing = await page.evaluate(async ({ installed, lost }) => {
+    const cache = await caches.open(installed);
+    return Promise.all(lost.map((path) => cache.delete(new URL(path, location.href))));
+  }, { installed, lost });
+  expect(missing).toEqual([true, true]);
+  const before = (await serverJournal(request)).length;
+
+  await page.reload();
+  await expectReady(page);
+  const restored = await page.evaluate(async ({ installed, lost }) => {
+    const cache = await caches.open(installed);
+    return Promise.all(lost.map(async (path) => Boolean(await cache.match(new URL(path, location.href)))));
+  }, { installed, lost });
+  expect(restored).toEqual([true, true]);
+  await expect(page.locator("#status")).toHaveText("Prête, hors connexion.");
+  const served = (await serverJournal(request)).slice(before);
+  expect(served.filter(({ path }) => path.includes("/models/"))).toEqual([]);
+  await context.setOffline(true);
+  await page.reload();
+  await expectReady(page);
+  await expect(page.locator("#status")).toHaveText("Prête, hors connexion.");
+});
+
+test("un cache incomplet impossible à réparer ne promet pas le hors connexion", async ({ page, context }) => {
+  await openReady(page, PLAIN);
+  const [installed] = await appCaches(page);
+  expect(await page.evaluate(async (name) => (await caches.open(name)).delete(new URL("diagnostic.html", location.href)), installed)).toBe(true);
+  // La page principale est intacte, mais le réseau ne peut plus fournir le diagnostic.
+  await context.setOffline(true);
+  await page.reload();
+  await expectReady(page);
+  await expect(page.locator("#status")).toHaveText("Prête.", { timeout: 2000 });
+  await expect(page.locator("#record")).toBeEnabled();
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.locator("#status")).toHaveText("Prête, hors connexion.");
+});
+
 test("après un premier chargement, réseau coupé, l'app s'ouvre et transcrit le faux micro", async ({ page, context, request }, testInfo) => {
   // Arrange : un premier chargement avec réseau, puis plus de réseau
   await openReady(page, PLAIN);
