@@ -1,0 +1,3 @@
+12-13 17:04:15.348  4734  4734 I cr_org.chromium.chrome.browser.app.tab_activity_glue.TabReparentingController: #prepareTabsForReparenting, num tabs awaiting reparenting: 1, num tabs still loading: 0
+12-13 17:04:15.349  4734  4734 I ActivityThread: Schedule relaunch activity: org.chromium.chrome.browser.webapps.WebappActivity
+12-13 17:04:15.349  4734  4734 I cr_MultiInstance: Tracing recreate().

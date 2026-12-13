@@ -1,0 +1,81 @@
+{
+  "activation_ms": 1797177855315,
+  "pid_avant": 4734,
+  "pid_apres": 4734,
+  "activite": "WebappActivity",
+  "economiseur": "ON",
+  "releves": [
+    {
+      "etape": "avant",
+      "origine": 1797177808439.74,
+      "navigation": "navigate",
+      "standalone": true,
+      "morceaux": [
+        {
+          "etat": "recording",
+          "secondes": 25.1733125
+        }
+      ]
+    },
+    {
+      "etape": "apres",
+      "origine": 1797177855589,
+      "navigation": "reload",
+      "standalone": true,
+      "morceaux": [
+        {
+          "etat": "interrupted",
+          "secondes": 27.520000000000003
+        }
+      ]
+    },
+    {
+      "etape": "suite",
+      "origine": 1797177855589,
+      "navigation": "reload",
+      "standalone": true,
+      "morceaux": [
+        {
+          "etat": "interrupted",
+          "secondes": 27.520000000000003
+        },
+        {
+          "etat": "recording",
+          "secondes": 5.034625
+        }
+      ]
+    },
+    {
+      "etape": "fin",
+      "origine": 1797177855589,
+      "navigation": "reload",
+      "standalone": true,
+      "morceaux": [
+        {
+          "etat": "interrupted",
+          "secondes": 27.520000000000003
+        },
+        {
+          "etat": "done",
+          "secondes": 21.674625000000002
+        }
+      ]
+    },
+    {
+      "etape": "extinction",
+      "origine": 1797177907691.5,
+      "navigation": "reload",
+      "standalone": true,
+      "morceaux": [
+        {
+          "etat": "interrupted",
+          "secondes": 27.520000000000003
+        },
+        {
+          "etat": "done",
+          "secondes": 21.674625000000002
+        }
+      ]
+    }
+  ]
+}
