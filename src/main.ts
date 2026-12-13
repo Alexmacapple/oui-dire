@@ -8,17 +8,18 @@ import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } fro
 import { IMPORT_AUDIO_DELETED, importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
 import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
-import { detectPlatform, installGuide, installGuideEnabled, readyStatus, startScreen, tabUsed } from "./install.ts";
+import { detectPlatform, installGuide, installGuideEnabled, modelWasReady, rememberModel, readyStatus, startScreen, tabUsed } from "./install.ts";
 import { ensureIsolation, offlineCacheReady } from "./isolation.ts";
 import { chooseLanguage, chosenLanguage, LANGUAGES, languageName } from "./languages.ts";
-import { BusyError, MicrophoneError, Recording, recordingInProgress, ScreenHold, StaleSessionError, stopOutcome } from "./recorder.ts";
+import { BusyError, MicrophoneError, Recording, ScreenHold, StaleSessionError, stopOutcome } from "./recorder.ts";
 import type { RecordingView, StopProgress } from "./recorder.ts";
-import { audioBytes, backlogSeconds, resumeOffer, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
+import { backlogSeconds, resumeOffer, resumeRefusal, sessionBlocks, sessionBytes, sessionExcerpt, sessionSeconds, sessionSpeakers, sessionState, speakerName, speakerSamples, speakerSampleText, speakersControls } from "./sessions.ts";
 import type { Session } from "./sessions.ts";
 import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.ts";
 import { hideSpeakers, identifySpeakers, renameSpeaker, showSpeakers } from "./speakers.ts";
 import type { SpeakersStep } from "./speakers.ts";
-import { deleteAudio, deleteSession, getSession, listSessions } from "./store.ts";
+import { createManagement } from "./management.ts";
+import { getSession, listSessions } from "./store.ts";
 import { element, span } from "./dom.ts";
 import { createPlayer } from "./player.ts";
 import { loadModel, modelStatus } from "./transcription.ts";
@@ -58,8 +59,6 @@ const HINT_LOADING = "Disponible dès que le modèle est chargé.";
 const HINT_DOWNLOADING = "Disponible dès la fin du téléchargement.";
 const HINT_NO_MODEL = "Indisponible : le modèle n'est pas sur ce téléphone. Les séances restent lisibles.";
 const HINT_MODEL_FAILED = "Indisponible : le modèle n'a pas pu être chargé. Les séances restent lisibles.";
-/** posé une fois le modèle chargé : s'il manque ensuite, c'est que le navigateur l'a effacé */
-const MODEL_READY_KEY = "oui-dire:modele-pret";
 const HINT_READY = "Rien ne quitte ce téléphone.";
 /** En dessous, un retard de transcription est le fonctionnement normal : on ne l'affiche pas. */
 const LAG_SHOWN_FROM_SECONDS = 5;
@@ -206,8 +205,9 @@ function sessionItem(session: Session): HTMLLIElement {
   }
   const body = document.createElement("span");
   const empty = session.pieces.some((piece) => piece.backup) ? "Copie de secours à écouter." : "Aucune parole transcrite.";
-  const excerpt = span("session-excerpt", sessionExcerpt(session) || (backlogSeconds(session) > 0 ? "Transcription à faire ou en cours." : empty));
-  excerpt.lang = session.language;
+  const text = sessionExcerpt(session);
+  const excerpt = span("session-excerpt", text || (backlogSeconds(session) > 0 ? "Transcription à faire ou en cours." : empty));
+  excerpt.lang = text ? session.language : "fr";
   body.append(meta, excerpt);
   link.append(block, body);
   item.append(link);
@@ -267,7 +267,7 @@ async function refreshResumeOffer(): Promise<void> {
   try {
     renderResumeOffer((await listSessions()).sessions);
   } catch {
-    // le stockage illisible a déjà été signalé par le rendu de l'accueil ; le bloc garde son état
+    if (shown === "home") showFailure("Impossible de vérifier la reprise. Rechargez la page pour réessayer.");
   }
 }
 
@@ -315,7 +315,7 @@ async function importChosenFile(file: File, sourceLanguage?: string): Promise<vo
       : `L'import de « ${file.name} » a échoué : ${(error as Error).message}`);
     // audio supprimé pendant l'import (#26) : la séance existe encore, sans audio ni texte ; elle n'est pas ouverte
     // (rien à transcrire), l'accueil reste affiché avec l'alerte et sa liste est relue pour qu'on la voie et la supprime
-    if ((error as Error | null)?.message === IMPORT_AUDIO_DELETED && shown === "home") void renderHome(false).catch(() => {});
+    if ((error as Error | null)?.message === IMPORT_AUDIO_DELETED && shown === "home") void renderHome(false).catch(() => showFailure("L’audio a été supprimé. Rechargez la page pour actualiser les séances."));
   } finally {
     importing = false;
     importButton.disabled = false;
@@ -480,7 +480,7 @@ element("speakers-on").addEventListener("click", async () => {
       status.textContent = count > 1 ? `${count} voix distinguées.` : "Une seule voix distinguée.";
       // le bouton touché a disparu ou s'est désactivé pendant le calcul : le focus ne doit pas se perdre
       if (hadFocus && (document.activeElement === on || document.activeElement === document.body)) refocusSpeakers();
-      await renderManage(labelled);
+      await management.render(labelled);
     } else if (shownSession) {
       renderSpeakers(shownSession); // une autre séance est affichée : elle se redessine sans la barre de celle-ci
     }
@@ -499,7 +499,7 @@ element("speakers-off").addEventListener("click", async () => {
   const off = element("speakers-off");
   const hadFocus = document.activeElement === off;
   const plain = await savedOrNull(hideSpeakers(shownSession.id));
-  if (!plain) return;
+  if (!plain || !onSessionRoute(plain.id)) return;
   shownSession = plain;
   renderSessionText(plain);
   renderSpeakers(plain);
@@ -512,7 +512,7 @@ element("speakers-show").addEventListener("click", async () => {
   const show = element("speakers-show");
   const hadFocus = document.activeElement === show;
   const labelled = await savedOrNull(showSpeakers(shownSession.id));
-  if (!labelled) return;
+  if (!labelled || !onSessionRoute(labelled.id)) return;
   shownSession = labelled;
   renderSessionText(labelled);
   renderSpeakers(labelled);
@@ -520,8 +520,14 @@ element("speakers-show").addEventListener("click", async () => {
   if (hadFocus) refocusSpeakers();
 });
 
+function onSessionRoute(id: string): boolean {
+  const route = parseRoute();
+  return !recording && route.view === "session" && route.id === id;
+}
+
 async function renderSession(id: string, focus: boolean): Promise<void> {
   const session = await getSession(id);
+  if (!onSessionRoute(id)) return;
   if (!session) {
     // gardé pour le rendu de l'accueil : le changement d'ancre efface l'alerte affichée
     stopFailure = "Cette séance n'existe pas, ou plus, sur ce téléphone.";
@@ -529,6 +535,7 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
     return;
   }
   await markInterrupted([session]);
+  if (!onSessionRoute(id)) return;
   const sameSession = shownSession?.id === session.id;
   shownSession = session;
   const date = dateParts(session.createdAt);
@@ -578,19 +585,24 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("after-stop-text").textContent = proposal?.message ?? "";
 
   element("speakers-status").textContent = "";
+  if (!onSessionRoute(id)) return;
   renderSpeakers(session);
-  await renderManage(session, !focus && sameSession);
+  await management.render(session, !focus && sameSession);
+  if (!onSessionRoute(id)) return;
   show("session", `Séance du ${fullDate(session.createdAt)}`, focus);
   if (proposal) element(proposal.action).focus(); // l'action proposée est sous le doigt et sous le focus
 }
 
 async function copySession(): Promise<void> {
   if (!shownSession) return;
+  const id = shownSession.id;
   const feedback = element("session-feedback");
   try {
     await copyText(plainText(shownSession, speakersEnabled));
+    if (!onSessionRoute(id)) return;
     feedback.textContent = "Texte copié.";
   } catch (error) {
+    if (!onSessionRoute(id)) return;
     feedback.textContent = "";
     showFailure(`La copie a échoué : ${(error as Error).message}`);
   }
@@ -598,11 +610,14 @@ async function copySession(): Promise<void> {
 
 async function shareSession(): Promise<void> {
   if (!shownSession) return;
+  const id = shownSession.id;
   const feedback = element("session-feedback");
   try {
     const outcome = await shareText(shareTitle(shownSession), plainText(shownSession, speakersEnabled));
+    if (!onSessionRoute(id)) return;
     feedback.textContent = outcome === "copied" ? "Le partage n'est pas disponible ici : le texte a été copié à la place." : outcome === "shared" ? "Texte partagé." : "";
   } catch (error) {
+    if (!onSessionRoute(id)) return;
     feedback.textContent = "";
     showFailure(`Le partage a échoué : ${(error as Error).message}`);
   }
@@ -610,103 +625,22 @@ async function shareSession(): Promise<void> {
 
 // --- Espace et suppression ---
 
-type Deletion = "audio" | "session";
-let pendingDeletion: Deletion | null = null;
-
-function closeDeletion(): void {
-  pendingDeletion = null;
-  element("delete-confirm").hidden = true;
-  element("delete-audio").setAttribute("aria-expanded", "false");
-  element("delete-session").setAttribute("aria-expanded", "false");
-}
-
-/** L'avertissement de la confirmation : l'audio qui reste à transcrire serait perdu avec l'audio supprimé. */
-function renderDeletionWarning(session: Session, kind: Deletion): void {
-  const late = Math.round(backlogSeconds(session));
-  const warning = element("delete-warning");
-  warning.hidden = !(kind === "audio" && late > 0);
-  warning.textContent = `Attention : ${spokenDuration(late)} d'audio ne sont pas encore transcrites. Sans cet audio, leur texte ne pourra plus être obtenu.`;
-}
-
-/**
- * Aucune suppression pendant un enregistrement, où qu'il tourne : dans cet onglet ou dans un autre.
- * keepDeletion : un rendu de la même séance qui ne vient pas de l'utilisateur (fin d'un rattrapage) laisse ouverte la
- * confirmation en cours, et le focus dessus, en mettant son avertissement à jour (r1-z03-006).
- */
-async function renderManage(session: Session, keepDeletion = false): Promise<void> {
-  if (keepDeletion && pendingDeletion) renderDeletionWarning(session, pendingDeletion);
-  else closeDeletion();
-  const audio = audioBytes(session);
-  element("session-space").textContent = audio > 0
-    ? `Cette séance occupe ${space(sessionBytes(session))}, dont ${space(audio)} d'audio.`
-    : `Cette séance occupe ${space(sessionBytes(session))}. Son audio ${session.pieces.some((piece) => piece.audioDeleted) ? "a été supprimé" : "n'a pas été conservé"} : il ne peut pas être réécouté.`;
-  const locked = await recordingInProgress();
-  element("manage-locked").hidden = !locked;
-  element<HTMLButtonElement>("delete-audio").hidden = audio === 0;
-  element<HTMLButtonElement>("delete-audio").disabled = locked;
-  element<HTMLButtonElement>("delete-session").disabled = locked;
-  if (locked) closeDeletion();
-}
-
-async function askDeletion(kind: Deletion): Promise<void> {
-  const session = shownSession && (await getSession(shownSession.id));
-  if (!session) return;
-  if (await recordingInProgress()) {
-    await renderManage(session); // un enregistrement a démarré depuis l'affichage : les actions se ferment
-    return;
-  }
-  pendingDeletion = kind;
-  const title = element("delete-confirm-title");
-  title.textContent = kind === "audio"
-    ? "Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible."
-    : "Supprimer cette séance, son texte et son audio ? Rien ne permettra de les retrouver.";
-  if (session.pieces.some((piece) => piece.backup)) title.textContent += " La copie de secours sera aussi supprimée.";
-  renderDeletionWarning(session, kind);
-  element("delete-confirm").hidden = false;
-  element("delete-audio").setAttribute("aria-expanded", String(kind === "audio"));
-  element("delete-session").setAttribute("aria-expanded", String(kind === "session"));
-  title.focus();
-}
-
-async function confirmDeletion(): Promise<void> {
-  const kind = pendingDeletion;
-  const session = shownSession;
-  if (!kind || !session) return;
-  pendingDeletion = null; // un second appui sur « Oui, supprimer » ne lance pas une seconde suppression
-  try {
-    if (await recordingInProgress()) {
-      await renderManage(session);
-      return;
-    }
+const management = createManagement({
+  current: () => shownSession && onSessionRoute(shownSession.id) ? shownSession.id : undefined,
+  failure: showFailure,
+  async removed(id, kind) {
+    catchUpFailed.delete(id);
+    caughtUpElsewhere.delete(id);
     if (kind === "audio") {
-      await deleteAudio(session.id);
       announce("Audio supprimé. Le texte est gardé.");
-      await renderSession(session.id, false);
-      element("manage-title").scrollIntoView({ block: "nearest" });
+      await renderSession(id, false);
+      if (onSessionRoute(id)) element("manage-title").scrollIntoView({ block: "nearest" });
     } else {
-      await deleteSession(session.id);
       shownSession = null;
       announce("Séance supprimée.");
       navigate("#");
     }
-  } catch (error) {
-    pendingDeletion = kind; // la confirmation reste ouverte : un nouvel essai reste possible
-    showFailure(`La suppression a échoué : ${(error as Error).message}`);
-  }
-}
-
-element("delete-audio").addEventListener("click", () => void askDeletion("audio"));
-element("delete-session").addEventListener("click", () => void askDeletion("session"));
-element("delete-yes").addEventListener("click", () => void confirmDeletion());
-function cancelDeletion(): void {
-  if (!pendingDeletion) return;
-  const origin = element(pendingDeletion === "audio" ? "delete-audio" : "delete-session");
-  closeDeletion();
-  origin.focus();
-}
-element("delete-no").addEventListener("click", cancelDeletion);
-element("delete-confirm").addEventListener("keydown", (event) => {
-  if (event.key === "Escape") cancelDeletion();
+  },
 });
 
 element("copy").addEventListener("click", () => void copySession());
@@ -952,6 +886,12 @@ function microphoneAdvice(error: MicrophoneError): { message: string; steps: str
   const cause = (error.cause as Error | undefined)?.name;
   if (cause === "NotAllowedError" || cause === "SecurityError") {
     const message = "L'accès au micro a été refusé : sans lui, l'app ne peut rien enregistrer. Pour l'autoriser\u00a0:";
+    if (platform !== "ios") {
+      const settings = platform === "android" && standalone()
+        ? "Ouvrez les paramètres Android, puis les autorisations de l’application."
+        : "Ouvrez les autorisations de ce site dans le navigateur.";
+      return { message, steps: [settings, "Autorisez l’accès au micro.", AGAIN] };
+    }
     // l'app ajoutée à l'écran d'accueil n'a pas de barre d'adresse : le réglage passe par celui de l'iPhone
     const steps = standalone()
       ? ["Ouvrez les Réglages de l'iPhone.", "Touchez Apps, puis Safari, puis Micro.", "Choisissez «\u00a0Autoriser\u00a0».", AGAIN]
@@ -986,7 +926,11 @@ async function startRecording(resumed?: Session): Promise<void> {
     else if (error instanceof StaleSessionError) {
       // la vue affichée était périmée : relire la séance, pour que l'écran (et « Reprendre ») dise où elle en est,
       // et dire la vraie raison du refus : changée ailleurs, ou de l'audio encore à transcrire (T-03)
-      showFailure(resumeRefusal(resumed ? await getSession(resumed.id).catch(() => null) : null));
+      try {
+        showFailure(resumeRefusal(resumed ? await getSession(resumed.id) : null));
+      } catch {
+        showFailure("La séance n’a pas pu être relue. Rechargez la page pour réessayer.");
+      }
       if (shown === "session" || shown === "home") void renderRoute(false);
     }
     else showFailure(`L'enregistrement n'a pas pu démarrer : ${(error as Error).message}`);
@@ -998,6 +942,7 @@ async function startRecording(resumed?: Session): Promise<void> {
   element("recording-title").textContent = `Séance du ${fullDate(session.createdAt)}, ${hour(session.createdAt)}`;
   element("transcript").lang = session.language;
   element("catch-up").hidden = true;
+  management.close();
   show("recording", "Enregistrement en cours", true);
   // les alertes déjà affichées pendant le démarrage n'ont pas été annoncées (recording valait encore null) : les dire ici
   const warnings = [wakeWarning.hidden ? "" : WAKE_WARNING, mutedWarning.hidden ? "" : MICROPHONE_MUTED].filter(Boolean);
@@ -1112,6 +1057,7 @@ async function renderRoute(focus: boolean): Promise<void> {
 }
 
 window.addEventListener("hashchange", () => {
+  management.close();
   if (!recording) failure.hidden = true;
   const route = parseRoute();
   if (route.view !== "session" || route.id !== justStopped) justStopped = null; // la proposition ne vaut qu'à l'arrêt
@@ -1137,7 +1083,7 @@ async function boot(): Promise<void> {
   const { missingBytes, totalBytes } = await modelStatus().catch(() => ({ missingBytes: 0, totalBytes: 0 }));
   firstLaunch = missingBytes > 0;
   if (firstLaunch) {
-    const hadModel = localStorage.getItem(MODEL_READY_KEY) !== null || (await listSessions().catch(() => ({ sessions: [] }))).sessions.length > 0;
+    const hadModel = modelWasReady() || (await listSessions().catch(() => ({ sessions: [] }))).sessions.length > 0;
     element("first-cleared").hidden = !hadModel;
     element("first-size").textContent = `${megabytes(missingBytes)} Mo`;
     element<HTMLProgressElement>("download").max = totalBytes;
@@ -1147,7 +1093,7 @@ async function boot(): Promise<void> {
   let used = false;
   if (guideEnabled) {
     const listed = await listSessions().catch(() => null); // base illisible : ne rien bloquer
-    used = listed === null || tabUsed({ sessions: listed.sessions.length, missingBytes, totalBytes, modelWasReady: localStorage.getItem(MODEL_READY_KEY) !== null });
+    used = tabUsed({ sessions: listed?.sessions.length ?? 0, missingBytes, totalBytes, modelWasReady: modelWasReady() });
   }
   const start = startScreen({ platform, installed: standalone(), tabUsed: used, guideEnabled });
   desktopNote = start.desktopNote;
@@ -1196,7 +1142,7 @@ async function boot(): Promise<void> {
     retry.hidden = false;
     // Le modèle manque (effacé, jamais conservé) et le réseau fait défaut : les séances déjà enregistrées sont
     // intactes et doivent rester lisibles, copiables, partageables. Sans séance, l'écran de premier lancement reste.
-    if (firstLaunch && (await listSessions().catch(() => ({ sessions: [] }))).sessions.length > 0) {
+    if (firstLaunch && (await listSessions().then(({ sessions }) => sessions.length > 0, () => true))) {
       firstLaunch = false;
       await renderRoute(true); // l'accueil, l'alerte et « Réessayer » ; le bouton d'enregistrement reste désactivé
     } else if (!firstLaunch) {
@@ -1211,7 +1157,7 @@ async function boot(): Promise<void> {
     return;
   }
   await awake?.stop();
-  localStorage.setItem(MODEL_READY_KEY, "1");
+  rememberModel();
   // le modèle a servi, mais est-il resté sur l'appareil ? Sinon il faudra le retélécharger : le dire (null : illisible)
   const modelKept = await modelStatus().then(({ missingBytes }) => missingBytes === 0, () => null);
   element("model-notice").hidden = modelKept !== false;
@@ -1230,9 +1176,9 @@ async function boot(): Promise<void> {
   });
   // poignée de mise au point et de test : le moteur chargé, exposé seulement sur le poste de développement
   if (devHost) Object.assign(globalThis, { ouiDire: { speech } });
-  status.textContent = readyStatus(modelKept === true && await offlineCacheReady(), modelKept);
   record.disabled = false;
   importButton.disabled = false;
+  status.textContent = readyStatus(modelKept === true && await offlineCacheReady(), modelKept);
   if (!recording) dockHint.textContent = HINT_READY;
   if (shown === "session") await renderRoute(false); // la reprise et le rattrapage attendaient le moteur
   else if (shown === "home") await refreshResumeOffer(); // la reprise proposée à l'accueil aussi (#28)

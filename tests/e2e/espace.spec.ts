@@ -1,7 +1,7 @@
 // Ticket #10 : espace occupé, suppression de l'audio ou de la séance, stockage persistant.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, ISOLATED, openReady, putStoredSession, putStoredSlice, setStoragePersistence, startRecording, stopRecording, storedSessions, storedSliceCount, useFakeMic } from "../support/app.ts";
+import { dictate, expectReady, ISOLATED, openReady, putStoredSession, putStoredSlice, setStoragePersistence, startRecording, stopRecording, storedAudioSeconds, storedSessions, storedSliceCount, useFakeMic } from "../support/app.ts";
 
 const at = (hours: number, minutes: number) => new Date(2026, 11, 9, hours, minutes).getTime();
 
@@ -117,7 +117,7 @@ test("pendant un enregistrement, les actions de suppression sont indisponibles",
   await expect(removeAudio).toBeDisabled();
   await expect(removeSession).toBeDisabled();
   expect((await storedSessions(page)).map((session) => session.id)).toContain("reunion");
-  expect(await storedSliceCount(page)).toBeGreaterThanOrEqual(1);
+  expect(await storedAudioSeconds(page, "reunion")).toBe(60);
 
   // l'enregistrement arrêté, elles reviennent
   await stopRecording(recorder);
@@ -133,6 +133,7 @@ test("Échap annule la suppression au clavier et rend le focus au bouton d'origi
   for (const id of ["delete-audio", "delete-session"]) {
     const origin = page.locator("#" + id);
     await origin.press("Enter");
+    await expect(origin).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#delete-confirm-title")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.locator("#delete-yes")).toBeFocused();
@@ -214,4 +215,119 @@ test("un texte reporté après coup dans une séance ne défait pas une suppress
   expect(outcome.afterSession).toBeNull();
   expect(await storedSessions(page)).toHaveLength(0);
   expect(await storedSliceCount(page)).toBe(0);
+});
+
+/** Retarder une seule consultation ou acquisition, sans changer le résultat des suivantes. */
+async function delayLock(page: Page): Promise<(fail?: boolean) => Promise<void>> {
+  await page.evaluate(() => {
+    const locks = navigator.locks;
+    const { query, request } = locks;
+    const defer: ProxyHandler<typeof request | typeof query> = {
+      apply(target, receiver, args) {
+        Object.assign(locks, { query, request });
+        return new Promise((resolve, reject) => {
+          Object.assign(window, {
+            releaseQuery: (fail: boolean) => fail
+              ? reject(new Error("Consultation indisponible"))
+              : resolve(Reflect.apply(target, receiver, args)),
+          });
+        });
+      },
+    };
+    Object.assign(locks, { request: new Proxy(request, defer), query: new Proxy(query, defer) });
+  });
+  return async (fail = false) => {
+    await page.waitForFunction(() => "releaseQuery" in window);
+    await page.evaluate(async (reject) => {
+      Reflect.get(window, "releaseQuery")(reject);
+      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    }, fail);
+  };
+}
+
+for (const fail of [true, false]) {
+  test(`une ancienne confirmation ne change pas la suppression de l’audio après ${fail ? "échec" : "réponse"} du verrou`, async ({ page }) => {
+    await openStoredMeeting(page);
+    await page.locator("#delete-session").click();
+    await expect(page.locator("#delete-confirm-title")).toBeFocused();
+    const release = await delayLock(page);
+    await page.locator("#delete-yes").click();
+    await page.waitForFunction(() => "releaseQuery" in window);
+    await page.locator("#delete-audio").click();
+    await expect(page.locator("#delete-confirm-title")).toContainText("Le texte est gardé");
+    await release(fail);
+    await expect(page.locator("#delete-confirm")).toBeVisible({ timeout: 2000 });
+    await page.locator("#delete-yes").click({ timeout: 2000 });
+    await expect.poll(() => storedSliceCount(page)).toBe(0);
+    expect((await storedSessions(page)).map((item) => item.id)).toEqual(["reunion"]);
+    await page.reload();
+    await expect(page.locator("#session-text")).toContainText("Bonjour à tous.");
+  });
+}
+
+test("une fiche chargée en retard ne masque pas la prise ni le bouton d’arrêt", async ({ page }) => {
+  await openReady(page, ISOLATED);
+  await putStoredSession(page, storedMeeting());
+  await page.reload();
+  await expectReady(page);
+  await useFakeMic(page, "fr-courte.wav");
+  const release = await delayLock(page);
+  await page.locator('#sessions a[href="#seance/reunion"]').click();
+  await page.waitForFunction(() => "releaseQuery" in window);
+  await startRecording(page);
+  await release();
+  await expect(page.locator("#stop")).toBeVisible({ timeout: 2000 });
+  await stopRecording(page);
+  expect(await storedSessions(page)).toHaveLength(2);
+});
+
+test("une demande différée ne cible jamais la séance ouverte entre-temps", async ({ page }) => {
+  await openStoredMeeting(page);
+  await putStoredSession(page, { ...storedMeeting(), id: "suivante", createdAt: at(17, 15) });
+  const release = await delayLock(page);
+  await page.locator("#delete-session").click();
+  await page.waitForFunction(() => "releaseQuery" in window);
+  await page.getByRole("link", { name: "Séances" }).click();
+  await page.locator('#sessions a[href="#seance/suivante"]').click();
+  await expect(page.locator("#session-start")).toHaveText(/17.*15/);
+  await release();
+  await expect(page.locator("#delete-confirm")).toBeHidden();
+  expect(await storedSessions(page)).toHaveLength(2);
+  await page.locator("#delete-session").click();
+  await page.locator("#delete-yes").click();
+  await expect(page.locator("#view-home")).toBeVisible();
+  expect((await storedSessions(page)).map(({ id }) => id)).toEqual(["reunion"]);
+});
+
+test("une suppression conserve le verrou de prise pendant la transaction", async ({ page }) => {
+  await openStoredMeeting(page);
+  await page.evaluate(() => {
+    const remove = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete = function (key) {
+      if (this.name === "slices") {
+        Object.assign(window, { locksAtDeletion: navigator.locks.query() });
+      }
+      return remove.call(this, key);
+    };
+  });
+  await page.locator("#delete-audio").click();
+  await page.locator("#delete-yes").click();
+  await expect.poll(() => storedSliceCount(page)).toBe(0);
+  const locks = await page.evaluate(async () => await Reflect.get(window, "locksAtDeletion"));
+  expect(locks.held).toEqual(expect.arrayContaining([expect.objectContaining({ name: "oui-dire:enregistrement" })]));
+  await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(0);
+});
+
+test("une erreur de vérification laisse la suppression réessayable", async ({ page }) => {
+  await openStoredMeeting(page);
+  const release = await delayLock(page);
+  await page.locator("#delete-audio").click();
+  await release(true);
+  await expect(page.locator("#failure")).toContainText("Consultation indisponible");
+  await expect(page.locator("#delete-confirm")).toBeHidden();
+  expect(await storedSliceCount(page)).toBe(1);
+  await page.locator("#delete-audio").click();
+  await page.locator("#delete-yes").click();
+  await expect.poll(() => storedSliceCount(page)).toBe(0);
+  expect(await storedSessions(page)).toHaveLength(1);
 });

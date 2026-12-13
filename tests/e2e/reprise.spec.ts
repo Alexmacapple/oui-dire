@@ -1,7 +1,7 @@
 // Ticket #8 : coupure en cours d'enregistrement, rattrapage de l'arriéré, reprise dans la même séance.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectReady, fakeMicDone, ISOLATED, MAX_WER, openReady, PLAIN, references, slowEngine, startRecording, stopRecording, storedSessions, storedSliceCount, useFakeMic } from "../support/app.ts";
+import { dictate, expectReady, fakeMicDone, ISOLATED, MAX_WER, openReady, PLAIN, references, slowEngine, startRecording, stopRecording, storedAudioSeconds, storedSessions, storedSliceCount, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const ONE_VOICE = "fr-une-voix.wav";
@@ -18,7 +18,8 @@ async function recordThenCrash(page: Page, file: string): Promise<{ heard: numbe
   await startRecording(page);
   await fakeMicDone(page);
   await expect.poll(() => storedText(page), { timeout: 30_000, message: "le texte dicté doit atteindre le stockage" }).toMatch(/\p{L}{3,}.*[.!?]$/u);
-  await page.waitForTimeout(6_000); // au moins une tranche de plus : la dernière phrase est validée
+  const written = await storedSliceCount(page);
+  await expect.poll(() => storedSliceCount(page)).toBeGreaterThan(written);
   const heard = await clockSeconds(page);
   const savedText = await storedText(page);
   await page.reload(); // coupure : ni arrêt, ni fin de transcription
@@ -132,7 +133,7 @@ test("hors connexion, une prise coupée puis reprise conserve ses deux morceaux 
   const slices = await storedSliceCount(page);
   expect(slices).toBeGreaterThan(0);
 
-  await useFakeMic(page, SHORT);
+  await useFakeMic(page, ONE_VOICE);
   await page.locator("#resume-offer-button").click();
   await fakeMicDone(page);
   await stopRecording(page);
@@ -144,10 +145,14 @@ test("hors connexion, une prise coupée puis reprise conserve ses deux morceaux 
   expect(sessions[0].id).toBe(cut.id);
   expect(sessions[0].pieces).toEqual(finished.pieces);
   expect(sessions[0].pieces.map((piece) => piece.state)).toEqual(["interrupted", "done"]);
-  expect(await storedSliceCount(page)).toBeGreaterThan(slices);
-  for (const piece of sessions[0].pieces) {
+  const pieces = sessions[0].pieces;
+  expect(pieces[0].slices).toBe(slices);
+  expect(pieces[1].slices).toBeGreaterThan(0);
+  expect(await storedSliceCount(page)).toBe(pieces[0].slices + pieces[1].slices);
+  expect(await storedAudioSeconds(page, cut.id)).toBeCloseTo(pieces[0].savedSeconds + pieces[1].savedSeconds, 2);
+  for (const [index, piece] of pieces.entries()) {
     const text = piece.segments.map((segment) => segment.text).join(" ");
-    expect(wer(references[SHORT].text, text)).toBeLessThanOrEqual(MAX_WER);
+    expect(wer(references[index === 0 ? SHORT : ONE_VOICE].text, text)).toBeLessThanOrEqual(MAX_WER);
   }
 });
 
@@ -156,6 +161,7 @@ test("#28 : après une coupure, l'accueil propose de reprendre en un geste, dans
   // rechargée s'ouvre sur l'accueil
   await openReady(page, ISOLATED);
   await recordThenCrash(page, ONE_VOICE);
+  const [cut] = await storedSessions(page);
   const offer = page.locator("#resume-offer");
   await expect(offer).toBeVisible();
   await expect(page.locator("#resume-offer-text")).toHaveText(/^La séance de \d{1,2} h \d{2} a été coupée à \d{1,2} h \d{2}\. Ce qui a été enregistré est conservé\.$/);
@@ -171,6 +177,7 @@ test("#28 : après une coupure, l'accueil propose de reprendre en un geste, dans
   // Assert : la même séance a un second morceau, et l'accueil ne propose plus rien
   const stored = await storedSessions(page);
   expect(stored).toHaveLength(1);
+  expect(stored[0].id).toBe(cut.id);
   expect(stored[0].pieces.map((piece) => piece.state)).toEqual(["interrupted", "done"]);
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#sessions li")).toHaveCount(1);

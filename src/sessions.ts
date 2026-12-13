@@ -379,5 +379,11 @@ export function migrate(stored: { schema?: number }): { session: Session; migrat
     if (!step) throw new Error(`aucune migration depuis le format ${version}`);
     current = step(current as never) as { schema?: number };
   }
-  return { session: current as Session, migrated: from !== SCHEMA_VERSION };
+  // Une fiche illisible reste en base. Les autres doivent rester consultables et exportables.
+  const session = current as Session;
+  if (!Array.isArray(session.pieces) || session.pieces.some((piece) =>
+    !Array.isArray(piece?.segments) || piece.segments.some((segment) => typeof segment?.text !== "string"))) {
+    throw new Error("Les morceaux de cette séance sont illisibles.");
+  }
+  return { session, migrated: from !== SCHEMA_VERSION };
 }

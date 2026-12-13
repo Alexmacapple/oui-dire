@@ -14,12 +14,13 @@
 const VERSION = "__VERSION__";
 const INTEGRITY = "__INTEGRITY__";
 
-const CACHE_PREFIX = "oui-dire-app-";
-const CACHE = CACHE_PREFIX + VERSION;
 const SCOPE = new URL("./", self.location.href);
+const CACHE_PREFIX = "oui-dire-app-" + encodeURIComponent(SCOPE.pathname) + ":";
+const CACHE = CACHE_PREFIX + VERSION;
+const files = new Map(Object.entries(INTEGRITY).map(([path, hash]) => [new URL(path, SCOPE).href, hash]));
 // Les empreintes empêchent une publication survenue entre-temps de mélanger deux versions.
-const assets = () => Object.entries(INTEGRITY).map(([path, integrity]) =>
-  new Request(new URL(path, SCOPE), { cache: "reload", integrity }));
+const assets = () => Array.from(files, ([url, integrity]) =>
+  new Request(url, { cache: "reload", integrity }));
 
 const ISOLATION_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -57,8 +58,18 @@ self.addEventListener("message", (event) => {
 // Ne supprimer que les anciens caches de l'app : le modèle vit sous un autre nom et doit survivre aux mises à jour.
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) {
-      if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
+    // Les versions antérieures partageaient un préfixe par origine. Ne retirer un ancien
+    // cache que si ses fichiers appartiennent tous à cette installation.
+    for (const name of await caches.keys().catch(() => [])) {
+      if (name === CACHE) continue;
+      try {
+        if (name.startsWith(CACHE_PREFIX)) await caches.delete(name);
+        else if (/^oui-dire-app-[0-9a-f]{12}$/.test(name)) {
+          const keys = await (await caches.open(name)).keys();
+          if (keys.some(({ url }) => url === SCOPE.href + "index.html") &&
+              keys.every(({ url }) => url.startsWith(SCOPE.href))) await caches.delete(name);
+        }
+      } catch { /* Un nettoyage refusé ne doit pas bloquer l’activation. */ }
     }
     await self.clients.claim();
   })());
@@ -79,8 +90,13 @@ function cacheKey(url) {
 }
 
 async function respond(request, url) {
-  const cached = await (await caches.open(CACHE)).match(cacheKey(url));
-  return withIsolation(cached ?? (await fetch(request)));
+  const key = cacheKey(url);
+  const cached = await caches.open(CACHE).then((cache) => cache.match(key)).catch(() => undefined);
+  if (cached) return withIsolation(cached);
+  // Même empreinte qu’à l’installation, y compris si un déploiement a eu lieu entre-temps.
+  const integrity = files.get(key);
+  const resource = integrity ? new Request(key, { cache: "reload", integrity }) : request;
+  return withIsolation(await fetch(resource));
 }
 
 self.addEventListener("fetch", (event) => {

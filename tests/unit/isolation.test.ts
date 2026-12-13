@@ -39,9 +39,12 @@ test("un service worker silencieux ne bloque pas la prise au-delà de trois seco
   let queries = 0;
   const controller = { postMessage() { queries++; } };
   Object.defineProperty(navigator.serviceWorker, "controller", { value: controller });
-  const ready = offlineCacheReady();
-  context.mock.timers.tick(3001);
-  assert.equal(await ready, false);
+  let ready: boolean | undefined;
+  void offlineCacheReady().then((answer) => { ready = answer; });
+  context.mock.timers.tick(3000);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(ready, false);
   assert.equal(queries, 1);
 });
 

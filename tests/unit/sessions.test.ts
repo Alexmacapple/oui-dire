@@ -232,3 +232,10 @@ test("les anciennes copies restent accessibles sans promesse de finalisation", (
   assert.equal(backupWarning({ ...saved, backupState: "finalized" }), "");
   assert.equal(backupWarning({ ...saved, audioDeleted: true }), "");
 });
+
+test("une fiche au format courant avec un morceau illisible est isolée dès la lecture", () => {
+  for (const pieces of [null, [null], [{ segments: null }], [{ segments: [null] }]]) {
+    const record = { ...session(piece("done")), pieces };
+    assert.throws(() => migrate(record));
+  }
+});

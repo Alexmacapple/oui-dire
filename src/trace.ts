@@ -344,7 +344,7 @@ const delayLine = (label: string, value: Delays): string =>
  * recordingElsewhere : un onglet ou une fenêtre de l'app tient le verrou d'enregistrement (#23). Le verrou ne dit pas
  * quelle séance : la page lit la séance au journal le plus récent, et seul son dernier morceau peut être en cours.
  */
-export type ReportOptions = { compact?: boolean; recordingElsewhere?: boolean };
+export type ReportOptions = { compact?: boolean; recordingElsewhere?: boolean | null };
 
 const MUTED_UNMEASURED = "Journal d'une version qui ne mesure pas l'audio muet : une absence où le système a livré du silence (micro rendu muet par Android) y passe pour captée ; compter les repères";
 const MUTED_HINT = `Audio muet : suites d'au moins ${MUTED_RUN_SECONDS} s d'échantillons exactement nuls. C'est un indice d'un micro rendu muet par le système, pas une preuve : une entrée sans aucun bruit en produit aussi. Compter les repères avant toute conclusion`;
@@ -368,6 +368,7 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   const full = trace.find((event) => event.kind === "full");
   const killed = piece.state === "interrupted" && !summary.legacy && (!summary.truncated || !!full) && !trace.some((event) => event.kind === "stop");
   if (killed) lines.push(KILLED_LINE);
+  else if (piece.state === "recording" && options.recordingElsewhere === null) lines.push("État de l’enregistrement inconnu : le journal s’arrête à la dernière écriture.");
   else if (piece.state === "recording" && options.recordingElsewhere) lines.push(ELSEWHERE_LINE);
   else if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
   if (full) lines.push(`Journal plein à ${time(full.t)} : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont`);

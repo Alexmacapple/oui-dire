@@ -513,3 +513,10 @@ test("le journal distingue une copie incomplète, une ancienne copie et une écr
   assert.doesNotMatch(report({ backupState: "pending", state: "recording" }), /incomplète/);
   assert.doesNotMatch(report({ backupState: "finalized" }), /Ancienne|incomplète/);
 });
+
+test("un verrou illisible ne permet pas de déduire une fermeture de l’app", () => {
+  const running = piece([started(0), save(5, 5, 5, 5, 0)], [], "recording");
+  const report = piecesTraceReport([running], { recordingElsewhere: null }).join("\n");
+  assert.match(report, /État de l’enregistrement inconnu/);
+  assert.doesNotMatch(report, /arrêtée par le système|en cours d'enregistrement dans un autre onglet/);
+});

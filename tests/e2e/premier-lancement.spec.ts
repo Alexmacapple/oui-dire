@@ -111,7 +111,7 @@ test("si le navigateur a effacé le modèle après un premier usage, l'app revie
   expect(await storedSessions(page)).toHaveLength(1);
 });
 
-test("micro refusé : un message explique comment le réautoriser", async ({ page }) => {
+test("micro refusé : un message explique comment le réautoriser", async ({ page, browserName }) => {
   // Arrange : le navigateur refuse le micro
   await openReady(page, ISOLATED);
   await expect(page.locator("#sessions-empty")).toContainText("le téléphone demande l'accès au micro : il faut l'autoriser");
@@ -131,7 +131,11 @@ test("micro refusé : un message explique comment le réautoriser", async ({ pag
   // les étapes, numérotées, pour Safari (le test ne tourne pas en app ajoutée à l'écran d'accueil) ;
   // les espaces des guillemets sont insécables : comparer sans en dépendre
   const steps = (await alert.locator("ol > li").allTextContents()).map((step) => step.replaceAll("\u00a0", " "));
-  expect(steps).toEqual([
+  expect(steps).toEqual(browserName === "chromium" ? [
+    "Ouvrez les autorisations de ce site dans le navigateur.",
+    "Autorisez l’accès au micro.",
+    "Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».",
+  ] : [
     "Dans Safari, touchez le bouton à gauche de l'adresse.",
     "Touchez « Réglages du site web ».",
     "Touchez Micro, puis « Autoriser ».",
@@ -142,7 +146,7 @@ test("micro refusé : un message explique comment le réautoriser", async ({ pag
   expect(await storedSessions(page)).toHaveLength(0);
 });
 
-test("micro refusé, app ajoutée à l'écran d'accueil : les étapes passent par les Réglages de l'iPhone", async ({ page }) => {
+test("micro refusé, app installée : les étapes correspondent au téléphone", async ({ page, browserName }) => {
   // Arrange : l'app tourne hors de l'onglet de Safari (navigator.standalone, propre à iOS), et le navigateur refuse le micro
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, "standalone", { configurable: true, get: () => true });
@@ -163,7 +167,11 @@ test("micro refusé, app ajoutée à l'écran d'accueil : les étapes passent pa
   await expect(alert).toContainText("L'accès au micro a été refusé");
   await expect(alert).not.toContainText("à gauche de l'adresse");
   const steps = (await alert.locator("ol > li").allTextContents()).map((step) => step.replaceAll("\u00a0", " "));
-  expect(steps).toEqual([
+  expect(steps).toEqual(browserName === "chromium" ? [
+    "Ouvrez les paramètres Android, puis les autorisations de l’application.",
+    "Autorisez l’accès au micro.",
+    "Revenez ici et touchez de nouveau « Démarrer l'enregistrement ».",
+  ] : [
     "Ouvrez les Réglages de l'iPhone.",
     "Touchez Apps, puis Safari, puis Micro.",
     "Choisissez « Autoriser ».",
@@ -257,3 +265,20 @@ test("la page « À propos » porte les mentions de licence et l'engagement", as
   await page.getByRole("link", { name: "Séances" }).click();
   await expect(page.locator("#view-home")).toBeVisible();
 });
+
+for (const method of ["getItem", "setItem"] as const) {
+  test(`le modèle reste utilisable quand le témoin de chargement est inaccessible (${method})`, async ({ page }) => {
+    await page.addInitScript((action) => {
+      const original = Storage.prototype[action];
+      Storage.prototype[action] = function (key: string, value?: string) {
+        if (key === "oui-dire:modele-pret") throw new DOMException("Stockage indisponible", action === "getItem" ? "SecurityError" : "QuotaExceededError");
+        return Reflect.apply(original, this, [key, value]);
+      };
+    }, method);
+    await page.goto(ISOLATED);
+    await expect(page.locator("#record")).toBeEnabled({ timeout: 15000 });
+    await useFakeMic(page, "fr-courte.wav");
+    await startRecording(page);
+    await expect(page.locator("#stop")).toBeVisible();
+  });
+}

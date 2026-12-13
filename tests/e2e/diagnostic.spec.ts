@@ -191,3 +191,24 @@ test("#20 : la page de diagnostic charge le moteur sans attendre la lecture du j
   await expect(report).toHaveValue(/^Aucun enregistrement avec journal d'essai/);
   await expect(copyJournal).toBeEnabled();
 });
+
+test("une mesure en échec ne conserve pas les résultats de la précédente", async ({ page }) => {
+  await page.goto(`${ISOLATED}diagnostic.html`);
+  const run = page.getByRole("button", { name: "Lancer la mesure" });
+  await run.click();
+  await expect(page.getByRole("status")).toHaveText("Mesure terminée");
+  await expect(page.locator("#diag-text")).not.toBeEmpty();
+  await page.route("**/*.wav", (route) => route.abort());
+  await run.click();
+  await expect(page.getByRole("status")).toHaveText("La mesure a échoué");
+  for (const field of ["clip", "time", "ratio", "text"]) await expect(page.locator("#diag-" + field)).toBeEmpty();
+  await expect(page.locator("#diag-summary")).not.toHaveValue(/Texte transcrit|Temps de transcription/);
+  await expect(run).toBeEnabled();
+});
+
+test("une fiche récente illisible est distinguée d’une absence de journal", async ({ page }) => {
+  await openReady(page, ISOLATED);
+  await putStoredSession(page, { schema: 1, id: "abimee", createdAt: 123, pieces: [{ segments: null }] });
+  await page.goto(`${ISOLATED}diagnostic.html`);
+  await expect(page.locator("#trace-report")).toHaveValue(/Journal illisible/);
+});

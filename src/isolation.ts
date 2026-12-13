@@ -41,16 +41,17 @@ function controlled(registration: ServiceWorkerRegistration): Promise<boolean> {
     // Rien en cours d'installation ni d'activation : rien ne viendra (navigateur qui les bloque, ou rechargement
     // forcé : le worker déjà activé a fait son clients.claim() et ne prendra pas la main de cette page).
     const patience = worker || registration.active?.state === "activating" ? CONTROL_TIMEOUT_MS : IDLE_TIMEOUT_MS;
-    const timer = setTimeout(() => resolve(false), patience);
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const listeners = new AbortController();
+    const finish = (ready: boolean) => {
       clearTimeout(timer);
-      resolve(true);
-    }, { once: true });
+      listeners.abort();
+      resolve(ready);
+    };
+    const timer = setTimeout(() => finish(false), patience);
+    navigator.serviceWorker.addEventListener("controllerchange", () => finish(true), { signal: listeners.signal });
     worker?.addEventListener("statechange", () => {
-      if (worker.state !== "redundant") return;
-      clearTimeout(timer);
-      resolve(false);
-    });
+      if (worker.state === "redundant") finish(false);
+    }, { signal: listeners.signal });
   });
 }
 

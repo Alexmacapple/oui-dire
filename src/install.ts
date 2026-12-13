@@ -75,3 +75,21 @@ export function readyStatus(cacheReady: boolean, modelKept: boolean | null): str
   if (modelKept === false) return "Prête pour cette séance. Connexion nécessaire au prochain démarrage.";
   return cacheReady && modelKept ? "Prête, hors connexion." : "Prête.";
 }
+
+// Ce témoin facultatif aide à distinguer une première ouverture d’une éviction du modèle.
+// Les séances et le modèle disposent de leur propre stockage.
+const MODEL_READY_KEY = "oui-dire:modele-pret";
+
+export function modelWasReady(): boolean {
+  try {
+    return localStorage.getItem(MODEL_READY_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function rememberModel(): void {
+  try {
+    localStorage.setItem(MODEL_READY_KEY, "1");
+  } catch { /* Le modèle chargé reste utilisable même sans témoin. */ }
+}

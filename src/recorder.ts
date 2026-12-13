@@ -164,7 +164,7 @@ export function stopOutcome(view: Pick<RecordingView, "deleted" | "failure" | "i
 }
 
 /** Prend le verrou d'enregistrement s'il est libre. Rend de quoi le relâcher, ou null si un autre onglet le tient. */
-function holdRecordingLock(): Promise<(() => void) | null> {
+export function holdRecordingLock(): Promise<(() => void) | null> {
   if (!("locks" in navigator)) return Promise.resolve(() => {}); // navigateur sans Web Locks : pas d'exclusion
   return new Promise((resolve, reject) => {
     navigator.locks.request(RECORDING_LOCK, { ifAvailable: true }, (lock) => {

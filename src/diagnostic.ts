@@ -77,24 +77,35 @@ function showEngine(speech: Speech): void {
   show("diag-init", "Création des sessions", `${decimal(info.initMs / 1000)} s`);
 }
 
+const measurement = {
+  "diag-clip": "Durée de l'extrait",
+  "diag-time": "Temps de transcription",
+  "diag-ratio": "Rapport temps de transcription / durée de parole",
+  "diag-text": "Texte transcrit",
+};
+
 async function run(speech: Speech): Promise<void> {
   measure.disabled = true;
   failure.hidden = true;
+  for (const [id, label] of Object.entries(measurement)) {
+    element(id).textContent = "";
+    facts.delete(label);
+  }
   facts.delete(FAILURE); // une nouvelle mesure efface l'échec précédent, à l'écran comme dans le résumé
   writeSummary();
   status.textContent = "Mesure en cours…";
   try {
-    const clip = await fetch(REFERENCE_CLIP);
+    const clip = await fetch(REFERENCE_CLIP, { signal: AbortSignal.timeout(30_000) });
     if (!clip.ok) throw new Error(`extrait de référence introuvable (HTTP ${clip.status})`);
     const audio = await decodeAudioFile(await clip.arrayBuffer());
     const speechSeconds = audio.length / SAMPLE_RATE;
     const started = performance.now();
     const segments = await transcribeFile(speech, audio);
     const seconds = (performance.now() - started) / 1000;
-    show("diag-clip", "Durée de l'extrait", `${decimal(speechSeconds)} s`);
-    show("diag-time", "Temps de transcription", `${decimal(seconds)} s`);
-    show("diag-ratio", "Rapport temps de transcription / durée de parole", decimal(seconds / speechSeconds));
-    show("diag-text", "Texte transcrit", segments.map((segment) => segment.text).join(" "));
+    show("diag-clip", measurement["diag-clip"], `${decimal(speechSeconds)} s`);
+    show("diag-time", measurement["diag-time"], `${decimal(seconds)} s`);
+    show("diag-ratio", measurement["diag-ratio"], decimal(seconds / speechSeconds));
+    show("diag-text", measurement["diag-text"], segments.map((segment) => segment.text).join(" "));
     status.textContent = "Mesure terminée";
   } catch (error) {
     status.textContent = "La mesure a échoué";
@@ -113,7 +124,7 @@ const lastNoted = (piece: Piece): number => traceOf(piece).reduce((last, event) 
 const TRACE_PATIENCE_MS = 10_000;
 
 /** Un onglet ou une fenêtre de l'app tient le verrou d'enregistrement : un morceau « en cours » y enregistre encore. */
-const recordingElsewhere = (): Promise<boolean> => recordingInProgress().catch(() => false);
+const recordingElsewhere = (): Promise<boolean | null> => recordingInProgress().catch(() => null);
 
 async function showTrace(): Promise<void> {
   // le bouton ne copie qu'un journal lu : pas le texte d'attente
@@ -122,7 +133,7 @@ async function showTrace(): Promise<void> {
   const slow = setTimeout(() => fill(traceText, "Lecture du journal… : le stockage de l'app ne répond pas encore. Fermez les autres onglets ou fenêtres de l'app ; la lecture continue."), TRACE_PATIENCE_MS);
   try {
     // lecture seule : une séance à migrer n'est pas réécrite depuis cette page
-    const { sessions } = await listSessions({ persist: false });
+    const { sessions, unreadable, damaged } = await listSessions({ persist: false });
     const journals = sessions.map((session) => ({
       createdAt: session.createdAt,
       latest: Math.max(0, ...session.pieces.map(lastNoted)),
@@ -132,6 +143,10 @@ async function showTrace(): Promise<void> {
         startedAt, state, backup, backupState, segments: segments.map(({ end }) => ({ end })), trace,
       })),
     })).filter((journal) => journal.latest > 0).sort((a, b) => b.latest - a.latest);
+    if (!journals.length && (damaged || unreadable)) {
+      fill(traceText, "Journal illisible : certaines séances sont abîmées ou proviennent d’une version plus récente.");
+      return;
+    }
     if (!journals.length) {
       fill(traceText, "Aucun enregistrement avec journal d'essai sur cet appareil. Enregistrez avec cette version de l'app, puis revenez ici.");
       return;
@@ -148,7 +163,7 @@ async function showTrace(): Promise<void> {
       const header = details.checked
         ? `Journal d’essai Ouï-dire, séance créée le ${date(journal.createdAt)}, dernier enregistrement le ${date(journal.latest)}, ${navigator.userAgent}`
         : "Journal d’essai Ouï-dire, temps relatifs au début de chaque morceau";
-      const lines = piecesTraceReport(journal.pieces, { recordingElsewhere: recording, compact: !details.checked });
+      const lines = piecesTraceReport(journal.pieces, { recordingElsewhere: recording && selector.selectedIndex !== 0 ? null : recording, compact: !details.checked });
       fill(traceText, [header, ...lines].join("\n"));
     }
     function selectSession(): void {
