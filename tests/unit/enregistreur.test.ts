@@ -918,7 +918,7 @@ test("#20 : le journal d'essai note l'arrière-plan (écriture tentée au dépar
     await until(() => savesStored() === 2, "l'écriture du départ");
 
     // Assert : le départ est déjà dans le stockage, sans attendre la tranche suivante
-    assert.deepEqual(stored().map((event) => event.kind), ["start", "save", "hidden", "save"]);
+    assert.deepEqual(stored().map((event) => event.kind), ["start", "silence", "save", "hidden", "save"]);
 
     // Act : 10 s à l'arrière-plan (deux tranches : feed coupe en paquets de 2048), retour, micro muet un instant, arrêt
     feed(live, silence(5));
@@ -934,7 +934,7 @@ test("#20 : le journal d'essai note l'arrière-plan (écriture tentée au dépar
     const trace = stored();
     const marks = trace.filter((event) => event.kind !== "save");
     // le moteur en direct compte l'audio par blocs : 4,98 s pour 5 s données
-    assert.deepEqual(marks.map((event) => [event.kind, Math.round(event.heard)]), [["start", 0], ["hidden", 5], ["visible", 15], ["mute", 15], ["unmute", 15], ["stop", 15]]);
+    assert.deepEqual(marks.map((event) => [event.kind, Math.round(event.heard)]), [["start", 0], ["silence", 5], ["hidden", 5], ["visible", 15], ["mute", 15], ["unmute", 15], ["stop", 15]]);
     // #24 : toutes les écritures, sans en masquer une en trop, avec l'audio reçu à chacune (mutation : heard à 0)
     const saves = trace.filter((event) => event.kind === "save") as { saved: number; heard: number; departure?: boolean }[];
     assert.deepEqual(saves.map((event) => [event.saved, Math.round(event.heard), event.departure ?? false]), [[5, 5, false], [5, 5, true], [10, 15, false], [15, 15, false], [15, 15, false]], "tranche, départ (marqué), deux tranches pendant l'absence, fiche de l'arrêt");
@@ -1251,4 +1251,42 @@ test("#27 : le journal note l'audio en longues suites de zéros exacts, pas les 
   assert.equal(mute[0], 0, "rien au début");
   assert.equal(pauses.at(-1), 0, "une pause naturelle ne suffit pas");
   assert.equal(noise.at(-1), 0, "un bruit faible non nul n'est jamais muet");
+});
+
+test("cinq secondes de zéros déclenchent une seule alerte et le signal la lève sans arrêter la prise", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  try {
+    feed(lastLive(), silence(4.9));
+    assert.equal(recording.view().silent, false);
+    feed(lastLive(), silence(0.1));
+    assert.equal(recording.view().silent, true);
+    feed(lastLive(), silence(1));
+    feed(lastLive(), voice(1));
+    assert.equal(recording.view().silent, false);
+    assert.equal(recording.view().risk, true);
+    await recording.stop();
+    const piece = storage.sessions.get(recording.session.id)!.pieces[0];
+    assert.equal(piece.savedSeconds, 7);
+    assert.deepEqual(piece.trace?.filter((e) => ["silence", "signal"].includes(e.kind)).map((e) => e.kind), ["silence", "signal"]);
+  } finally {
+    await recording.stop().catch(() => {});
+  }
+});
+
+test("le repère de réécoute inclut le résidu inaudible avant les zéros exacts, sans fausse alerte", async () => {
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  try {
+    feed(lastLive(), new Float32Array(SAMPLE_RATE).fill(0.00004));
+    feed(lastLive(), new Float32Array(6 * SAMPLE_RATE).fill(0.00001));
+    assert.equal(recording.view().silent, false);
+    feed(lastLive(), silence(5));
+    assert.equal(recording.view().silent, true);
+    await recording.stop();
+    const event = storage.sessions.get(recording.session.id)!.pieces[0].trace!.find((e) => e.kind === "silence");
+    assert.ok(event && event.kind === "silence");
+    assert.equal(event.t - event.since!, 11000);
+    assert.equal(event.muted, 5);
+  } finally {
+    await recording.stop().catch(() => {});
+  }
 });

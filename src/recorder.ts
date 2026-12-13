@@ -7,7 +7,7 @@ import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.t
 import type { Piece, Session } from "./sessions.ts";
 import { getSession, savePiece, saveSlice, toPcm16 } from "./store.ts";
 import type { PieceSaved } from "./store.ts";
-import { MAX_TRACE_EVENTS, messageOf, MUTED_RUN_SECONDS, TRACE_NOTE_LIMIT, TRACE_VERSION, ZeroRuns } from "./trace.ts";
+import { MAX_TRACE_EVENTS, messageOf, MUTED_RUN_SECONDS, SILENCE_ALERT_SECONDS, TRACE_NOTE_LIMIT, TRACE_VERSION, ZeroRuns } from "./trace.ts";
 import type { TraceKind, TraceMark, TraceSave } from "./trace.ts";
 import { transcribeStream } from "./transcription.ts";
 import type { LiveSession, Speech } from "./transcription.ts";
@@ -121,6 +121,7 @@ export type RecordingView = {
   backup?: BackupState;
   directStalled?: boolean;
   risk?: boolean;
+  silent?: boolean;
   /** secondes écoutées depuis le démarrage du morceau */
   seconds: number;
   /** date de la dernière tranche validée dans le stockage, ou null avant la première */
@@ -337,6 +338,7 @@ export class Recording {
   /** plus aucun audio n'arrive depuis STALL_ALERT_MS, sans événement de piste */
   private stalled = false;
   private risk = false;
+  private silent = false;
   private left?: TraceMark;
   private lastAudioAt = 0;
   private lastTickAt = 0;
@@ -429,6 +431,8 @@ export class Recording {
 
   private mark(kind: TraceKind): TraceMark {
     const mark: TraceMark = { t: Date.now(), kind, heard: this.heard(), segments: this.live.finals.length, muted: this.muted() };
+    if (kind === "stalled") mark.since = this.lastAudioAt;
+    if (kind === "silence") mark.since = mark.t - Math.round(1000 * this.zeros.pcmRun / SAMPLE_RATE);
     if (kind === "start") mark.version = TRACE_VERSION; // la version du journal, pour le lire avec les bonnes règles
     return mark;
   }
@@ -690,7 +694,8 @@ export class Recording {
     const muted = (value: boolean) => {
       this.note(value ? "mute" : "unmute");
       this.trackMuted = value;
-      if (!value) this.resumeContext();
+      if (value) this.risk = true;
+      else this.resumeContext();
       this.emit();
     };
     const { signal } = this.listening;
@@ -725,7 +730,10 @@ export class Recording {
       }
       const stalled = silentFor > STALL_ALERT_MS;
       if (stalled !== this.stalled) {
-        if (stalled) this.note("stalled");
+        if (stalled) {
+          this.note("stalled");
+          this.risk = true;
+        }
         this.stalled = stalled;
         this.emit();
       }
@@ -750,6 +758,7 @@ export class Recording {
       deleted: this.deleted,
       backup: this.backup?.state,
       risk: this.risk,
+      silent: this.silent,
       directStalled: this.stalled && !this.trackMuted,
       microphoneMuted: this.trackMuted || this.stalled,
     };
@@ -764,7 +773,16 @@ export class Recording {
   private onAudio(pcm: Float32Array): void {
     this.lastAudioAt = Date.now();
     this.zeros.add(pcm);
+    // Laisser passer les pauses brèves. Le seuil du journal reste distinct de l’alerte visible.
+    const silent = this.zeros.current >= SILENCE_ALERT_SECONDS * SAMPLE_RATE;
+    if (silent !== this.silent) {
+      this.silent = silent;
+      if (silent) this.risk = true;
+      this.note(silent ? "silence" : "signal");
+      this.emit();
+    }
     if (this.stalled) {
+      this.note("flow");
       this.stalled = false;
       this.emit();
     }

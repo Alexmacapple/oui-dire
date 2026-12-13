@@ -1,7 +1,7 @@
 // Ticket #4 : la page de diagnostic, outil du ticket humain #5. Elle affiche l'état du moteur et mesure
 // la transcription de l'extrait de référence embarqué.
 import { expect, test } from "@playwright/test";
-import { expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, references, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
+import { expectNoOffsiteRequests, fakeMicDone, forbidOffsiteRequests, ISOLATED, MAX_WER, openReady, putStoredSession, references, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 // Ce test mesure le réseau : le service worker est bloqué (voir expectNoOffsiteRequests). Le serveur isole la page.
@@ -86,6 +86,13 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
   const text = await stopRecording(page);
   expect(text.length, "la séance doit avoir du texte, pour vérifier qu'il n'est pas dans le journal").toBeGreaterThan(20);
 
+  const [session] = await storedSessions(page);
+  const old = session.createdAt - 86400000;
+  await putStoredSession(page, {
+    ...session, id: "ancien", createdAt: old,
+    pieces: [{ ...session.pieces[0], id: "avant", startedAt: old, trace: [{ t: old, kind: "start", heard: 0, segments: 0 }] }],
+  });
+
   // Act
   await page.goto(`${ISOLATED}diagnostic.html`);
 
@@ -94,6 +101,36 @@ test("#20 : la page de diagnostic donne le journal d'essai du dernier enregistre
   const report = page.locator("#trace-report");
   await expect(report).toHaveValue(/Morceau 1 sur 1/);
   const value = await report.inputValue();
+  const agent = await page.evaluate(() => navigator.userAgent);
+  expect(value).not.toContain(agent);
+  expect(value).not.toMatch(/segmentEnds|Données brutes|\d{2}\/\d{2}\/\d{4}/);
+  const details = page.locator("#trace-details");
+  await expect(details).not.toBeChecked();
+  await details.check();
+  const raw = await report.inputValue();
+  expect(raw).toContain(agent);
+  expect(raw).toContain("segmentEnds");
+  expect(raw).toContain(String(session.pieces[0].startedAt));
+  expect(raw).not.toContain(text);
+  await page.locator("#trace-session").selectOption("1");
+  await expect(details).not.toBeChecked();
+  await expect(report).toHaveValue(/Aucun passage/);
+  expect(await report.inputValue()).not.toContain(agent);
+  await page.locator("#trace-session").selectOption("0");
+  await expect(report).toHaveValue(value);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async (content: string) => { document.body.dataset.copied = content; } },
+  }));
+  await page.click("#copy-trace");
+  await expect(page.locator("#copy-trace-feedback")).toHaveText("Journal copié");
+  expect(await page.evaluate(() => document.body.dataset.copied)).toBe(value);
+  await details.check();
+  await expect(page.locator("#copy-trace-feedback")).toBeEmpty();
+  await expect(page.locator("#copy-trace")).toHaveText("Copier le journal");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.click("#copy-trace");
+  await expect(page.locator("#copy-trace-feedback")).toHaveText(/copier à la main/);
+  expect(await report.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe(raw);
   // #27 : depuis la version 3 du journal, l'absence donne aussi son audio muet (zéros exacts)
   const absence = value.match(/Absence 1 à [\d:]+ : [\d,]+ s, audio non capté \S+ s, audio muet \(zéros exacts\) [\d,]+ s, départ écrit, (\d+) sauvegardes?, (\d+) énoncés? transcrits? et ([\d,]+) s d'audio sauvegardés pendant l'absence ; retard du texte au retour \S+ s/);
   expect(absence, `journal : ${value}`).not.toBeNull();

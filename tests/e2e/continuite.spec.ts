@@ -46,7 +46,12 @@ test("la copie de secours conserve la parole pendant un gel du direct supérieur
   });
   await expect.poll(() => page.evaluate(() => (window as unknown as { direct: AudioContext }).direct.state)).toBe("running");
   await expect(page.locator("#record-risk")).toBeVisible();
+  // Un contexte « running » peut rester sans échantillons. Vérifier ce qui arrive au stockage.
+  await expect(page.locator("#clock")).toHaveText(/00:00:0[2-9]/, { timeout: 8000 });
   await stopRecording(page);
+  const [after] = await storedSessions(page);
+  expect(after.pieces[0].savedSeconds).toBeGreaterThanOrEqual(2);
+  expect(after.pieces[0].trace?.some((event) => event.kind === "flow")).toBe(true);
   await page.reload();
   const recover = page.getByRole("button", { name: "Transcrire la copie" });
   await expect(recover).toBeEnabled();
@@ -126,4 +131,47 @@ test("avec les deux pistes actives, le direct reste lisible et la suppression de
   await expect(page.locator("#session-audio")).toBeHidden();
   await expect(page.locator("#session-text")).toHaveText(text);
   expect(await storedSliceCount(page)).toBe(0);
+});
+
+test("le silence numérique prolongé est signalé, puis réécoutable sur les deux pistes après réouverture", async ({ page }) => {
+  await openReady(page, ISOLATED);
+  await page.click("#nav-settings");
+  await page.check("#backup-enabled");
+  await page.click("#nav-back");
+  await page.evaluate(() => {
+    MediaDevices.prototype.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const dest = ctx.createMediaStreamDestination();
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.18;
+      oscillator.connect(gain).connect(dest);
+      oscillator.start();
+      Object.assign(window, { gain, oscillator });
+      return dest.stream;
+    };
+  });
+  const volume = (v: number) => page.evaluate((level) => {
+    (window as unknown as { gain: GainNode }).gain.gain.value = level;
+  }, v);
+  await startRecording(page);
+  await expect(page.locator("#clock")).toHaveText("00:00:06", { timeout: 15_000 });
+  await volume(0);
+  const warning = page.locator("#signal-warning");
+  await expect(warning).toBeVisible({ timeout: 10_000 });
+  await volume(0.18);
+  await expect(warning).toBeHidden();
+  await expect(page.locator("#record-risk")).toBeVisible();
+  await stopRecording(page);
+  await page.reload();
+  await expect(page.locator("#review-list li")).toHaveCount(1);
+  await expect(page.locator("#review-list")).toContainText("Silence prolongé");
+  for (const [label, track] of [["Écouter le direct", "Audio du direct"], ["Écouter la copie", "Copie de secours"]]) {
+    await page.getByRole("button", { name: label }).click();
+    await expect(page.locator("#audio-track option:checked")).toHaveText(track);
+    // Le premier son doit commencer près du passage, même au premier chargement de la piste.
+    await expect.poll(() => page.locator("#player-audio").evaluate((audio: HTMLAudioElement) =>
+      !audio.paused && audio.currentTime > 2 && audio.currentTime < 7), { timeout: 1800 }).toBe(true);
+    await page.click("#player-toggle");
+  }
 });

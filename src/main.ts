@@ -20,7 +20,7 @@ import { afterStop, copyText, plainText, shareText, shareTitle } from "./share.t
 import { hideSpeakers, identifySpeakers, renameSpeaker, showSpeakers } from "./speakers.ts";
 import type { SpeakersStep } from "./speakers.ts";
 import { deleteAudio, deleteSession, getSession, listSessions, readBackup, readPieceAudio, wavFile } from "./store.ts";
-import { summarizeTrace } from "./trace.ts";
+import { reviewRanges } from "./review.ts";
 import { loadModel, modelStatus } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
 
@@ -591,9 +591,8 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   element("session-feedback").textContent = "";
   // juste après l'arrêt : la copie proposée pour une dictée courte, le rappel du partage pour une réunion
   let proposal = null;
-  const atRisk = session.pieces.filter((piece) => piece.trace?.some((event) => event.kind === "hidden") &&
-    summarizeTrace(piece).absences.some((a) => a.missedAudio === null || a.missedAudio > 1 || (a.mutedAudio ?? 0) > 0));
-  const risk = atRisk.length > 0;
+  const atRisk = renderReview(session);
+  const risk = atRisk.size > 0;
   if (justStopped === session.id && !risk) {
     proposal = afterStop(seconds, hasText, await storagePersisted());
   }
@@ -614,11 +613,57 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
     if (!piece.backup || piece.audioDeleted) return;
     const suffix = session.pieces.length > 1 ? ` du morceau ${i + 1}` : "";
     trackChoice.add(new Option("Copie de secours" + suffix, piece.id));
-    if (atRisk.includes(piece)) trackChoice.value = piece.id;
+    if (atRisk.has(piece.id)) trackChoice.value = piece.id;
   });
   selectTrack(session);
   show("session", `Séance du ${fullDate(session.createdAt)}`, focus);
   if (proposal) element(proposal.action).focus(); // l'action proposée est sous le doigt et sous le focus
+}
+
+/** Le direct enchaîne les morceaux conservés. Une copie, elle, commence au début de son seul morceau. */
+function renderReview(session: Session): Set<string> {
+  const list = element("review-list");
+  list.replaceChildren();
+  const ids = new Set<string>();
+  let directOffset = 0;
+  let playable = false;
+  session.pieces.forEach((piece, index) => {
+    const direct = !piece.audioDeleted && piece.slices > 0;
+    for (const range of reviewRanges(piece)) {
+      ids.add(piece.id);
+      const item = document.createElement("li");
+      const prefix = session.pieces.length > 1 ? `Morceau ${index + 1} · ` : "";
+      const time = range.to === null ? `À partir de ${duration(range.from)}` : `${duration(range.from)} – ${duration(Math.ceil(range.to))}`;
+      const reason = { mute: "Micro muet", silence: "Silence prolongé", gap: "Direct interrompu", away: "Passage en arrière-plan" }[range.reason];
+      item.append(span("review-time figures", prefix + time), span("review-reason", reason));
+      const listen = (label: string, track: string, seconds: number) => {
+        playable = true;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "button--quiet";
+        button.textContent = label;
+        button.setAttribute("aria-label", label + " · " + prefix + time);
+        button.addEventListener("click", () => {
+          if (loadingAudio || trackChoice.disabled || shownSession?.id !== session.id) return;
+          if (trackChoice.value !== track) {
+            trackChoice.value = track;
+            selectTrack(session);
+          }
+          void playAudio(Math.max(0, seconds - 2));
+          element("player-toggle").focus();
+        });
+        item.append(button);
+      };
+      if (direct) listen("Écouter le direct", "", directOffset + Math.min(range.direct, piece.savedSeconds));
+      if (piece.backup && !piece.audioDeleted) listen("Écouter la copie", piece.id, range.from);
+      list.append(item);
+    }
+    if (direct) directOffset += piece.savedSeconds;
+  });
+  element("review-hint").textContent = playable
+    ? "Repères approximatifs depuis le début de la prise. La lecture commence un peu avant le passage."
+    : "L’audio de ces passages n’est plus disponible. Vérifiez le texte avant de le partager.";
+  return ids;
 }
 
 function selectTrack(session: Session): void {
@@ -903,7 +948,7 @@ async function loadAudio(sessionId: string): Promise<boolean> {
 /** vrai pendant la lecture de l'audio dans le stockage : un second appui n'en lance pas une autre */
 let loadingAudio = false;
 
-element("player-toggle").addEventListener("click", async () => {
+async function playAudio(at?: number): Promise<void> {
   if (loadingAudio) return;
   try {
     if (!audioUrl && audio.dataset.session) {
@@ -912,14 +957,18 @@ element("player-toggle").addEventListener("click", async () => {
       const loaded = await loadAudio(audio.dataset.session).finally(() => (loadingAudio = false));
       if (!loaded) return; // l'utilisateur est passé à un autre écran : rien ne part
     }
-    if (audio.paused) await audio.play();
+    if (at !== undefined) {
+      audio.currentTime = at;
+      await audio.play();
+    } else if (audio.paused) await audio.play();
     else audio.pause();
   } catch (error) {
     showFailure(`L'audio n'a pas pu être lu : ${(error as Error).message}`);
   } finally {
     renderPlayer();
   }
-});
+}
+element("player-toggle").addEventListener("click", () => void playAudio());
 position.addEventListener("input", () => {
   if (audioUrl) audio.currentTime = Number(position.value);
   else renderPlayer();
@@ -967,7 +1016,11 @@ function renderRecording(view: RecordingView): void {
   wakeWarning.hidden = !lost;
   screenPending = !view.screenHeld && !view.screenLost;
   if (!screenPending) startAnnounced = null;
-  element("record-risk").hidden = !view.risk || stopping;
+  const silent = !!view.silent && !view.microphoneMuted && !stopping;
+  const warning = element("signal-warning");
+  if (silent && warning.hidden) announce(warning.textContent ?? "");
+  warning.hidden = !silent;
+  element("record-risk").hidden = !view.risk || stopping || silent || view.microphoneMuted;
   const backupStatus = element("backup-status");
   const frozen = view.directStalled && view.backup === "saving";
   const message = view.backup === "failed" ? "La copie de secours a échoué. Vérifiez le direct."
@@ -1018,6 +1071,7 @@ const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints ??
 const backupEnabled = element<HTMLInputElement>("backup-enabled");
 element("backup-setting").hidden = typeof MediaRecorder === "undefined";
 element("backup-ios").hidden = platform !== "ios";
+element("backup-android").hidden = platform !== "android";
 if (platform === "ios") element("install-heading").textContent = "Vous pouvez continuer dans cet onglet.";
 const backupKey = "oui-dire:secours";
 try {

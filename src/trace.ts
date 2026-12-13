@@ -6,17 +6,19 @@
 // correspondance entre les deux date la parole. Les délais ne partent donc ni de la création du morceau (avant
 // l'ouverture du micro) ni d'une horloge qui aurait couru pendant une capture suspendue.
 
+import { clock } from "./format.ts";
+
 /**
  * Ce qui arrive à la page ou au micro (événements du navigateur), le démarrage de la capture, ou son arrêt (stop :
  * noté à l'entrée de l'arrêt, avant le rattrapage ; ce qui est écrit ensuite n'est plus du direct).
  */
-export type TraceKind = "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut" | "stop" | "full";
+export type TraceKind = "silence" | "signal" | "flow" | "start" | "hidden" | "visible" | "freeze" | "resume" | "mute" | "unmute" | "ended" | "stalled" | "cut" | "stop" | "full";
 
 /**
  * segments : énoncés acquis par le moteur à cette heure, sauvegardés ou non. muted (version 3) : l'audio reçu jusque-là
  * en suites de zéros exacts d'au moins MUTED_RUN_SECONDS, en secondes (#27).
  */
-export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number; version?: number; muted?: number };
+export type TraceMark = { t: number; kind: TraceKind; heard: number; segments: number; since?: number; version?: number; muted?: number };
 
 /**
  * Une écriture réussie de la fiche (tranche d'audio, ou texte seul) : ce que le stockage garde alors du morceau.
@@ -47,6 +49,7 @@ const MUTED_VERSION = 3;
  * de fond (non vérifié).
  */
 export const MUTED_RUN_SECONDS = 3;
+export const SILENCE_ALERT_SECONDS = 5;
 
 /**
  * Compte, au fil des paquets du micro, les échantillons des suites de zéros exacts d'au moins minRun échantillons : une
@@ -57,6 +60,11 @@ export class ZeroRuns {
   /** échantillons muets comptés jusqu'ici */
   samples = 0;
   private run = 0;
+  /** Durée en échantillons de la plage muette à la réécoute, après conversion par toPcm16. */
+  pcmRun = 0;
+  get current(): number {
+    return this.run;
+  }
   private readonly minRun: number;
   constructor(minRun: number) {
     this.minRun = minRun;
@@ -64,13 +72,17 @@ export class ZeroRuns {
   add(pcm: Float32Array): void {
     const min = this.minRun;
     let run = this.run;
+    let pcmRun = this.pcmRun;
     let samples = this.samples;
     for (let i = 0; i < pcm.length; i++) {
+      // Un résidu inférieur à une unité PCM disparaît du fichier. Il ne déclenche jamais l’alerte.
+      pcmRun = Math.abs(pcm[i]) * 0x7fff < 1 ? pcmRun + 1 : 0;
       if (pcm[i] !== 0) run = 0;
       else if (++run > min) samples++;
       else if (run === min) samples += min;
     }
     this.run = run;
+    this.pcmRun = pcmRun;
     this.samples = samples;
   }
 }
@@ -286,6 +298,9 @@ const KIND_LABELS: Record<TraceKind, string> = {
   unmute: "micro revenu",
   ended: "micro coupé",
   stalled: "plus d'audio",
+  flow: "audio reçu à nouveau",
+  silence: "silence numérique prolongé",
+  signal: "retour du signal",
   cut: "morceau clos",
   stop: "arrêt",
   full: "journal plein",
@@ -310,7 +325,7 @@ const delayLine = (label: string, value: Delays): string =>
  * recordingElsewhere : un onglet ou une fenêtre de l'app tient le verrou d'enregistrement (#23). Le verrou ne dit pas
  * quelle séance : la page lit la séance au journal le plus récent, et seul son dernier morceau peut être en cours.
  */
-export type ReportOptions = { recordingElsewhere?: boolean };
+export type ReportOptions = { compact?: boolean; recordingElsewhere?: boolean };
 
 const MUTED_UNMEASURED = "Journal d'une version qui ne mesure pas l'audio muet : une absence où le système a livré du silence (micro rendu muet par Android) y passe pour captée ; compter les repères";
 const MUTED_HINT = `Audio muet : suites d'au moins ${MUTED_RUN_SECONDS} s d'échantillons exactement nuls. C'est un indice d'un micro rendu muet par le système, pas une preuve : une entrée sans aucun bruit en produit aussi. Compter les repères avant toute conclusion`;
@@ -321,7 +336,8 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   const summary = summarizeTrace(piece);
   const trace = ordered(piece);
   const muted = summary.mutedAudio === null ? "audio muet non mesuré" : `audio muet (zéros exacts) ${seconds(summary.mutedAudio)}`;
-  const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}, ${muted}`];
+  const time = (t: number) => options.compact ? clock((t - piece.startedAt) / 1000) : clockTime(t);
+  const lines = [`${options.compact ? "Direct" : "Morceau commencé à " + time(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}, ${muted}`];
   if (piece.backup) lines.push(`Copie de secours : ${piece.backup.count} fragments, ${piece.backup.bytes} octets. Les durées et les silences mesurés concernent le direct. Vérifier la copie à l’écoute.`);
   if (!summary.mutedMeasured) lines.push(MUTED_UNMEASURED);
   else if (summary.mutedAudio) lines.push(MUTED_HINT);
@@ -333,7 +349,7 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   if (killed) lines.push(KILLED_LINE);
   else if (piece.state === "recording" && options.recordingElsewhere) lines.push(ELSEWHERE_LINE);
   else if (piece.state && STATE_LINES[piece.state]) lines.push(STATE_LINES[piece.state]);
-  if (full) lines.push(`Journal plein à ${clockTime(full.t)} : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont`);
+  if (full) lines.push(`Journal plein à ${time(full.t)} : la suite des événements n'est pas notée ; les écritures en route et l'arrêt le sont`);
   else if (summary.truncated) lines.push(`Journal tronqué à ${MAX_TRACE_EVENTS} entrées : la suite du morceau n'est pas notée`);
   if (!summary.absences.length) lines.push("Aucun passage à l'arrière-plan");
   summary.absences.forEach((absence, index) => {
@@ -346,7 +362,7 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
     const mute = absence.mutedAudio === null ? "audio muet non mesuré" : `audio muet (zéros exacts) ${seconds(absence.mutedAudio)}`;
     // l'audio muet est reçu et sauvegardé comme le reste : sans cette réserve, l'absence passerait pour captée
     const doubt = absence.mutedAudio ? ` ; capture non prouvée : ${seconds(absence.mutedAudio)} d'audio muet, la parole de cette durée a pu être perdue` : "";
-    lines.push(`Absence ${index + 1} à ${clockTime(absence.from)} : ${duration}, audio non capté ${seconds(absence.missedAudio)}, ${mute}, ${absence.departureSaved ? "départ écrit" : "départ non écrit"}, ${count(absence.saves, "sauvegarde", "sauvegardes")}, ${count(absence.segmentsSaved, "énoncé transcrit", "énoncés transcrits")} et ${seconds(absence.audioSaved)} d'audio sauvegardés pendant l'absence ; ${back}${doubt}`);
+    lines.push(`Absence ${index + 1} à ${time(absence.from)} : ${duration}, audio non capté ${seconds(absence.missedAudio)}, ${mute}, ${absence.departureSaved ? "départ écrit" : "départ non écrit"}, ${count(absence.saves, "sauvegarde", "sauvegardes")}, ${count(absence.segmentsSaved, "énoncé transcrit", "énoncés transcrits")} et ${seconds(absence.audioSaved)} d'audio sauvegardés pendant l'absence ; ${back}${doubt}`);
   });
   if (summary.foregroundMuted !== null) lines.push(`Premier plan : audio muet (zéros exacts) ${seconds(summary.foregroundMuted)}${summary.foregroundMuted ? " (indice seulement : une entrée sans bruit en produit aussi)" : ""}`);
   lines.push(delayLine("Délai parole -> texte sauvegardé, premier plan", summary.present));
@@ -355,8 +371,8 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   if (summary.atStop) lines.push(`Énoncés transcrits au rattrapage de l'arrêt : ${summary.atStop} (ni direct ni arrière-plan)`);
   if (summary.undated) lines.push(`Énoncés non datés : ${summary.undated} (journal incomplet, ou capture suspendue ou reprise d'un coup autour de leur fin)`);
   const events = trace.filter((event) => !isSave(event));
-  lines.push(`Événements : ${events.length ? events.map((event) => `${clockTime(event.t)} ${KIND_LABELS[event.kind as TraceKind]}`).join(", ") : "aucun"}`);
-  lines.push(`Données brutes : ${JSON.stringify({ startedAt: piece.startedAt, state: piece.state, segmentEnds: piece.segments.map((segment) => segment.end), trace })}`);
+  lines.push(`Événements : ${events.length ? events.map((event) => `${time(event.t)} ${KIND_LABELS[event.kind as TraceKind]}`).join(", ") : "aucun"}`);
+  if (!options.compact) lines.push(`Données brutes : ${JSON.stringify({ startedAt: piece.startedAt, state: piece.state, segmentEnds: piece.segments.map((segment) => segment.end), trace })}`);
   return lines;
 }
 

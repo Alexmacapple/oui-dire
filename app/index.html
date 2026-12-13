@@ -204,9 +204,10 @@
     <section id="view-recording" hidden>
       <h1 class="visually-hidden" id="recording-title" tabindex="-1">Séance en cours</h1>
       <p id="wake-warning" hidden></p>
-      <p id="record-risk" role="status" hidden>Des paroles ont pu manquer pendant votre absence. Vérifiez la séance après l’arrêt.</p>
+      <p id="record-risk" role="status" hidden>Vérifiez les passages signalés après l’arrêt.</p>
       <p class="clock-caption" id="backup-status" role="status" hidden></p>
       <p id="mic-muted-warning" hidden></p>
+      <p id="signal-warning" hidden>Aucun son détecté depuis au moins 5 secondes. Si quelqu’un parle, vérifiez le micro. L’enregistrement continue.</p>
       <p class="clock figures" id="clock" role="timer">00:00:00</p>
       <p class="clock-caption" id="clock-caption"></p>
       <p class="lag" id="lag" hidden>
@@ -242,7 +243,11 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
         <div><p id="session-notice-text"></p></div>
       </div>
-      <p id="session-risk" hidden>Le direct a pu manquer des paroles en arrière-plan. Vérifiez la séance avant de partager le texte.</p>
+      <section id="session-risk" aria-labelledby="review-title" hidden>
+        <h2 id="review-title">Passages à vérifier</h2>
+        <p id="review-hint" class="clock-caption"></p>
+        <ul id="review-list"></ul>
+      </section>
       <div id="session-catch-up" hidden>
         <h2 id="session-catch-up-title" tabindex="-1">Transcription de l'audio sauvegardé</h2>
         <progress id="session-catch-up-progress" aria-labelledby="session-catch-up-title" aria-describedby="session-catch-up-text" max="1" value="0"></progress>
@@ -336,6 +341,7 @@
       <div id="backup-setting">
         <label for="backup-enabled"><input type="checkbox" id="backup-enabled" aria-describedby="backup-help">Copie de secours du micro</label>
         <p class="clock-caption" id="backup-help">Option expérimentale. Si le direct se fige, une seconde piste peut conserver la parole. Elle prend plus de place sur ce téléphone. Vous pourrez la transcrire depuis la séance.</p>
+        <p class="clock-caption" id="backup-android" hidden>Sur Android, passer à une autre app ou éteindre l’écran peut couper les deux pistes. Si possible, essayez l’écran partagé en gardant Chrome visible.</p>
         <p class="clock-caption" id="backup-ios" hidden>Sur iPhone, essayez dans un onglet Safari. Changer d’app peut couper les deux pistes.</p>
       </div>
       <p class="credit"><a href="#a-propos">À propos et mentions</a><a href="diagnostic.html">Diagnostic du moteur</a></p>

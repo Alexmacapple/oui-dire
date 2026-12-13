@@ -5,7 +5,8 @@ import { APP_BASE, localModels, requestedThreads } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { recordingInProgress } from "./recorder.ts";
 import { listSessions } from "./store.ts";
-import type { Piece, Session } from "./sessions.ts";
+import { duration } from "./format.ts";
+import { sessionSeconds, type Piece } from "./sessions.ts";
 import { messageOf, piecesTraceReport, traceOf } from "./trace.ts";
 import { loadModel, transcribeFile } from "./transcription.ts";
 import type { Speech } from "./transcription.ts";
@@ -108,7 +109,7 @@ async function run(speech: Speech): Promise<void> {
 }
 
 /** La dernière heure notée dans le journal d'un morceau (0 sans journal). */
-const lastNoted = (piece: Piece): number => Math.max(0, ...traceOf(piece).map((event) => event.t));
+const lastNoted = (piece: Piece): number => traceOf(piece).reduce((last, event) => Math.max(last, event?.t || 0), 0);
 
 /** Issue #20 : le journal d'essai de la séance qui a le morceau enregistré le plus récemment (une séance reprise
  * compte à sa reprise, pas à sa création), morceau par morceau. Il ne dépend pas du moteur : il s'affiche même si le
@@ -127,17 +128,43 @@ async function showTrace(): Promise<void> {
   try {
     // lecture seule : une séance à migrer n'est pas réécrite depuis cette page
     const { sessions } = await listSessions({ persist: false });
-    const latest = (session: Session) => Math.max(0, ...session.pieces.map(lastNoted));
-    const traced = sessions.filter((session) => latest(session) > 0).sort((a, b) => latest(b) - latest(a))[0];
-    if (!traced) {
+    const journals = sessions.map((session) => ({
+      createdAt: session.createdAt,
+      latest: Math.max(0, ...session.pieces.map(lastNoted)),
+      seconds: sessionSeconds(session),
+      // Le sélecteur n’a besoin ni des mots ni des noms de locuteurs.
+      pieces: session.pieces.map(({ startedAt, state, backup, segments, trace }) => ({
+        startedAt, state, backup, segments: segments.map(({ end }) => ({ end })), trace,
+      })),
+    })).filter((journal) => journal.latest > 0).sort((a, b) => b.latest - a.latest);
+    if (!journals.length) {
       fill(traceText, "Aucun enregistrement avec journal d'essai sur cet appareil. Enregistrez avec cette version de l'app, puis revenez ici.");
       return;
     }
-    const options = { recordingElsewhere: await recordingElsewhere() };
-    fill(traceText, [
-      `Journal d'essai Ouï-dire : séance créée le ${new Date(traced.createdAt).toLocaleString("fr-FR")}, dernier enregistrement le ${new Date(latest(traced)).toLocaleString("fr-FR")}, ${navigator.userAgent}`,
-      ...piecesTraceReport(traced.pieces, options),
-    ].join("\n"));
+    const selector = element<HTMLSelectElement>("trace-session");
+    const details = element<HTMLInputElement>("trace-details");
+    const recording = await recordingElsewhere();
+    const date = (timestamp: number) => new Date(timestamp).toLocaleString("fr-FR");
+    journals.forEach(({ latest, seconds }, index) => {
+      selector.add(new Option(`${index + 1}. ${date(latest)} · ${duration(seconds)}`, String(index)));
+    });
+    function render(): void {
+      const journal = journals[selector.selectedIndex];
+      const header = details.checked
+        ? `Journal d’essai Ouï-dire, séance créée le ${date(journal.createdAt)}, dernier enregistrement le ${date(journal.latest)}, ${navigator.userAgent}`
+        : "Journal d’essai Ouï-dire, temps relatifs au début de chaque morceau";
+      const lines = piecesTraceReport(journal.pieces, { recordingElsewhere: recording, compact: !details.checked });
+      fill(traceText, [header, ...lines].join("\n"));
+    }
+    function selectSession(): void {
+      details.checked = false;
+      render();
+    }
+    selector.addEventListener("change", selectSession);
+    details.addEventListener("change", render);
+    selector.selectedIndex = 0;
+    selectSession();
+    element("trace-options").hidden = false;
   } catch (error) {
     fill(traceText, `Journal illisible : ${messageOf(error)}`);
   } finally {
@@ -170,16 +197,21 @@ async function boot(): Promise<void> {
 /** Copie le texte du champ ; presse-papiers refusé : le texte est sélectionné, prêt à être copié à la main. */
 function copyField(button: HTMLButtonElement, field: HTMLTextAreaElement, done: string): void {
   const label = button.textContent;
-  copyLabels.set(field, () => (button.textContent = label));
+  const feedback = element(`${button.id}-feedback`);
+  copyLabels.set(field, () => {
+    button.textContent = label;
+    feedback.textContent = "";
+  });
   button.addEventListener("click", async () => {
     const copied = field.value;
     try {
       await navigator.clipboard.writeText(copied);
       // le champ a changé pendant la copie : « copié » ne vaudrait que pour l'ancien contenu
-      if (field.value === copied) button.textContent = done;
+      if (field.value === copied) button.textContent = feedback.textContent = done;
     } catch {
+      if (field.value !== copied) return;
       field.select();
-      button.textContent = "Sélectionné : copier à la main";
+      button.textContent = feedback.textContent = "Sélectionné : copier à la main";
     }
   });
 }

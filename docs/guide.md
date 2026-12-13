@@ -25,12 +25,20 @@ Sur iPhone, revenir dans le même environnement pour retrouver ses séances. Une
 
 Supprimer l’audio de la séance d’origine efface également ses copies de secours. Une séance créée en transcrivant une copie se supprime séparément. La transcription d’une longue copie peut dépasser la mémoire disponible sur le téléphone.
 
+## Vérifier une prise
+
+Si le direct reçoit cinq secondes de silence numérique continu, Ouï-dire le signale et continue à enregistrer. Si quelqu’un est en train de parler, vérifiez le micro. Un silence peut aussi correspondre à une pause dans une pièce très calme.
+
+Après l’arrêt, ouvrez **Passages à vérifier** dans la séance. Touchez **Écouter le direct** ou **Écouter la copie** pour commencer environ deux secondes avant le passage. Les repères sont approximatifs et repartent de zéro à chaque morceau. Si le direct s’est figé, sa durée peut être plus courte que celle de la copie. Si le téléphone a coupé le micro sur les deux pistes, les paroles manquantes ne peuvent pas être récupérées.
+
+Pour examiner un essai, ouvrez **Réglages** puis **Diagnostic du moteur** et choisissez la séance sous **Essai en arrière-plan**. Le journal proposé utilise des temps relatifs. L’option de détail ajoute notamment les dates, les heures, la description du navigateur et les instants de fin des phrases. Relisez le journal avant de le copier. Il ne contient ni le son ni le texte de la réunion.
+
 ## Avant une réunion
 
 - Régler le verrouillage automatique sur **Jamais** (iPhone : Réglages, Luminosité et affichage). Un téléphone verrouillé coupe l'enregistrement.
 - Activer **Ne pas déranger** : un appel prend le micro.
 - Ouvrir l'app une minute avant : elle met quelques secondes à être « Prête ».
-- **Android** : garder l'app à l'écran. Si vous passez à une autre app, Android coupe le micro au bout de quelques secondes : la suite de la réunion n'est pas enregistrée.
+- **Sur Android**, garder Chrome visible et l’écran allumé. Pour consulter une autre application, essayer l’écran partagé si le téléphone le permet. Faire un essai avant la réunion en prononçant des phrases faciles à reconnaître et vérifier les deux pistes. Le passage complet à une autre application peut rendre le micro muet en quelques secondes.
 - **Android** : désactiver l'**économiseur d'énergie** (ou brancher le téléphone). En s'activant, il relance l'app installée et coupe l'enregistrement ; il peut s'activer seul quand la batterie baisse.
 
 ## Enregistrer et arrêter

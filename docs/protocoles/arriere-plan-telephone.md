@@ -34,7 +34,7 @@ Faire chaque essai dans l'ordre. Pour chacun :
 3. Vers 45 secondes, revenir dans Ouï-dire. Noter ce qu'elle affiche : « Enregistrement en cours », séance « Interrompue », message.
 4. À la fin des repères, arrêter l'enregistrement, ou constater qu'il est déjà arrêté.
 5. Dans la séance, compter les repères présents dans le texte.
-6. Ouvrir Réglages, puis « Diagnostic du moteur ». Toucher « Copier le journal » et le coller dans le ticket #20 sous le nom de l'essai.
+6. Ouvrir Réglages, puis « Diagnostic du moteur ». Choisir la séance d’essai, vérifier le journal abrégé puis toucher « Copier le journal ». Le coller dans le ticket #20 sous le nom de l’essai. Laisser les détails décochés pour ne pas partager les dates, les heures, la description du navigateur et les instants de fin des phrases.
 
 Sur iPhone :
 
@@ -45,7 +45,7 @@ Sur iPhone :
 
 Pour comparer les pistes sur iPhone, faire d’abord T1, A1 et A2 avec **Copie de secours du micro** désactivée. Refaire A2 avec l’option activée dans Réglages, puis refaire A1 avec le même réglage dans l’app installée. Noter la version d’iOS et le mode d’ouverture. Pour isoler l’effet du profil audio, répéter dans Safari avec `?sessionAudio=1` ajouté à l’adresse, puis revenir à l’adresse ordinaire.
 
-Après chaque essai, avant de créer une autre séance, copier le journal. Dans **Audio**, écouter le direct puis la copie et noter pour chacune les repères avant, pendant et après l’absence. Recharger la page et vérifier que la copie reste lisible. Essayer **Transcrire la copie**. Qualifier séparément la continuité du son sur chaque piste et celle du texte en direct. Si les repères ne sont présents que sur la copie, seul le son a été récupéré. Répéter le meilleur scénario sur 10 minutes puis une heure avant de le recommander.
+Après chaque essai, copier le journal de la séance concernée. Si des passages sont signalés, vérifier les repères à l’écoute sur les deux pistes. Dans **Audio**, écouter le direct puis la copie et noter pour chacune les repères avant, pendant et après l’absence. Recharger la page et vérifier que la copie reste lisible. Essayer **Transcrire la copie**. Qualifier séparément la continuité du son sur chaque piste et celle du texte en direct. Si les repères ne sont présents que sur la copie, seul le son a été récupéré. Répéter le meilleur scénario sur 10 minutes puis une heure avant de le recommander.
 
 Sur Android :
 

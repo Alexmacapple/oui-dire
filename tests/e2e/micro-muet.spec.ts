@@ -40,4 +40,9 @@ test("micro muet : alerte visible, enregistrement poursuivi ; le son revenu, l'a
   await expect(warning).toBeHidden();
   await expect(page.locator("#recording-band")).toBeVisible();
   await stopRecording(page);
+  await expect(page.locator("#review-list li")).toHaveCount(1);
+  await expect(page.locator("#review-list")).toContainText("Micro muet");
+  await expect(page.getByRole("button", { name: "Écouter la copie" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Écouter le direct" }).click();
+  await expect(page.locator("#player-label")).toHaveText("Pause");
 });

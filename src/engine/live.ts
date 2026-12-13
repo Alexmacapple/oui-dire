@@ -187,6 +187,7 @@ export class LiveSession {
   resolveStop?: ((finals: Segment[]) => void) | null;
   ctx?: AudioContext;
   stream?: MediaStream;
+  private inputSource?: MediaStreamAudioSourceNode;
   node?: AudioWorkletNode;
   partials = 0;
   nextPartialAt = 0;
@@ -206,11 +207,12 @@ export class LiveSession {
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
     await ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
-    const src = ctx.createMediaStreamSource(this.stream);
+    // Garder la source vivante pendant une suspension prolongée du contexte audio.
+    this.inputSource = ctx.createMediaStreamSource(this.stream);
     this.node = new AudioWorkletNode(ctx, "capture");
     const resample = makeResampler(ctx.sampleRate);
     this.node.port.onmessage = (e: MessageEvent<Float32Array>) => this.ingest(resample(e.data));
-    src.connect(this.node);
+    this.inputSource.connect(this.node);
     this.node.connect(ctx.destination); // sort du silence ; garde le graphe en marche
     this.running = true;
     // iOS peut suspendre ou interrompre le contexte quand la session du micro démarre : le relancer
@@ -438,6 +440,8 @@ export class LiveSession {
   /** Arrête la capture et vide l'énoncé ouvert ; se résout avec les énoncés validés quand tout est transcrit. */
   stop(): Promise<Segment[]> {
     this.running = false;
+    this.inputSource?.disconnect();
+    this.inputSource = undefined;
     this.node?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {}); // déjà fermé : rien à faire
