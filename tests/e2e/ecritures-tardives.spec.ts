@@ -11,7 +11,7 @@
 // Délai : WRITES_TIMEOUT_MS (30 s) est subi, pas raccourci.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { ISOLATED, openReady, startRecording, holdStop, storedAudioSeconds, storedSessions, useFakeMic } from "../support/app.ts";
+import { ISOLATED, openReady, startRecording, confirmStop, storedAudioSeconds, storedSessions, useFakeMic } from "../support/app.ts";
 
 const ONE_VOICE = "fr-une-voix.wav";
 
@@ -150,7 +150,7 @@ async function abandonedStop(page: Page): Promise<{ sessionId: string; pieceId: 
   await armStorageHold(page);
   await expect.poll(async () => (await holdState(page)).engaged, { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(1500); // de l'audio s'accumule derrière la tranche retenue : l'arrêt aura une tranche à écrire
-  await holdStop(page);
+  await confirmStop(page);
   // l'arrêt abandonné : message, et verrou d'enregistrement rendu
   await expect(page.locator("#failure"), "l'arrêt est abandonné au bout de WRITES_TIMEOUT_MS").toContainText("La sauvegarde ne répond plus", { timeout: 120_000 });
   await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.filter((lock) => lock.name === "oui-dire:enregistrement").length ?? 0)).toBe(0);

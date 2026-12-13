@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import {
-  chooseImportFile, expectReady, fakeMicDone, putStoredSession, putStoredSlice, repeatedWav, setStoragePersistence,
+  chooseImportFile, confirmStop, expectReady, fakeMicDone, putStoredSession, putStoredSlice, repeatedWav, setStoragePersistence,
   slowEngine, startRecording, useFakeMic, watchOutbox,
 } from "../support/app.ts";
 
@@ -201,32 +201,18 @@ test("séances stockées : terminée, interrompue, reprise, importée, confirmat
   await shot(page, "seance-importee");
 });
 
-test("enregistrement en cours puis appui maintenu sur l'arrêt", async ({ page }) => {
+test("enregistrement en cours puis confirmation de l’arrêt", async ({ page }) => {
   await page.goto(ORIGIN);
   await expectReady(page);
   await useFakeMic(page, "fr-une-voix.wav");
   await startRecording(page);
   await expect.poll(async () => (await page.locator("#final-text").innerText()).length, { timeout: 60_000 }).toBeGreaterThan(40);
   await shot(page, "enregistrement-en-cours");
-  const box = await page.locator("#stop").boundingBox();
-  if (!box) throw new Error("bouton d'arrêt absent");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await shot(page, "appui-maintenu", 200); // le geste n'aboutit qu'après une seconde : capturer avant
-  await page.waitForTimeout(1200);
-  await page.mouse.up();
+  await page.getByRole("button", { name: "Arrêter", exact: true }).tap();
+  await shot(page, "confirmation-arret");
+  await page.getByRole("button", { name: "Oui, arrêter" }).tap();
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
 });
-
-/** Tient le bouton d'arrêt appuyé le temps du geste (une seconde). */
-async function holdStopButton(page: Page): Promise<void> {
-  const box = await page.locator("#stop").boundingBox();
-  if (!box) throw new Error("bouton d'arrêt absent");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1300);
-  await page.mouse.up();
-}
 
 test("fin d'enregistrement : rattrapage de l'arriéré", async ({ page }) => {
   await page.goto(ORIGIN);
@@ -235,7 +221,7 @@ test("fin d'enregistrement : rattrapage de l'arriéré", async ({ page }) => {
   await useFakeMic(page, "fr-deux-voix.wav");
   await startRecording(page);
   await fakeMicDone(page);
-  await holdStopButton(page); // dès la fin de la parole : il reste de l'audio à transcrire
+  await confirmStop(page); // dès la fin de la parole : il reste de l'audio à transcrire
   await expect(page.getByRole("heading", { name: "Fin de la transcription" })).toBeVisible();
   await shot(page, "fin-enregistrement-rattrapage");
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 300_000 });
@@ -252,7 +238,7 @@ test("fin d'enregistrement : rappel de partager", async ({ page }) => {
   // le rappel ferme ne vaut qu'au-delà d'une minute d'enregistrement
   // toute seconde après la première minute : l'horloge peut sauter une valeur sous charge
   await expect(page.locator("#clock")).toHaveText(/^00:01:(0[1-9]|[1-5]\d)$/, { timeout: 60_000 });
-  await holdStopButton(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
   await expect(page.locator("#after-stop")).toContainText("Partager le texte maintenant");
   await shot(page, "fin-enregistrement-rappel-partage");
@@ -305,7 +291,7 @@ test("enregistrement : écran non maintenu allumé", async ({ page }) => {
   await expect(page.locator("#wake-warning")).toBeVisible();
   await expect.poll(async () => (await page.locator("#final-text").innerText()).length, { timeout: 60_000 }).toBeGreaterThan(40);
   await shot(page, "enregistrement-ecran-non-maintenu");
-  await holdStopButton(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
 });
 
@@ -318,7 +304,7 @@ test("enregistrement long : dernières lignes visibles", async ({ page }) => {
   await expect.poll(async () => (await page.locator("#final-text").innerText()).length, { timeout: 60_000 }).toBeGreaterThan(300);
   await shot(page, "enregistrement-long");
   await fakeMicDone(page);
-  await holdStopButton(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
 });
 

@@ -24,7 +24,7 @@ Ce protocole constate en conditions réelles ce que les tests automatisés ne pe
 5. Revenir à l'app (toucher son icône si elle n'est plus à l'écran). Faire une capture de ce qu'elle affiche.
    - Si l'enregistrement continue : le noter, il n'y a pas eu de coupure.
    - Si la séance est « Interrompue » : l'ouvrir, attendre la fin de « Transcription de l'audio sauvegardé » si elle s'affiche, puis toucher « Reprendre l'enregistrement ».
-6. En fin de réunion : maintenir « Maintenir pour arrêter » une seconde. Si « Fin de la transcription » s'affiche, noter le nombre de secondes restant au départ et le temps réel jusqu'à l'écran de la séance.
+6. En fin de réunion, toucher « Arrêter », puis « Oui, arrêter ». Si « Fin de la transcription » s'affiche, noter le nombre de secondes restant au départ et le temps réel jusqu'à l'écran de la séance.
 7. Noter aussitôt : le pourcentage de batterie, et la chauffe ressentie au dos du téléphone (froid, tiède, chaud, brûlant).
 
 ## Après la réunion

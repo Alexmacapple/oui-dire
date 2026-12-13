@@ -47,7 +47,7 @@
 
   --gutter: 1.25rem;
   --radius: 3px;
-  --hold-duration: 1s;
+  --record-height: 5.5rem;
 
   font-family: var(--font-text);
   font-size: 100%;
@@ -463,13 +463,11 @@ button:disabled {
 }
 
 /* Bouton d'enregistrement. Arrêté : plein, vert, rond blanc, « Démarrer ». En cours : il devient le bouton d'arrêt,
-   cerné de vermillon, carré plein, « Maintenir pour arrêter », et se remplit pendant l'appui. */
+   cerné de vermillon, carré plein, « Arrêter ». */
 
 .record-button {
-  position: relative;
-  overflow: hidden;
   width: 100%;
-  min-height: 5.5rem;
+  min-height: var(--record-height);
   gap: var(--space-4);
   font-size: var(--text-lead);
   background: var(--board);
@@ -489,10 +487,6 @@ button:disabled {
   height: 2.5rem;
 }
 
-.record-button > * {
-  position: relative;
-}
-
 .record-button--stop {
   background: var(--paper);
   color: var(--mark-deep);
@@ -500,23 +494,7 @@ button:disabled {
 }
 
 .record-button--stop:active {
-  background: var(--paper);
-}
-
-.record-button--stop::before {
-  content: "";
-  position: absolute;
-  inset: 0;
   background: var(--mark-wash);
-  border-right: 3px solid var(--mark);
-  transform: translateX(-101%);
-  transition: transform 0.15s ease-out;
-}
-
-.record-button--stop:active::before,
-.record-button--stop.is-holding::before {
-  transform: translateX(0);
-  transition: transform var(--hold-duration) linear;
 }
 
 /* Écran d'enregistrement */
@@ -883,11 +861,9 @@ textarea {
   }
 }
 
-/* L'arrêt par confirmation : l'autre chemin vers l'arrêt, pour qui ne peut pas maintenir un appui.
-   Un bouton discret sous l'indication, puis une confirmation : deux gestes à deux endroits. */
-
-#stop-ask {
-  justify-self: center;
+/* Garder la confirmation au-dessus de la zone du premier toucher. */
+#stop-no {
+  min-height: var(--record-height);
 }
 
 .stop-confirm {
@@ -899,6 +875,22 @@ textarea {
   margin: 0;
   font-weight: 700;
   text-align: center;
+}
+
+/* Laisser le minuteur visible quand la confirmation est ouverte en paysage. */
+@media (max-height: 28rem) and (orientation: landscape) {
+  body:has(#view-recording:not([hidden])) {
+    --record-height: 3.75rem;
+    --text-clock: 4rem;
+  }
+
+  body:has(#view-recording:not([hidden])) main {
+    padding-top: var(--space-1);
+  }
+
+  body:has(#view-recording:not([hidden])) .dock {
+    padding-block: var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+  }
 }
 
 /* Un écran reçoit le focus sur son titre quand on y arrive : pas de contour sur ce titre, il n'est pas actionnable. */

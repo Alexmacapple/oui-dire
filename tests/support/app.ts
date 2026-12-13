@@ -120,26 +120,15 @@ export async function startRecording(page: Page): Promise<void> {
     .toHaveText("Enregistrement en cours");
 }
 
-/**
- * Tient le bouton d'arrêt appuyé. Sans durée : le geste complet (une seconde), relâché seulement quand la page a
- * vu le geste aboutir (classe is-holding retirée), même sur une machine chargée. Avec une durée : un appui de
- * cette durée exacte, pour tester un geste trop court.
- */
-export async function holdStop(page: Page, milliseconds?: number): Promise<void> {
-  const box = await page.locator("#stop").boundingBox();
-  if (!box) throw new Error("le bouton d'arrêt n'est pas affiché");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  if (milliseconds === undefined) {
-    await page.waitForTimeout(1000); // la durée du geste ; le minuteur de la page peut finir plus tard
-    await expect(page.locator("#stop.is-holding"), "le geste d'arrêt doit aboutir").toHaveCount(0, { timeout: 10_000 });
-  } else await page.waitForTimeout(milliseconds);
-  await page.mouse.up();
+/** Confirme l’arrêt sans attendre la fin du rattrapage. */
+export async function confirmStop(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Arrêter", exact: true }).click();
+  await page.getByRole("button", { name: "Oui, arrêter" }).click();
 }
 
-/** Arrête l'enregistrement par le geste maintenu et attend l'écran de la séance. Rend le texte de la séance. */
+/** Arrête l’enregistrement et attend l’écran de la séance. Rend le texte de la séance. */
 export async function stopRecording(page: Page): Promise<string> {
-  await holdStop(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
   return page.locator("#session-text").innerText();
 }

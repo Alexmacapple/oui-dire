@@ -26,13 +26,13 @@ l'enregistrement en cours (le « jour marqué »). Chiffres en Barlow Condensed 
 dans la police du système. Filets fins, aucune ombre décorative, coins presque droits comme du papier coupé.
 
 STORY : j'ouvre, je vois si l'app est prête et mes dernières séances ; je démarre d'un geste ; pendant la réunion un
-coup d'œil me dit « ça enregistre, depuis tant » ; j'arrête par un appui maintenu ; je partage le texte.
+coup d'œil me dit « ça enregistre, depuis tant » ; je touche « Arrêter », puis « Oui, arrêter » ; je partage le texte.
 
 FIRST VIEWPORT : en-tête vert avec le nom, puis le bloc-date du jour ; liste des séances, chacune avec son bloc-date à
 gauche (jour, mois), durée, état et début du texte ; en bas, sur toute la largeur et dans la zone du pouce, le grand
 bouton « Démarrer l'enregistrement ». En enregistrement : bandeau vermillon plein « Enregistrement en cours » avec
-pictogramme, minuteur en chiffres de 6 rem, texte qui arrive, bouton « Maintenir pour arrêter » dont le remplissage
-progresse pendant l'appui.
+pictogramme, minuteur en chiffres de 6 rem, texte qui arrive, bouton « Arrêter » qui propose ensuite
+« Oui, arrêter » et « Continuer ».
 
 Geste signature : le bloc-date et le minuteur en chiffres à cases fixes, qui ne bougent jamais d'un pixel.
 

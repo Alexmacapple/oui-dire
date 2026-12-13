@@ -2,7 +2,7 @@
 // moteur réel). Les mêmes règles sont tenues sous Node par tests/unit/enregistreur.test.ts et stockage.test.ts.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { expectReady, fakeMicDone, holdStop, ISOLATED, openReady, putStoredSession, putStoredSlice, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
+import { expectReady, fakeMicDone, confirmStop, ISOLATED, openReady, putStoredSession, putStoredSlice, startRecording, stopRecording, storedSessions, useFakeMic } from "../support/app.ts";
 
 const SHORT = "fr-courte.wav";
 const ONE_VOICE = "fr-une-voix.wav";
@@ -88,7 +88,7 @@ test("logic-002 : un renommage fait ailleurs pendant un enregistrement n'est pas
   await amendStored(page, "coupee", { 1: "Marie" });
   const slicesBefore = (await storedSessions(page))[0].pieces[1]?.slices ?? 0;
   await expect.poll(async () => (await storedSessions(page))[0].pieces[1]?.slices ?? 0, { timeout: 30_000 }).toBeGreaterThanOrEqual(slicesBefore + 2);
-  await holdStop(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
 
   // Assert
@@ -142,7 +142,7 @@ test("logic-004 : un échec du moteur pendant l'enregistrement ne bloque pas l'a
   await page.waitForTimeout(1500);
 
   // Act : l'arrêt doit aboutir à l'écran de la séance
-  await holdStop(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 60_000 });
 
   // Assert : la fiche terminée garde l'arriéré, puis le rattrapage le transcrit

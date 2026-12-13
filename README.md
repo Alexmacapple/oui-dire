@@ -5,7 +5,7 @@ Repartir d'une réunion avec le texte de ce qui s'est dit, sans prendre de notes
 **[Guide d'utilisation](docs/guide.md)** · [Journal des changements](CHANGELOG.md) · Site : <https://alexmacapple.github.io/oui-dire/>
 
 <p>
-  <img src="docs/images/enregistrement-en-cours.png" width="240" alt="Écran d'enregistrement : bandeau rouge « Enregistrement en cours », minuteur à 00:00:30, texte transcrit au fil de la parole, bouton « Maintenir pour arrêter ».">
+  <img src="docs/images/enregistrement-en-cours.png" width="240" alt="Écran d’enregistrement avec le bandeau rouge « Enregistrement en cours », le minuteur, le texte transcrit et le bouton « Arrêter ».">
   <img src="docs/images/seance-terminee.png" width="240" alt="Écran d'une séance terminée : date, début, durée et langue, boutons « Partager le texte » et « Copier », lecteur audio et texte de la réunion.">
 </p>
 
@@ -35,6 +35,8 @@ Ouvrir ensuite l'app depuis son icône, en Wi-Fi la première fois (308 Mo, une 
 **Si vous devez changer d’app sur iPhone**, testez d’abord la [copie de secours dans Safari](docs/guide.md#changer-dapp-sur-iphone). Elle peut conserver la parole si le traitement en direct se fige. La continuité sur iPhone reste à vérifier. Pour une réunion importante, gardez Ouï-dire au premier plan.
 
 **Sur Android**, essayez l’écran partagé si vous devez consulter une autre application. Gardez Chrome visible. Quand Android rend le micro muet, le direct et la copie peuvent tous les deux perdre la parole.
+
+Pour terminer la prise, touchez **Arrêter**, puis **Oui, arrêter**. Le bouton **Continuer** permet de poursuivre la séance sans coupure.
 
 Après l’arrêt, utilisez **Passages à vérifier** pour écouter les moments signalés sur chaque piste disponible. [Comment vérifier une prise](docs/guide.md#vérifier-une-prise).
 

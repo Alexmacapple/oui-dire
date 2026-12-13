@@ -292,7 +292,7 @@ test("A11Y : la barre d'enregistrement est une zone de repère nommée, à l'acc
   await expect(dock.getByRole("button", { name: "Démarrer l'enregistrement" })).toBeVisible();
   await useFakeMic(page, "fr-courte.wav");
   await startRecording(page);
-  await expect(dock.getByRole("button", { name: "Maintenir pour arrêter" })).toBeVisible();
+  await expect(dock.getByRole("button", { name: "Arrêter", exact: true })).toBeVisible();
 });
 
 test("r1-z03-003 : un micro déjà muet au démarrage est annoncé avec le démarrage, pas seulement affiché", async ({ page }) => {

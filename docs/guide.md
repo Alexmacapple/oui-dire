@@ -47,7 +47,7 @@ Pour examiner un essai, ouvrez **Réglages** puis **Diagnostic du moteur** et ch
 
 Toucher **Démarrer l'enregistrement**. Le texte apparaît au fil de la parole. Poser le téléphone sur la table, écran allumé.
 
-Pour arrêter, **maintenir** le bouton « Maintenir pour arrêter » une seconde : un appui bref ne fait rien. Sans pouvoir maintenir, toucher « Arrêter sans maintenir », puis « Oui, arrêter ».
+Pour terminer la prise, toucher **Arrêter**, puis **Oui, arrêter**. Le micro reste actif pendant la confirmation. Pour revenir à la prise en cours, toucher **Continuer**.
 
 ## Si ça coupe
 

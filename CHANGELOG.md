@@ -17,6 +17,7 @@ Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail t
 
 ### Corrections
 
+- Le bouton « Arrêter » remplace l’appui long. Toucher « Oui, arrêter » pour terminer la prise ou « Continuer » pour la poursuivre sans interruption.
 - Après réouverture, la séance et le diagnostic signalent les copies de secours incomplètes ou anciennes. Les fragments disponibles restent accessibles.
 - La réécoute inclut le début d’une coupure survenue en arrière-plan. Un silence de cinq secondes reste signalé même si la parole reprend dans le même paquet audio.
 - Le journal exclut du bilan de l’absence la tranche enregistrée au départ et les écritures validées après le retour. Les horaires estimés sont signalés.

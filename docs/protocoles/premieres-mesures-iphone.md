@@ -50,7 +50,7 @@ Valeurs attendues dans le résumé copié :
 1. Ouvrir <https://alexmacapple.github.io/oui-dire/>.
 2. Attendre le statut « Prête » sous la date, toucher « Démarrer l'enregistrement », autoriser le micro.
 3. Parler ou lire un texte à voix haute pendant cinq minutes, écran allumé, sans quitter Safari.
-4. Maintenir « Maintenir pour arrêter » une seconde, et attendre l'écran de la séance.
+4. Toucher « Arrêter », puis « Oui, arrêter » et attendre l’écran de la séance.
 5. Noter : la page a-t-elle planté ou s'est-elle rechargée ? le texte est-il allé jusqu'au bout ? le téléphone
    a-t-il chauffé ? Faire une capture d'écran du texte final.
 

@@ -376,16 +376,13 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="solid" cx="12" cy="12" r="5"/></svg>
         <span>Démarrer l'enregistrement</span>
       </button>
-      <button class="record-button record-button--stop" id="stop" type="button" aria-describedby="dock-hint" hidden>
+      <button class="record-button record-button--stop" id="stop" type="button" aria-controls="stop-confirm" hidden>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="5" y="5" width="14" height="14" rx="1"/></svg>
-        <span>Maintenir pour arrêter</span>
+        <span>Arrêter</span>
       </button>
       <p class="dock__hint" id="dock-hint">Disponible dès que le modèle est chargé.</p>
-      <!-- l'autre chemin vers l'arrêt, pour qui ne peut pas maintenir un appui (lecteur d'écran, commande vocale,
-           difficulté motrice) : un bouton discret, puis une confirmation. Deux gestes à deux endroits. -->
-      <button class="button--quiet" id="stop-ask" type="button" aria-expanded="false" aria-controls="stop-confirm" hidden>Arrêter sans maintenir</button>
       <div class="stop-confirm" id="stop-confirm" role="group" aria-labelledby="stop-confirm-title" hidden>
-        <p id="stop-confirm-title">Arrêter l'enregistrement ?</p>
+        <p id="stop-confirm-title" tabindex="-1">Arrêter l'enregistrement ?</p>
         <div class="actions">
           <button type="button" class="button--primary" id="stop-yes">Oui, arrêter</button>
           <button type="button" id="stop-no">Continuer</button>

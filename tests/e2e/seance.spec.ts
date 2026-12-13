@@ -1,7 +1,7 @@
 // Ticket #7 : une séance enregistrée, sauvegardée au fil de l'eau, listée, relue et réécoutée.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { dictate, expectNoOffsiteRequests, expectReady, fakeMicDone, forbidOffsiteRequests, holdStop, ISOLATED, MAX_WER, openReady, references, slowEngine, startRecording, stopRecording, storedAudioSeconds, storedSessions, useFakeMic } from "../support/app.ts";
+import { dictate, expectNoOffsiteRequests, expectReady, fakeMicDone, forbidOffsiteRequests, confirmStop, ISOLATED, MAX_WER, openReady, references, slowEngine, startRecording, stopRecording, storedAudioSeconds, storedSessions, useFakeMic } from "../support/app.ts";
 import { wer } from "../support/wer.ts";
 
 const ONE_VOICE = "fr-une-voix.wav";
@@ -198,7 +198,7 @@ test("à l'arrêt avec un arriéré, la progression s'affiche et le texte se com
 
   // Act : arrêter dès la fin de la parole, avant que tout soit transcrit
   const atStop = await page.locator("#final-text").innerText();
-  await holdStop(page);
+  await confirmStop(page);
 
   // Assert : l'écran annonce le rattrapage et sa progression, l'enregistrement n'est plus signalé en cours
   await expect(page.getByRole("heading", { name: "Fin de la transcription" })).toBeVisible();
@@ -312,54 +312,90 @@ test("le français est la langue par défaut ; une autre langue choisie est appl
   await expect(page.getByLabel("Langue des prochaines séances")).toHaveValue("en");
 });
 
-test("le geste d'arrêt ne se déclenche pas par erreur, et il a une alternative au clavier et sans appui maintenu", async ({ page }) => {
-  await openReady(page, ISOLATED);
-  await useFakeMic(page, ONE_VOICE);
-  await startRecording(page);
-  const band = page.locator("#recording-band");
+test.describe("arrêt en deux gestes", () => {
+  test.use({ serviceWorkers: "block" });
 
-  // un appui bref ne fait rien
-  await holdStop(page, 400);
-  await page.locator("#stop").click();
-  await page.waitForTimeout(1200);
-  await expect(band).toBeVisible();
+  test("après plusieurs retours, un toucher demande confirmation et seul le second choix arrête", async ({ page, context }, info) => {
+    const offsite = await forbidOffsiteRequests(context);
+    await openReady(page, ISOLATED);
+    await page.click("#nav-settings");
+    await page.check("#backup-enabled");
+    await page.click("#nav-back");
+    await useFakeMic(page, ONE_VOICE);
+    await startRecording(page);
+    const band = page.locator("#recording-band");
+    const stop = page.getByRole("button", { name: "Arrêter", exact: true });
+    const question = page.getByRole("group", { name: "Arrêter l'enregistrement ?" });
+    const confirm = question.getByRole("button", { name: "Oui, arrêter" });
+    await expect(stop).toBeVisible({ timeout: 3000 });
+    // Les événements de visibilité reproduisent le retour dans la page, sans simuler la politique du micro.
+    for (let i = 0; i < 3; i++) {
+      for (const state of ["hidden", "visible"]) {
+        await page.evaluate((value) => {
+          Object.defineProperty(document, "visibilityState", { configurable: true, value });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, state);
+      }
+    }
+    await page.evaluate(() => Reflect.deleteProperty(document, "visibilityState"));
+    await expect(page.locator("#clock")).toHaveText(/00:00:0[1-9]/);
+    await page.screenshot({ path: info.outputPath("prise.png"), scale: "css" });
+    const box = (await stop.boundingBox())!;
+    await stop.tap();
+    await expect(question).toBeVisible();
+    await expect(page.locator("#stop-confirm-title")).toBeFocused();
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    const target = (await confirm.boundingBox())!;
+    expect(target.y + target.height, "un deuxième toucher au même endroit ne doit pas confirmer").toBeLessThanOrEqual(box.y);
+    await page.screenshot({ path: info.outputPath("confirmation.png"), scale: "css" });
+    const before = seconds(await page.locator("#clock").innerText());
+    await expect.poll(async () => seconds(await page.locator("#clock").innerText())).toBeGreaterThan(before);
+    await expect(band).toBeVisible();
+    await question.getByRole("button", { name: "Continuer" }).tap();
+    await expect(question).toBeHidden();
+    await expect(stop).toBeFocused();
+    await expect(band).toBeVisible();
+    await fakeMicDone(page);
+    await stop.tap();
+    await confirm.tap();
+    await expect(band).toBeHidden();
+    await expect(page.locator("#view-session")).toBeVisible({ timeout: 90_000 });
+    const sessions = await storedSessions(page);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].pieces[0].state).toBe("done");
+    expect(sessions[0].pieces[0].backupState).toBe("finalized");
+    expect(wer(references[ONE_VOICE].text, await page.locator("#session-text").innerText())).toBeLessThanOrEqual(MAX_WER);
+    await expectNoOffsiteRequests(page, offsite);
+  });
 
-  // un appui qui glisse hors du geste est annulé
-  const box = (await page.locator("#stop").boundingBox())!;
-  await page.mouse.move(box.x + 40, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 4 });
-  await page.waitForTimeout(1300);
-  await page.mouse.up();
-  await expect(band).toBeVisible();
-
-  // sans maintenir : un bouton discret, puis une confirmation ; le bouton seul ne coupe rien, « Continuer » non plus
-  await page.getByRole("button", { name: "Arrêter sans maintenir" }).click();
-  await expect(page.getByRole("group", { name: "Arrêter l'enregistrement ?" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Oui, arrêter" })).toBeFocused();
-  await page.getByRole("button", { name: "Continuer" }).click();
-  await expect(page.getByRole("group", { name: "Arrêter l'enregistrement ?" })).toBeHidden();
-  await expect(band).toBeVisible();
-
-  // clavier : Entrée relâchée trop tôt ne fait rien, Entrée tenue une seconde arrête
-  await page.locator("#stop").focus();
-  await page.keyboard.down("Enter");
-  await page.waitForTimeout(300);
-  await page.keyboard.up("Enter");
-  await page.waitForTimeout(1200);
-  await expect(band).toBeVisible();
-  await page.keyboard.down("Enter");
-  await page.waitForTimeout(1300);
-  await page.keyboard.up("Enter");
-  await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
-  await expect(band).toBeHidden();
-
-  // et la confirmation arrête aussi : seconde séance, arrêtée sans maintenir
-  await page.getByRole("link", { name: "Séances" }).click();
-  await useFakeMic(page, ONE_VOICE);
-  await startRecording(page);
-  await page.getByRole("button", { name: "Arrêter sans maintenir" }).click();
-  await page.getByRole("button", { name: "Oui, arrêter" }).click();
-  await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
-  expect((await storedSessions(page)).map((session) => session.pieces.at(-1)!.state)).toEqual(["done", "done"]);
+  test("un appui prolongé ne coupe rien et le clavier permet d’annuler puis de confirmer", async ({ page, context }) => {
+    const offsite = await forbidOffsiteRequests(context);
+    await openReady(page, ISOLATED);
+    await useFakeMic(page, "fr-courte.wav");
+    await startRecording(page);
+    const stop = page.locator("#stop");
+    const box = (await stop.boundingBox())!;
+    // Vérifier le geste immobile et le glissement de 12 pixels qui annulait l’ancien maintien.
+    for (const delta of [0, 12]) {
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      if (delta) await page.mouse.move(x + delta, y);
+      await page.waitForTimeout(1250);
+      await expect(page.locator("#recording-band")).toBeVisible({ timeout: 1500 });
+      await page.mouse.up();
+      await expect(page.locator("#stop-confirm")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(stop).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#stop-confirm-title")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#stop-yes")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.locator("#view-session")).toBeVisible({ timeout: 90_000 });
+    expect((await storedSessions(page))[0].pieces[0].state).toBe("done");
+    await expectNoOffsiteRequests(page, offsite);
+  });
 });

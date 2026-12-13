@@ -2,7 +2,7 @@
 // et une séance laissée par un autre onglet se rattrape dès qu'on la rouvre.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { expectReady, holdStop, ISOLATED, openReady, putStoredSession, putStoredSlice, startRecording, storedSessions, useFakeMic } from "../support/app.ts";
+import { expectReady, confirmStop, ISOLATED, openReady, putStoredSession, putStoredSlice, startRecording, storedSessions, useFakeMic } from "../support/app.ts";
 
 /** Un enregistrement en cours dont la sauvegarde échoue faute de place : l'alerte est affichée. */
 async function recordingOutOfSpace(page: Page): Promise<void> {
@@ -61,7 +61,7 @@ test("un refus passager des écritures, rattrapé, retire l'alerte pendant l'enr
   await expect(page.locator("#failure")).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("#recording-band")).toBeVisible();
   await expect(page.locator("#announcer")).toHaveText("La sauvegarde a repris.");
-  await holdStop(page);
+  await confirmStop(page);
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });
   await expect(page.locator("#after-stop")).toBeVisible();
   await expect(page.locator("#failure")).toBeHidden();
@@ -80,7 +80,7 @@ test("l'échec de la fin d'une séance reste affiché sur l'écran de la séance
   });
 
   // Act : arrêter, depuis l'accueil (l'ancre change, donc navigation)
-  await holdStop(page);
+  await confirmStop(page);
 
   // Assert
   await expect(page.locator("#view-session")).toBeVisible({ timeout: 120_000 });

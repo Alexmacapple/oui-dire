@@ -5,7 +5,6 @@ import { UnsupportedAudioError } from "./audio.ts";
 import { catchUp, markInterrupted } from "./catchup.ts";
 import type { CatchUpProgress } from "./catchup.ts";
 import { clock, dateParts, duration, fullDate, hour, space, spokenDuration } from "./format.ts";
-import { onHold } from "./hold.ts";
 import { IMPORT_AUDIO_DELETED, importFile } from "./import.ts";
 import type { ImportStep } from "./import.ts";
 import { APP_BASE, devHost, speakersEnabled } from "./config.ts";
@@ -43,7 +42,6 @@ const failure = element<HTMLDivElement>("failure");
 const announcer = element<HTMLParagraphElement>("announcer");
 const record = element<HTMLButtonElement>("record");
 const stop = element<HTMLButtonElement>("stop");
-const stopAsk = element<HTMLButtonElement>("stop-ask");
 const stopConfirm = element<HTMLDivElement>("stop-confirm");
 const dockHint = element<HTMLParagraphElement>("dock-hint");
 
@@ -63,7 +61,6 @@ const HINT_MODEL_FAILED = "Indisponible : le modèle n'a pas pu être chargé. L
 /** posé une fois le modèle chargé : s'il manque ensuite, c'est que le navigateur l'a effacé */
 const MODEL_READY_KEY = "oui-dire:modele-pret";
 const HINT_READY = "Rien ne quitte ce téléphone.";
-const HINT_RECORDING = "Un appui bref ne fait rien : maintenir une seconde.";
 /** En dessous, un retard de transcription est le fonctionnement normal : on ne l'affiche pas. */
 const LAG_SHOWN_FROM_SECONDS = 5;
 
@@ -179,13 +176,10 @@ function show(view: ViewName, title: string, focus: boolean): void {
   element("install-banner").hidden = !(installBanner && (view === "home" || view === "first"));
   element("dock").hidden = !(view === "home" || view === "first" || live);
   record.hidden = !(view === "home" || view === "first");
-  stop.hidden = !live;
-  stopAsk.hidden = !live;
-  if (!live) {
-    stopConfirm.hidden = true;
-    stopAsk.setAttribute("aria-expanded", "false");
-  }
-  dockHint.textContent = live ? HINT_RECORDING : speech ? HINT_READY : modelFailure ? modelFailureHint : view === "first" ? HINT_DOWNLOADING : HINT_LOADING;
+  if (!live) stopConfirm.hidden = true;
+  stop.hidden = !live || !stopConfirm.hidden;
+  dockHint.hidden = live;
+  dockHint.textContent = speech ? HINT_READY : modelFailure ? modelFailureHint : view === "first" ? HINT_DOWNLOADING : HINT_LOADING;
   document.title = `${title} - Ouï-dire`;
   if (view !== "session") player.close();
   if (changed && focus) {
@@ -819,7 +813,7 @@ function renderRecording(view: RecordingView): void {
     const face = element("clock");
     face.textContent = clock(seconds);
     face.setAttribute("aria-label", `Durée enregistrée : ${spokenDuration(seconds)}`);
-    const saved = view.savedAt === null ? "pas encore sauvegardé" : `sauvegardé il y a ${Math.max(0, Math.round((Date.now() - view.savedAt) / 1000))} s`;
+    const saved = view.savedAt === null ? "pas encore sauvegardé" : `sauvegardé il y a ${Math.max(0, Math.round((Date.now() - view.savedAt) / 1000))}\u00a0s`;
     const source = view.backup ? "Direct " : "";
     element("clock-caption").textContent = `${view.screenHeld ? "Écran maintenu allumé" : "L'écran peut s'éteindre"} · ${source}${saved}`;
   }
@@ -1062,17 +1056,21 @@ element("resume-offer-button").addEventListener("click", () => {
   }
   void startRecording(session);
 });
-onHold(stop, () => void stopRecording());
-stopAsk.addEventListener("click", () => {
+// La capture continue tant que la personne n’a pas confirmé.
+stop.addEventListener("click", () => {
+  stop.hidden = true;
   stopConfirm.hidden = false;
-  stopAsk.setAttribute("aria-expanded", "true");
-  element("stop-yes").focus();
+  element("stop-confirm-title").focus();
 });
-element("stop-yes").addEventListener("click", () => void stopRecording());
-element("stop-no").addEventListener("click", () => {
+function cancelStop(): void {
   stopConfirm.hidden = true;
-  stopAsk.setAttribute("aria-expanded", "false");
-  stopAsk.focus();
+  stop.hidden = false;
+  stop.focus();
+}
+element("stop-yes").addEventListener("click", () => void stopRecording());
+element("stop-no").addEventListener("click", cancelStop);
+stopConfirm.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") cancelStop();
 });
 
 // --- Démarrage ---

@@ -184,9 +184,9 @@ Une palette de papier et d'encre, avec un carton vert pour l'action et un vermil
 - **Vert profond, carton pressé** (`#0a3528`, `board-deep`) : fond des boutons verts pendant l'appui (`:active`). Il ne sert qu'à cet état.
 
 ### Secondary
-- **Vermillon, le jour marqué** (`#c8321e`, `mark`) : fond du bandeau « Enregistrement en cours », cerne de 3 px du bouton d'arrêt et bord de tête de son remplissage. Rien d'autre ne prend cette teinte pleine.
+- **Vermillon, le jour marqué** (`#c8321e`, `mark`) : fond du bandeau « Enregistrement en cours », cerne de 3 px du bouton d'arrêt. Rien d'autre ne prend cette teinte pleine.
 - **Vermillon profond** (`#9f2514`, `mark-deep`) : libellé et pictogramme du bouton d'arrêt, et rien d'autre. Plus sombre que `mark` pour tenir un contraste de texte sur papier.
-- **Vermillon lavé** (`#fbe9e5`, `mark-wash`) : voile qui remplit le bouton d'arrêt pendant l'appui, et rien d'autre.
+- **Vermillon lavé** (`#fbe9e5`, `mark-wash`) : fond du bouton d’arrêt pendant le toucher.
 
 ### Neutral
 - **Papier blanc froid** (`#fbfcfb`, `paper`) : fond de page, du quai du bas, des boutons secondaires et des champs.
@@ -214,11 +214,11 @@ Texte, seuil 4,5:1 (3:1 pour le texte large, à partir de 24 px, ou 18,66 px en 
 - Vert pâle sur vert bouteille : 6,5:1 (état de l'en-tête).
 - Blanc pur sur vermillon : 5,3:1 (bandeau d'enregistrement).
 - Vermillon profond sur papier : 7,4:1 (libellé du bouton d'arrêt).
-- Vermillon profond sur vermillon lavé : 6,5:1 (libellé du bouton d'arrêt pendant le remplissage).
+- Vermillon profond sur vermillon lavé : 6,5:1 (libellé du bouton d'arrêt pendant le toucher).
 
 Composants graphiques et contours de focus, seuil 3:1 :
 - Vermillon sur papier : 5,2:1 (cerne de 3 px du bouton d'arrêt).
-- Vermillon sur vermillon lavé : 4,6:1 (bord de tête du remplissage).
+- Vermillon sur vermillon lavé : 4,6:1 (bordure du bouton pendant le toucher).
 - Blanc carton sur vermillon : 4,9:1 (contour de focus dans le bandeau).
 - Encre sur papier : 16,3:1 (contour de focus ailleurs, voir plus haut).
 
@@ -264,7 +264,7 @@ Cibles tactiles : 3 rem (48 px) pour les boutons, 5,5 rem (88 px) pour le bouton
 
 L'action principale vit dans le quai du bas (`position: sticky`, `bottom: 0`), filet de 2 px d'encre au-dessus, dans la zone du pouce ; elle est accompagnée d'une ligne d'indication centrée.
 
-Le mouvement est minimal : le seul mouvement continu est le clignotement du pictogramme du bandeau d'enregistrement (opacité à 0,35 une moitié du cycle de 2 s, par paliers), supprimé sous `prefers-reduced-motion: reduce`. Le remplissage du bouton d'arrêt est un retour d'appui, décrit dans Components.
+Le mouvement est minimal : le seul mouvement continu est le clignotement du pictogramme du bandeau d'enregistrement (opacité à 0,35 une moitié du cycle de 2 s, par paliers), supprimé sous `prefers-reduced-motion: reduce`.
 
 ## Elevation & Depth
 
@@ -298,25 +298,24 @@ La forme porte le sens de l'enregistrement : rond (cercle cerné avec point plei
 Un seul grand bouton de 5,5 rem de haut dans le quai, pictogramme de 2,5 rem et libellé de 1,25 rem. Il porte deux états et deux sens ; ils sont distingués sans la couleur.
 
 - **Arrêté (« Démarrer l'enregistrement ») :** fond vert bouteille, texte blanc carton, pictogramme du rond (cercle cerné avec point plein). Pendant l'appui, fond vert profond. C'est un lien vers l'écran d'enregistrement dans la maquette, un bouton dans l'app.
-- **En cours, bouton d'arrêt (classe `record-button--stop`, « Maintenir pour arrêter ») :** fond papier, bordure vermillon de 3 px, texte vermillon profond, pictogramme du carré plein. Il n'est plus plein : il change de nature, d'un bouton « marche » à un bouton « arrêt » qu'il faut mériter.
-- **Pendant l'appui (remplissage) :** un voile en vermillon lavé, bordé à droite d'un trait vermillon de 3 px, traverse le bouton de gauche à droite. Au repos il est hors du bouton (`translateX(-101%)`, retour en 0,15 s) ; pendant l'appui il avance en `linear` sur `--hold-duration` (1 s). Le fond du bouton reste papier : seul le voile progresse. Le libellé et le pictogramme restent au-dessus du voile.
+- **En cours** — Le bouton « Arrêter » (`record-button--stop`) présente un fond papier, une bordure vermillon de 3 px, un texte vermillon profond et un carré plein. Le fond passe au vermillon lavé pendant le toucher.
 - **Désactivé :** les règles de bouton désactivé l'emportent (papier ombré, bordure filet, texte encre atténuée), sur toute la largeur et à 5,5 rem. Vu à l'écran de premier lancement tant que le modèle n'est pas téléchargé.
-- **Focus :** contour de 3 px d'encre, décalé de 2 px hors du bouton, donc sur le papier du quai. Le contour n'est pas rogné malgré `overflow: hidden`, puisqu'il est tracé hors de la boîte.
+- **Focus :** contour de 3 px d'encre, décalé de 2 px hors du bouton, donc sur le papier du quai.
 
 Ce qui distingue « en cours » de « arrêté » sans la couleur, ensemble et jamais isolément :
 - le bandeau en haut de l'écran, avec le texte « Enregistrement en cours » et un pictogramme de rond qui clignote (`role="status"`) ;
 - la forme du pictogramme du bouton : rond pour démarrer, carré pour arrêter ;
-- le libellé : « Démarrer l'enregistrement » contre « Maintenir pour arrêter » ;
-- le minuteur de 6 rem qui avance, avec son nom accessible (`role="timer"`) ;
-- l'indication sous le bouton, reliée à lui par `aria-describedby` : « Un appui bref ne fait rien : maintenir une seconde. »
+- le libellé : « Démarrer l'enregistrement » contre « Arrêter » ;
+- le minuteur en chiffres fixes qui avance, avec son nom accessible (`role="timer"`).
 
-Ce qui relève de la maquette, et ce que le code de l'app doit garantir :
-- La maquette n'a que le remplissage en CSS pur sur `:active`, avec la classe `.is-holding` prévue pour le piloter depuis le script. Elle ne déclenche rien.
-- L'app doit n'arrêter l'enregistrement qu'après un appui maintenu pendant toute la durée `--hold-duration`. Un appui bref, ou un relâchement avant la fin, ne fait rien et le voile se retire.
-- L'appui s'arme sur `pointerdown` et pose la classe `.is-holding` ; ne pas compter sur `:active` seul, que Safari sur iOS n'applique pas toujours sans écouteur tactile.
-- L'appui s'annule, sans arrêter, sur `pointerup` avant la fin, sur `pointercancel`, si le doigt glisse de plus de 10 px ou si un second contact apparaît pendant l'appui. Ces annulations couvrent la paume ou la main qui saisit le téléphone posé sur la table, qu'une simple durée ne protège pas.
-- L'app offre deux alternatives, absentes de la maquette. Au clavier, tenir Entrée ou Espace une seconde vaut l'appui maintenu. Pour qui ne peut pas maintenir un appui (lecteur d'écran, commande vocale, difficulté motrice), un bouton discret « Arrêter sans maintenir », sous l'indication du quai, ouvre une confirmation (« Oui, arrêter », « Continuer ») : deux gestes à deux endroits, donc pas d'arrêt par effleurement. Un bouton masqué à la vue a été écarté : placé sous le bouton d'arrêt, il ne reçoit pas l'activation d'un lecteur d'écran, qui simule un toucher au centre de l'élément.
-- La durée annoncée dans l'indication du quai doit rester égale à `--hold-duration` : une seconde aujourd'hui.
+#### Confirmation de l’arrêt
+
+Toucher « Arrêter » remplace le bouton par la question « Arrêter l'enregistrement ? » et deux choix. Le focus va sur la question. L’enregistrement continue en attendant la réponse.
+
+- « Oui, arrêter » termine la prise. Il se trouve au-dessus de la zone du premier toucher.
+- « Continuer » occupe l’emplacement initial, ferme la confirmation et rend le focus à « Arrêter ». Échap a le même effet.
+- Les commandes utilisent les boutons natifs au toucher comme au clavier. Aucun délai ni maintien du doigt n’est requis.
+- En paysage sur un écran bas, la hauteur du bouton et la taille du minuteur diminuent pour conserver les choix et la durée visibles.
 
 ### Bandeau d'enregistrement
 Fond vermillon plein, texte blanc pur de 1,25 rem en 700, pictogramme du rond à gauche, 2,75 rem de haut au moins, zone sûre du haut respectée. Il remplace l'en-tête vert pendant l'enregistrement : le haut de l'écran change de couleur et de mot. Le pictogramme clignote par paliers sur 2 s (supprimé en mouvement réduit) ; le texte ne clignote jamais.
@@ -366,5 +365,5 @@ Barre de 0,75 rem, bordure d'encre de 1 px, remplissage vert bouteille, accompag
 - **Don't** arrondir au-delà de 3 px ni passer les boutons en pilule.
 - **Don't** employer une police d'icônes ou une bibliothèque d'icônes ; pas de glyphes de texte comme pictogrammes.
 - **Don't** reprendre la page par défaut de la catégorie : fond gris, point rouge, forme d'onde.
-- **Don't** laisser l'arrêt de l'enregistrement se déclencher sur un appui bref.
+- **Don't** arrêter la prise au premier toucher ou placer la confirmation sous le doigt qui l’a demandée.
 - **Don't** annoncer une vitesse de transcription : elle n'est pas mesurée sur l'iPhone de référence.

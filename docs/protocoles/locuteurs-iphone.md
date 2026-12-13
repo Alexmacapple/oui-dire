@@ -18,7 +18,7 @@ Limites connues avant mesure :
 
 1. Dans Safari, ouvrir `https://alexmacapple.github.io/oui-dire/?locuteurs=1`. Le drapeau est alors allumé sur ce téléphone, dans Safari, et le reste. L'app ajoutée à l'écran d'accueil a son propre stockage : elle ne voit pas ce drapeau, le protocole se fait donc dans Safari.
 2. Attendre « Prête, hors connexion ».
-3. Enregistrer une conversation à deux voix d'environ cinq minutes, téléphone posé sur la table. Arrêter par l'appui maintenu.
+3. Enregistrer une conversation à deux voix d'environ cinq minutes, téléphone posé sur la table. Toucher « Arrêter », puis « Oui, arrêter ».
 4. Attendre que tout le texte soit transcrit (la section « Transcription de l'audio sauvegardé » disparaît).
 5. Dans la section « Locuteurs », toucher « Identifier les locuteurs ». Relever la durée du téléchargement du modèle, puis celle de l'écoute des voix.
 6. Relire le texte : combien de voix distinguées, et les paragraphes sont-ils attribués à la bonne personne ?
