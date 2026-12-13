@@ -1,5 +1,7 @@
 // L'enregistrement d'un morceau de séance : le micro, la transcription au fil de la parole, la sauvegarde par
 // tranches, le verrou qui réserve l'enregistrement à un seul onglet, et l'écran maintenu allumé.
+import { AudioBackup } from "./backup.ts";
+import type { BackupState } from "./backup.ts";
 import { SAMPLE_RATE } from "./audio.ts";
 import { backlogSeconds, newPiece, newSession, sessionState } from "./sessions.ts";
 import type { Piece, Session } from "./sessions.ts";
@@ -116,6 +118,9 @@ export class MicrophoneError extends Error {
 
 /** Ce que l'écran d'enregistrement affiche. */
 export type RecordingView = {
+  backup?: BackupState;
+  directStalled?: boolean;
+  risk?: boolean;
   /** secondes écoutées depuis le démarrage du morceau */
   seconds: number;
   /** date de la dernière tranche validée dans le stockage, ou null avant la première */
@@ -259,6 +264,8 @@ const joinPcm = (head: Int16Array, tail: Int16Array): Int16Array => {
 };
 
 export type RecordingOptions = {
+  backup?: boolean;
+  playAndRecord?: boolean;
   /** la séance interrompue à reprendre ; sans elle, une séance neuve est créée */
   session?: Session;
   /** la langue d'une séance neuve (une reprise garde la langue de sa séance) */
@@ -267,11 +274,30 @@ export type RecordingOptions = {
 };
 
 
+/** Essai indépendant du secours. Safari décide des droits du micro, quel que soit le profil demandé. */
+function requestAudioSession(): () => void {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) {
+      const previous = session.type;
+      session.type = "play-and-record";
+      return () => {
+        try {
+          if (session.type === "play-and-record") session.type = previous;
+        } catch { /* le navigateur a déjà repris la session */ }
+      };
+    }
+  } catch { /* API absente ou réglage refusé, laisser le navigateur choisir */ }
+  return () => {};
+}
+
 export class Recording {
   /** la séance enregistrée ; pour une reprise, la fiche relue dans le stockage au démarrage */
   session: Session;
   readonly piece: Piece;
   private live!: LiveSession;
+  private backup?: AudioBackup;
+  private restoreSession?: () => void;
   private release: () => void = () => {};
   private readonly screen: ScreenHold;
   private readonly onView: (view: RecordingView) => void;
@@ -310,6 +336,8 @@ export class Recording {
   private trackMuted = false;
   /** plus aucun audio n'arrive depuis STALL_ALERT_MS, sans événement de piste */
   private stalled = false;
+  private risk = false;
+  private left?: TraceMark;
   private lastAudioAt = 0;
   private lastTickAt = 0;
   private watchdog: ReturnType<typeof setInterval> | undefined;
@@ -330,10 +358,31 @@ export class Recording {
     // l'écriture du départ est tentée tout de suite, après les écritures déjà en route (une écriture en parallèle
     // pourrait remettre dans le stockage une fiche plus ancienne) : si le système arrête l'app ensuite, la fiche garde
     // au moins le départ. Elle est marquée : elle ne prouve pas que la capture a continué
-    if (hidden && this.ready && !this.ending) this.write(() => this.writePiece(true), false);
+    if (!this.ready || this.ending) return;
+    if (hidden) {
+      this.left = this.mark("hidden");
+      this.flush(true); // conserver aussi la fraction de tranche déjà captée avant un éventuel gel
+      this.write(() => this.writePiece(true), false);
+    } else {
+      const left = this.left;
+      this.left = undefined;
+      if (left && ((Date.now() - left.t) / 1000 - (this.heard() - left.heard) > 1 || this.muted() > (left.muted ?? 0))) {
+        this.risk = true;
+        this.emit();
+      }
+      this.resumeContext();
+    }
   };
   private readonly onFreeze = () => this.note("freeze");
-  private readonly onResume = () => this.note("resume");
+  private readonly onResume = () => {
+    this.note("resume");
+    this.resumeContext();
+  };
+
+  private resumeContext(): void {
+    const ctx = this.live.ctx;
+    if (!this.ending && ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {});
+  }
 
   /** une écriture a échoué sans être rattrapée, ou le moteur ne répond plus à l'arrêt : l'arrêt rejette avec failure */
   private get failed(): boolean {
@@ -445,11 +494,13 @@ export class Recording {
       lockError = error;
       return null;
     });
+    if (options.playAndRecord) recording.restoreSession = requestAudioSession();
     const mic = live.start().then(() => null, (error: unknown) => new MicrophoneError(error));
     const [release, micError] = await Promise.all([lock, mic]);
     if (!release || micError) {
       release?.();
       void live.stop();
+      recording.restoreSession?.();
       throw micError ?? lockError ?? new BusyError();
     }
     recording.release = release;
@@ -472,9 +523,16 @@ export class Recording {
       // rien ne doit rester tenu : ni le verrou (sinon BusyError à chaque essai, suppressions bloquées), ni le micro
       release();
       void live.stop();
+      recording.restoreSession?.();
       throw error;
     }
     recording.ready = true;
+    if (options.backup && live.stream) {
+      recording.backup = new AudioBackup();
+      recording.backup.start(live.stream, recording.session.id, recording.piece.id, () => {
+        if (!recording.ending && !recording.closed) recording.emit();
+      });
+    }
     recording.watchPage(true);
     recording.screen.start(); // avant watchMicrophone : un micro déjà coupé clôt aussitôt, écran rendu compris
     recording.watchAudio(); // avant watchMicrophone : la fin d'un micro déjà coupé arrête aussi le chien de garde
@@ -506,7 +564,9 @@ export class Recording {
       // le journal d'essai : la capture s'arrête ici ; ce qui sera écrit ensuite vient du rattrapage, pas du direct
       this.note("stop");
       // l'écran reste allumé pendant la fin de la transcription : il n'est rendu qu'à la fin (finally)
+      const backupDone = this.backup?.stop();
       const finished = this.live.stop(); // clôt l'énoncé ouvert et le met dans la file
+      this.restoreSession?.();
       this.flush(); // l'audio est en sécurité avant le rattrapage, qui peut durer
       this.stopTotal = this.live.debug().queuedSeconds;
       // un moteur qui ne rend plus rien (worker mort) ne doit pas garder le verrou : le reste devient de l'arriéré ;
@@ -536,6 +596,7 @@ export class Recording {
         this.flush(); // dernier essai pour l'audio refusé en route
         await this.drainWrites();
       }
+      await backupDone;
       this.piece.state = state;
       // sans échec du moteur, tout l'audio sauvegardé est transcrit ; sinon, la suite reste de l'arriéré à rattraper
       this.syncText();
@@ -629,6 +690,7 @@ export class Recording {
     const muted = (value: boolean) => {
       this.note(value ? "mute" : "unmute");
       this.trackMuted = value;
+      if (!value) this.resumeContext();
       this.emit();
     };
     const { signal } = this.listening;
@@ -646,7 +708,7 @@ export class Recording {
   /**
    * Chien de garde à l'horloge : iOS peut arrêter la capture sans « mute » ni « ended » (contexte audio interrompu).
    * Sans audio depuis STALL_ALERT_MS, l'écran le signale ; depuis STALL_CUT_MS, le morceau est clos comme un micro
-   * coupé, sauf si la piste est signalée muette (un appel en cours ne clôt pas : décision du micro muet).
+   * coupé, sauf si la piste est signalée muette ou si le secours écrit encore des fragments.
    */
   private watchAudio(): void {
     this.lastAudioAt = this.lastTickAt = Date.now();
@@ -656,7 +718,8 @@ export class Recording {
       if (now - this.lastTickAt > 3 * WATCH_EVERY_MS) this.lastAudioAt = now;
       this.lastTickAt = now;
       const silentFor = now - this.lastAudioAt;
-      if (silentFor > STALL_CUT_MS && !this.trackMuted) {
+      // Ne pas arrêter un encodeur indépendant qui écrit encore lorsque seul le direct paraît gelé.
+      if (silentFor > STALL_CUT_MS && !this.trackMuted && !this.backup?.progressing(now)) {
         this.cut();
         return;
       }
@@ -685,6 +748,9 @@ export class Recording {
       failure: this.deleted ? this.deletedMessage(this.deleted) : this.failure,
       interrupted: this.interrupted,
       deleted: this.deleted,
+      backup: this.backup?.state,
+      risk: this.risk,
+      directStalled: this.stalled && !this.trackMuted,
       microphoneMuted: this.trackMuted || this.stalled,
     };
   }
@@ -749,7 +815,7 @@ export class Recording {
   }
 
   /** Valide dans le stockage l'audio accumulé depuis la dernière tranche, avec la fiche de la séance. */
-  private flush(): void {
+  private flush(departure = false): void {
     if ((!this.pendingSamples && !this.unsaved) || !this.ready) return;
     const pcm = toPcm16(concat(this.pending, this.pendingSamples));
     this.pending = [];
@@ -768,7 +834,7 @@ export class Recording {
       piece.slices = index + 1;
       piece.endedAt = Date.now();
       this.syncText(piece);
-      const entry = this.stamp(piece);
+      const entry = this.stamp(piece, departure);
       let saved: PieceSaved;
       try {
         saved = await saveSlice(snapshot, piece.id, index, audio);

@@ -79,7 +79,7 @@ async function offerInstall(page: Page, outcome: "accepted" | "dismissed"): Prom
 const promptCalls = (page: Page) => page.evaluate(() => (window as unknown as { promptCalls?: string[] }).promptCalls ?? []);
 
 // Critère 1. Mutations : appeler loadModel avant d'attendre le choix dans boot() (src/main.ts) ; ou ne plus résoudre
-// chooseBrowser au clic sur « Utiliser dans le navigateur quand même ».
+// chooseBrowser au clic sur « Utiliser dans le navigateur ».
 test("#17 : onglet de téléphone neuf : l'écran d'installation, et aucun fichier du modèle demandé avant le choix", async ({ page, context, request, browserName }, testInfo) => {
   // Arrange
   const offsite = await forbidOffsiteRequests(context);
@@ -97,7 +97,7 @@ test("#17 : onglet de téléphone neuf : l'écran d'installation, et aucun fichi
   await expect(page).toHaveTitle("Ajouter à l'écran d'accueil - Ouï-dire");
 
   // Act : rester dans le navigateur
-  await page.getByRole("button", { name: "Utiliser dans le navigateur quand même" }).click();
+  await page.getByRole("button", { name: "Utiliser dans le navigateur" }).click();
 
   // Assert : l'écran actuel du premier lancement, et le téléchargement part (le témoin voit bien les requêtes)
   await expect(page.getByRole("heading", { level: 1, name: "Avant la première réunion, un téléchargement" })).toBeVisible();
@@ -117,6 +117,8 @@ test("#17 : sur iPhone, les étapes de Safari, même si un événement d'install
   await expect(steps).toContainText("Sur l'écran d'accueil");
   await expect(steps).toContainText("Ouvrir comme app web");
   await expect(steps).toContainText("Ajouter");
+  await expect(steps).toContainText("raccourci vers le navigateur par défaut");
+  await expect(page.locator("#install-safari")).toContainText("peut couper le micro");
   await expect(page.locator("#install-android")).toBeHidden();
 
   await offerInstall(page, "accepted");
@@ -218,7 +220,7 @@ test("#17 : onglet avec des séances : accès direct, avec le bandeau d'installa
 test("#17 : onglet où le modèle est déjà chargé : accès direct à l'accueil, avec le bandeau", async ({ page }) => {
   // Arrange : le choix de rester dans le navigateur, puis le modèle chargé
   await page.goto(GUIDED);
-  await page.getByRole("button", { name: "Utiliser dans le navigateur quand même" }).click();
+  await page.getByRole("button", { name: "Utiliser dans le navigateur" }).click();
   await expectReady(page);
 
   // Act

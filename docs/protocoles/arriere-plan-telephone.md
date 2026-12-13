@@ -40,8 +40,12 @@ Sur iPhone :
 
 - **T1**, le témoin : app ouverte depuis l'icône de l'écran d'accueil, on reste dans l'app.
 - **A1** : app ouverte depuis l'icône, on passe à Notes.
-- **A2** : app ouverte dans un onglet Safari (adresse tapée dans Safari), on passe à Notes. L'onglet Safari a un stockage séparé de celui de l'app de l'écran d'accueil : s'il n'a jamais servi, l'app y montre d'abord le guide d'installation (toucher « Utiliser dans le navigateur quand même ») et télécharge le modèle une fois de plus. Faire ce téléchargement avant l'essai.
+- **A2** : app ouverte dans un onglet Safari (adresse tapée dans Safari), on passe à Notes. L'onglet Safari a un stockage séparé de celui de l'app de l'écran d'accueil : s'il n'a jamais servi, l'app y montre d'abord le guide d'installation (toucher « Utiliser dans le navigateur ») et télécharge le modèle une fois de plus. Faire ce téléchargement avant l'essai.
 - **A3** : app ouverte depuis l'icône, on verrouille l'écran avec le bouton latéral.
+
+Pour comparer les pistes sur iPhone, faire d’abord T1, A1 et A2 avec **Copie de secours du micro** désactivée. Refaire A2 avec l’option activée dans Réglages, puis refaire A1 avec le même réglage dans l’app installée. Noter la version d’iOS et le mode d’ouverture. Pour isoler l’effet du profil audio, répéter dans Safari avec `?sessionAudio=1` ajouté à l’adresse, puis revenir à l’adresse ordinaire.
+
+Après chaque essai, avant de créer une autre séance, copier le journal. Dans **Audio**, écouter le direct puis la copie et noter pour chacune les repères avant, pendant et après l’absence. Recharger la page et vérifier que la copie reste lisible. Essayer **Transcrire la copie**. Qualifier séparément la continuité du son sur chaque piste et celle du texte en direct. Si les repères ne sont présents que sur la copie, seul le son a été récupéré. Répéter le meilleur scénario sur 10 minutes puis une heure avant de le recommander.
 
 Sur Android :
 

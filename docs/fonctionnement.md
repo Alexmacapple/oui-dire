@@ -30,7 +30,7 @@ La balise couvre les pages, pas le worker du moteur : celui-ci n'a pas de CSP pr
 
 ### Guide d'installation
 
-Dans un onglet de téléphone neuf, l'app montre d'abord comment l'ajouter à l'écran d'accueil, sans rien télécharger ; « Utiliser dans le navigateur quand même » mène à l'app. Sur Android, un bouton ouvre la fenêtre d'installation de Chrome quand celui-ci la propose. Un onglet qui contient déjà des séances ou le modèle s'ouvre directement, avec un bandeau. Sur ordinateur, une ligne donne l'adresse à ouvrir sur le téléphone. La logique est dans `src/install.ts`.
+Dans un onglet de téléphone neuf, l'app montre d'abord comment l'ajouter à l'écran d'accueil, sans rien télécharger ; « Utiliser dans le navigateur » mène à l'app. Sur Android, un bouton ouvre la fenêtre d'installation de Chrome quand celui-ci la propose. Un onglet qui contient déjà des séances ou le modèle s'ouvre directement, avec un bandeau. Sur ordinateur, une ligne donne l'adresse à ouvrir sur le téléphone. La logique est dans `src/install.ts`.
 
 ## Lancer les tests
 
@@ -80,9 +80,19 @@ Un seul onglet enregistre à la fois : il tient le verrou Web Locks `oui-dire:en
 
 - **Micro muet** (événement `mute` : appel, Siri) : l'enregistrement continue et l'écran affiche une alerte. Seule la fin de la piste clôt le morceau.
 - **Micro coupé** (événement `ended`) : le morceau est clos « interrompu », ce qui a été capté est sauvegardé, et l'app revient à la séance, qui propose « Reprendre l'enregistrement ».
-- **Chien de garde** : iOS peut arrêter la capture sans aucun événement. Sans audio depuis 3 s, l'écran le signale ; depuis 15 s, si la piste n'est pas signalée muette, le morceau est clos comme un micro coupé.
+- **Chien de garde** : iOS peut arrêter la capture sans aucun événement. Sans audio depuis 3 s, l'écran le signale ; depuis 15 s, si la piste n’est pas signalée muette et que la copie de secours ne progresse pas, le morceau est clos comme un micro coupé.
 
 Les événements `mute` et `ended` sont fabriqués par les tests ; leur comportement sur iPhone n'est pas vérifié.
+
+## Continuité du son en arrière-plan
+
+Au départ, Ouï-dire tente de sauvegarder aussitôt la fraction de tranche déjà reçue, puis la fiche. Ces écritures portent le marqueur de départ et ne prouvent aucune activité en arrière-plan. Au retour, à la reprise de la page ou de la piste, Ouï-dire demande au contexte audio suspendu de repartir. Aucune nouvelle demande de micro ne part automatiquement. Le retour signale une perte possible si le direct a plus d’une seconde de retard sur le temps écoulé pendant l’absence ou si les longues suites de zéros ont progressé. La fiche de séance exploite aussi le journal en cas d’absence sans retour connu.
+
+Le réglage local `oui-dire:secours` est désactivé par défaut. `src/backup.ts` branche un seul `MediaRecorder` sur le flux du direct, après la prise du verrou et la création du morceau. Les fragments sont demandés toutes les 3 secondes. Ils se lisent ensemble dans leur conteneur d’origine. La clé IndexedDB `[séance, morceau, "backup", rang]` les exclut des tranches PCM et les inclut dans la suppression de l’audio. Le champ facultatif `backup` du morceau compte les octets et les fragments dans la même transaction. Son absence signifie qu’aucun fragment n’est disponible. Les fiches existantes restent lisibles sans réécriture.
+
+Le secours évite la clôture pour défaut d’audio du direct tant que l’encodeur tourne et qu’une écriture de secours a abouti dans les 10 dernières secondes. Une fin de piste reste une interruption. Le secours s’arrête en cas d’échec ou si les fragments en attente dépassent 32 Mio. À l’arrêt, l’attente du dernier fragment est limitée à 6 secondes. Un fichier tronqué peut être illisible. La lecture utilise le fichier compressé. Sa transcription explicite reprend le chemin de l’import et ses limites de mémoire. Les durées, le journal et le texte du direct restent distincts de la copie. Des octets enregistrés ne prouvent jamais que la parole a été conservée.
+
+L’option d’essai `?sessionAudio=1` demande temporairement le profil `play-and-record` lorsque le navigateur l’accepte. La valeur précédente est rétablie à l’arrêt ou si le démarrage échoue. Le profil ne donne aucun droit au micro en arrière-plan.
 
 ## Arrêt d'un enregistrement
 

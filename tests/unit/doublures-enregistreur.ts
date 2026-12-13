@@ -79,6 +79,8 @@ export async function putSession(session: Session): Promise<void> {
   storage.sessions.set(session.id, copy(session));
 }
 
+export async function saveBackup(): Promise<never> { throw new Error("Secours inattendu dans le faux stockage"); }
+
 export async function savePiece(session: Session, pieceId: string, write: PieceWrite = {}): Promise<PieceSaved> {
   storage.pieceCalls++;
   if (storage.pieceHold) await storage.pieceHold;

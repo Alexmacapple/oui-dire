@@ -60,7 +60,7 @@
     <div class="notice" id="install-banner" hidden>
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
       <div>
-        <p><strong>Ouï-dire s'utilise mieux depuis l'écran d'accueil.</strong></p>
+        <p><strong id="install-heading">Ouï-dire est disponible depuis l’écran d’accueil.</strong></p>
         <p>Sur iPhone, l'app installée a son propre stockage : elle ne verra pas les séances de cet onglet. Partager d'abord le texte de celles à garder.</p>
         <details class="install-details">
           <summary>Ajouter à l'écran d'accueil</summary>
@@ -72,7 +72,7 @@
     <!-- issue #17 : onglet de téléphone neuf ; rien n'est téléchargé tant que ce choix n'est pas fait -->
     <section id="view-install" hidden>
       <h1 tabindex="-1">Ajouter Ouï-dire à l'écran d'accueil</h1>
-      <p>Ouverte depuis son icône, l'app garde ses propres séances et télécharge son modèle de transcription (<span class="figures">308</span>&nbsp;Mo) une seule fois. Dans cet onglet, rien n'est encore téléchargé.</p>
+      <p>L’app installée garde ses propres séances et télécharge son modèle de transcription (<span class="figures">308</span>&nbsp;Mo) une seule fois. Dans cet onglet, rien n'est encore téléchargé.</p>
       <div id="install-guide-home">
         <div class="install-guide" id="install-guide">
           <ol class="steps install-steps" id="install-ios" hidden>
@@ -86,13 +86,14 @@
             </li>
             <li>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
-              <span>Laisser activée l'option <strong>Ouvrir comme app web</strong> si elle apparaît, puis toucher <strong>Ajouter</strong>.</span>
+              <span>Pour une app séparée, laisser <strong>Ouvrir comme app web</strong> activé. Pour un raccourci vers le navigateur par défaut, le désactiver. Toucher <strong>Ajouter</strong>.</span>
             </li>
             <li>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg>
               <span>Ouvrir Ouï-dire depuis son icône, en Wi-Fi.</span>
             </li>
           </ol>
+          <p id="install-safari" hidden>Sur iPhone, changer d’app peut couper le micro. Pour tester la prise de son en arrière-plan, restez dans un onglet Safari et activez la copie de secours dans Réglages.</p>
           <button type="button" class="button button--primary install-button" id="install-button" hidden>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
             Installer Ouï-dire
@@ -114,7 +115,7 @@
           <p class="install-done" id="install-done" role="status" tabindex="-1"></p>
         </div>
       </div>
-      <button type="button" class="button button--quiet install-browser" id="install-browser">Utiliser dans le navigateur quand même</button>
+      <button type="button" class="button button--quiet install-browser" id="install-browser">Utiliser dans le navigateur</button>
     </section>
 
     <section id="view-first" hidden>
@@ -203,6 +204,8 @@
     <section id="view-recording" hidden>
       <h1 class="visually-hidden" id="recording-title" tabindex="-1">Séance en cours</h1>
       <p id="wake-warning" hidden></p>
+      <p id="record-risk" role="status" hidden>Des paroles ont pu manquer pendant votre absence. Vérifiez la séance après l’arrêt.</p>
+      <p class="clock-caption" id="backup-status" role="status" hidden></p>
       <p id="mic-muted-warning" hidden></p>
       <p class="clock figures" id="clock" role="timer">00:00:00</p>
       <p class="clock-caption" id="clock-caption"></p>
@@ -230,7 +233,7 @@
         </h1>
         <dl>
           <dt>Début</dt><dd id="session-start"></dd>
-          <dt>Durée</dt><dd class="figures" id="session-duration"></dd>
+          <dt id="duration-label">Durée</dt><dd class="figures" id="session-duration"></dd>
           <dt>Langue</dt><dd id="session-language"></dd>
           <dt id="session-source-label" hidden>Fichier</dt><dd id="session-source" hidden></dd>
         </dl>
@@ -239,6 +242,7 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5"/></svg>
         <div><p id="session-notice-text"></p></div>
       </div>
+      <p id="session-risk" hidden>Le direct a pu manquer des paroles en arrière-plan. Vérifiez la séance avant de partager le texte.</p>
       <div id="session-catch-up" hidden>
         <h2 id="session-catch-up-title" tabindex="-1">Transcription de l'audio sauvegardé</h2>
         <progress id="session-catch-up-progress" aria-labelledby="session-catch-up-title" aria-describedby="session-catch-up-text" max="1" value="0"></progress>
@@ -266,6 +270,11 @@
       <p class="clock-caption" id="session-feedback" role="status"></p>
       <div id="session-audio" hidden>
         <h2 id="audio-title">Audio</h2>
+        <div id="backup-section" hidden>
+          <label for="audio-track">Piste à écouter</label>
+          <select id="audio-track"></select>
+          <p class="clock-caption">La copie de secours peut contenir des paroles absentes du direct. Si le micro a été coupé, les deux pistes peuvent avoir des silences.</p>
+        </div>
         <div class="player" role="group" aria-labelledby="audio-title">
           <audio id="player-audio" preload="none"></audio>
           <button type="button" id="player-toggle">
@@ -274,6 +283,11 @@
           </button>
           <input type="range" id="player-position" min="0" max="0" step="1" value="0" aria-label="Position dans l'audio">
           <span class="player__time figures"><span id="player-current">00:00</span><span id="player-total">00:00</span></span>
+        </div>
+        <div id="backup-actions" hidden>
+          <button type="button" id="backup-transcribe">Transcrire la copie</button>
+          <p class="clock-caption">Crée une séance indépendante avec son propre audio. Supprimer l’audio ici efface le direct et sa copie.</p>
+          <p class="clock-caption" id="backup-progress" role="status"></p>
         </div>
       </div>
       <section class="transcript" aria-labelledby="text-title">
@@ -319,6 +333,11 @@
       <label for="language">Langue des prochaines séances</label>
       <select id="language"></select>
       <p class="clock-caption">La langue parlée pendant la réunion. Une séance garde la langue choisie à son démarrage.</p>
+      <div id="backup-setting">
+        <label for="backup-enabled"><input type="checkbox" id="backup-enabled" aria-describedby="backup-help">Copie de secours du micro</label>
+        <p class="clock-caption" id="backup-help">Option expérimentale. Si le direct se fige, une seconde piste peut conserver la parole. Elle prend plus de place sur ce téléphone. Vous pourrez la transcrire depuis la séance.</p>
+        <p class="clock-caption" id="backup-ios" hidden>Sur iPhone, essayez dans un onglet Safari. Changer d’app peut couper les deux pistes.</p>
+      </div>
       <p class="credit"><a href="#a-propos">À propos et mentions</a><a href="diagnostic.html">Diagnostic du moteur</a></p>
     </section>
 

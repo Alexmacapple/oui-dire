@@ -191,6 +191,9 @@ export function withPiece(stored: Session | null, mine: Session, pieceId: string
 export function mergedPiece(stored: Piece, mine: Piece): Piece {
   const late = stored.state !== "recording" && mine.state === "recording";
   const merged = { ...mine };
+  // Le secours écrit sa propre progression dans une transaction indépendante du direct.
+  if (stored.backup && !stored.audioDeleted) merged.backup = stored.backup;
+  else delete merged.backup;
   if (late) merged.state = stored.state;
   if (late || (stored.state !== "recording" && stored.transcribedSeconds > mine.transcribedSeconds)) {
     merged.segments = stored.segments;
@@ -299,6 +302,42 @@ export async function readPieceAudio(sessionId: string, pieceId: string): Promis
     offset += slice.byteLength / 2;
   }
   return audio;
+}
+
+// Le rang numérique du PCM et la chaîne « backup » ne se recouvrent pas. sessionRange efface les deux.
+// Chaque fragment dépend des précédents : ne jamais sauter de rang ni réécrire après une suppression.
+export function saveBackup(sessionId: string, pieceId: string, index: number, type: string, bytes: ArrayBuffer): Promise<void> {
+  return reconnecting(async () => {
+    const db = await database();
+    const tx = db.transaction([SESSIONS, SLICES], "readwrite");
+    const done = committed(tx);
+    try {
+      const sessions = tx.objectStore(SESSIONS);
+      const stored: Session | undefined = await settled(sessions.get(sessionId));
+      const session = stored && migrate(stored).session;
+      const piece = session?.pieces.find((candidate) => candidate.id === pieceId);
+      if (!piece || piece.audioDeleted) throw new Error("Audio du secours supprimé");
+      const count = piece.backup?.count ?? 0;
+      if (index === count) {
+        piece.backup = { type: piece.backup?.type || type, count: count + 1, bytes: (piece.backup?.bytes ?? 0) + bytes.byteLength };
+        tx.objectStore(SLICES).put(bytes, [sessionId, pieceId, "backup", index]);
+        sessions.put(session);
+      } else if (index !== count - 1) throw new Error("Fragment de secours manquant");
+    } catch (error) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await done.catch(() => {});
+      throw error;
+    }
+    await done;
+  });
+}
+
+export async function readBackup(sessionId: string, piece: Piece): Promise<Blob> {
+  const prefix = [sessionId, piece.id, "backup"];
+  const range = IDBKeyRange.bound([...prefix, 0], [...prefix, Infinity]);
+  const parts: ArrayBuffer[] = await reconnecting(async () => settled((await database()).transaction(SLICES).objectStore(SLICES).getAll(range)));
+  if (!piece.backup || parts.length !== piece.backup.count) throw new Error("Copie de secours incomplète ou supprimée");
+  return new Blob(parts, { type: piece.backup.type });
 }
 
 /** Supprime l'audio d'une séance (toutes ses tranches) en gardant sa fiche, donc son texte. Rend la fiche réécrite. */

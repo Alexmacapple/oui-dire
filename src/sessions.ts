@@ -34,6 +34,8 @@ export type Piece = {
   segments: TextSegment[];
   /** le journal d'essai de l'arrière-plan (issue #20) : heures et compteurs, ni audio ni texte ; absent des anciens morceaux */
   trace?: TraceEvent[];
+  /** Copie facultative, dans le conteneur du navigateur. Les anciens morceaux n’en ont pas. */
+  backup?: { type: string; count: number; bytes: number };
 };
 
 export type Session = {
@@ -68,7 +70,7 @@ export function hasAudio(session: Session): boolean {
 
 /** L'espace occupé par l'audio d'une séance, en octets. */
 export function audioBytes(session: Session): number {
-  return session.pieces.reduce((total, piece) => total + (pieceHasAudio(piece) ? Math.round(piece.savedSeconds * AUDIO_BYTES_PER_SECOND) : 0), 0);
+  return session.pieces.reduce((total, piece) => total + (piece.backup?.bytes ?? 0) + (pieceHasAudio(piece) ? Math.round(piece.savedSeconds * AUDIO_BYTES_PER_SECOND) : 0), 0);
 }
 
 /** L'espace occupé par une séance, en octets : son audio et sa fiche (le texte). */
@@ -79,6 +81,7 @@ export function sessionBytes(session: Session): number {
 /** Retire l'audio d'une séance, sur place : le texte et les durées restent, la réécoute n'est plus possible. */
 export function dropAudio(session: Session): void {
   for (const piece of session.pieces) {
+    delete piece.backup;
     piece.audioDeleted = true;
     piece.slices = 0;
   }

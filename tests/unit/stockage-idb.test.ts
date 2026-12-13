@@ -3,7 +3,7 @@
 // fiche, une transaction qui se valide quand ses requêtes sont finies, l'abandon, et une connexion perdue.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { dropAudio, newPiece, newSession, SCHEMA_VERSION } from "../../src/sessions.ts";
+import { audioBytes, dropAudio, newPiece, newSession, SCHEMA_VERSION } from "../../src/sessions.ts";
 import type { Session } from "../../src/sessions.ts";
 
 type Request = { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void };
@@ -122,7 +122,7 @@ Object.defineProperty(globalThis, "indexedDB", {
   },
 });
 
-const { amendSession, deleteAudio, deleteSession, getSession, listSessions, putSession, readPieceAudio, savePiece, saveSlice } = await import("../../src/store.ts");
+const { amendSession, deleteAudio, deleteSession, getSession, listSessions, putSession, readBackup, readPieceAudio, saveBackup, savePiece, saveSlice } = await import("../../src/store.ts");
 
 const T0 = Date.UTC(2026, 11, 10, 9, 0);
 
@@ -568,3 +568,41 @@ test("#25 : la fiche finale de l'arrêt, tardive, sur un morceau marqué « inte
   assert.deepEqual([piece.state, piece.transcribedSeconds, piece.savedSeconds], ["done", 6, 6]);
   assert.deepEqual(piece.segments, full);
 });
+
+test("secours : une écriture du direct ne remplace ni les fragments ni leur décompte", async () => {
+  const session = newSession("s", "p", "fr", T0);
+  await putSession(session);
+  const bytes = new Uint8Array([1, 2, 3]).buffer;
+  await saveBackup("s", "p", 0, "audio/mp4", bytes);
+  await saveBackup("s", "p", 0, "audio/mp4", bytes); // réessai après reconnexion
+  await assert.rejects(saveBackup("s", "p", 2, "audio/mp4", bytes), /manquant/);
+  await savePiece(session, "p");
+  await saveBackup("s", "p", 1, "", new Uint8Array([4]).buffer);
+  await savePiece(session, "p");
+  const fresh = (await getSession("s"))!;
+  assert.equal(audioBytes(fresh), 4);
+  assert.deepEqual(fresh.pieces[0].backup, { type: "audio/mp4", count: 2, bytes: 4 });
+  const blob = await readBackup("s", fresh.pieces[0]);
+  assert.equal(blob.type, "audio/mp4");
+  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [1, 2, 3, 4]);
+});
+
+for (const remove of [deleteSession, deleteAudio]) {
+  test(`secours : ${remove.name} efface aussi les fragments et interdit toute réécriture tardive`, async () => {
+    await putSession(newSession("s", "p", "fr", T0));
+    const bytes = new Uint8Array([1]).buffer;
+    await saveBackup("s", "p", 0, "audio/webm", bytes);
+    const stale = (await getSession("s"))!;
+    await remove("s");
+    await assert.rejects(saveBackup("s", "p", 1, "audio/webm", bytes), /supprimé/);
+    await savePiece(stale, "p");
+    await assert.rejects(readBackup("s", stale.pieces[0]), /incomplète/);
+    assert.equal(idb.slices.size, 0);
+    const remaining = await getSession("s");
+    if (remove === deleteSession) assert.equal(remaining, null);
+    else {
+      assert.equal(remaining?.pieces[0].backup, undefined);
+      assert.equal(audioBytes(remaining!), 0);
+    }
+  });
+}

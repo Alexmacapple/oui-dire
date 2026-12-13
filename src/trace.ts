@@ -141,7 +141,7 @@ export type TraceSummary = {
 };
 
 /** Ce que le résumé lit d'un morceau (voir Piece dans sessions.ts). */
-export type TracedPiece = { startedAt: number; state?: string; segments: { end: number }[]; trace?: TraceEvent[] };
+export type TracedPiece = { backup?: { count: number; bytes: number }; startedAt: number; state?: string; segments: { end: number }[]; trace?: TraceEvent[] };
 
 const isSave = (event: TraceEvent): event is TraceSave => event.kind === "save";
 
@@ -322,6 +322,7 @@ export function traceReport(piece: TracedPiece, options: ReportOptions = {}): st
   const trace = ordered(piece);
   const muted = summary.mutedAudio === null ? "audio muet non mesuré" : `audio muet (zéros exacts) ${seconds(summary.mutedAudio)}`;
   const lines = [`Morceau commencé à ${clockTime(piece.startedAt)}, audio non capté ${seconds(summary.missedAudio)}, ${muted}`];
+  if (piece.backup) lines.push(`Copie de secours : ${piece.backup.count} fragments, ${piece.backup.bytes} octets. Les durées et les silences mesurés concernent le direct. Vérifier la copie à l’écoute.`);
   if (!summary.mutedMeasured) lines.push(MUTED_UNMEASURED);
   else if (summary.mutedAudio) lines.push(MUTED_HINT);
   if (summary.legacy) lines.push("Journal d'une version antérieure de l'app : le rattrapage de l'arrêt et l'écriture du départ n'y sont pas distingués, ses chiffres peuvent les compter comme du direct");
