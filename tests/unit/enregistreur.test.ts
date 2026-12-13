@@ -1290,3 +1290,37 @@ test("le repère de réécoute inclut le résidu inaudible avant les zéros exac
     await recording.stop().catch(() => {});
   }
 });
+
+test("la reconnexion ne boucle pas, attend le retour à l’écran et préserve le délai de clôture si elle échoue", async (context) => {
+  context.mock.timers.enable({ apis: ["setInterval", "Date"], now: T0 });
+  const recording = await Recording.start(asSpeech(new FakeEngine()), { language: "fr", onView: noView });
+  const live = lastLive();
+  let attempts = 0;
+  live.ctx = { state: "running", close: async () => {} } as AudioContext;
+  live.reconnectInput = () => {
+    attempts++;
+    throw new Error("Circuit audio indisponible");
+  };
+  const advance = (seconds: number) => {
+    for (let i = 0; i < seconds; i++) context.mock.timers.tick(1000);
+  };
+  try {
+    Object.assign(document, { visibilityState: "hidden" });
+    advance(5);
+    assert.equal(attempts, 0);
+    Object.assign(document, { visibilityState: "visible" });
+    advance(4);
+    assert.equal(attempts, 1);
+    assert.equal(recording.view().directStalled, true);
+    feed(live, voice(1));
+    assert.equal(recording.view().directStalled, false);
+    advance(16);
+    assert.equal(attempts, 2);
+    await settle();
+    assert.equal(sessionState(storage.sessions.get(recording.session.id)!), "interrupted");
+  } finally {
+    Object.assign(document, { visibilityState: "visible" });
+    context.mock.timers.reset();
+    await recording.stop().catch(() => {});
+  }
+});

@@ -207,18 +207,34 @@ export class LiveSession {
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
     await ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
-    // Garder la source vivante pendant une suspension prolongée du contexte audio.
-    this.inputSource = ctx.createMediaStreamSource(this.stream);
-    this.node = new AudioWorkletNode(ctx, "capture");
-    const resample = makeResampler(ctx.sampleRate);
-    this.node.port.onmessage = (e: MessageEvent<Float32Array>) => this.ingest(resample(e.data));
-    this.inputSource.connect(this.node);
-    this.node.connect(ctx.destination); // sort du silence ; garde le graphe en marche
+    this.connectInput(ctx, this.stream);
     this.running = true;
     // iOS peut suspendre ou interrompre le contexte quand la session du micro démarre : le relancer
     const nudge = () => this.running && ctx.state !== "running" && ctx.resume().catch(() => {});
     ctx.onstatechange = nudge;
     nudge();
+  }
+
+  /** Garder la source vivante pendant une suspension prolongée du contexte audio. */
+  private connectInput(ctx: AudioContext, stream: MediaStream): void {
+    const source = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, "capture");
+    const resample = makeResampler(ctx.sampleRate);
+    node.port.onmessage = (e: MessageEvent<Float32Array>) => this.ingest(resample(e.data));
+    source.connect(node);
+    node.connect(ctx.destination);
+    // Remplacer le circuit précédent seulement une fois le nouveau prêt.
+    if (this.node) this.node.port.onmessage = null;
+    this.inputSource?.disconnect();
+    this.node?.disconnect();
+    this.inputSource = source;
+    this.node = node;
+  }
+
+  /** Le contexte tourne sans livrer de paquets. Réutiliser la piste, sans rouvrir le micro ni toucher au secours. */
+  reconnectInput(): void {
+    if (!this.running || !this.stream?.active || this.ctx?.state !== "running") return;
+    this.connectInput(this.ctx, this.stream);
   }
 
   /** Instantané pour une ligne d'état : ce que la session a entendu et fait jusqu'ici. */

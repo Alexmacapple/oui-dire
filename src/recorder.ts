@@ -337,6 +337,7 @@ export class Recording {
   private trackMuted = false;
   /** plus aucun audio n'arrive depuis STALL_ALERT_MS, sans événement de piste */
   private stalled = false;
+  private retriedInput = false;
   private risk = false;
   private silent = false;
   private left?: TraceMark;
@@ -729,6 +730,16 @@ export class Recording {
         return;
       }
       const stalled = silentFor > STALL_ALERT_MS;
+      // Ne pas reconstruire le circuit à chaque seconde si le système a réellement retiré le micro.
+      if (stalled && !this.retriedInput && !this.trackMuted && document.visibilityState === "visible" &&
+          this.live.ctx?.state === "running") {
+        this.retriedInput = true;
+        try {
+          this.live.reconnectInput();
+        } catch {
+          // L’alerte, la protection de la copie et le délai de clôture restent applicables.
+        }
+      }
       if (stalled !== this.stalled) {
         if (stalled) {
           this.note("stalled");
@@ -782,6 +793,7 @@ export class Recording {
       this.emit();
     }
     if (this.stalled) {
+      this.retriedInput = false;
       this.note("flow");
       this.stalled = false;
       this.emit();

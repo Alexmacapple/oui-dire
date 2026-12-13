@@ -175,3 +175,43 @@ test("le silence numérique prolongé est signalé, puis réécoutable sur les d
     await page.click("#player-toggle");
   }
 });
+
+test("si le contexte tourne à vide, le direct repart sur le même micro sans demander un nouvel accès", async ({ page }) => {
+  await openReady(page, ISOLATED);
+  await useFakeMic(page, "fr-une-voix.wav");
+  await page.evaluate(() => {
+    const get = MediaDevices.prototype.getUserMedia;
+    const source = AudioContext.prototype.createMediaStreamSource;
+    const probe = { requests: 0, sources: 0, first: null as MediaStreamAudioSourceNode | null };
+    Object.assign(window, { probe });
+    MediaDevices.prototype.getUserMedia = function (options) {
+      probe.requests++;
+      return get.call(this, options);
+    };
+    AudioContext.prototype.createMediaStreamSource = function (stream) {
+      const node = source.call(this, stream);
+      probe.sources++;
+      probe.first ??= node;
+      return node;
+    };
+  });
+  await startRecording(page);
+  await expect(page.locator("#clock")).toHaveText("00:00:01");
+  const state = await page.evaluate(() => {
+    const { first } = (window as unknown as { probe: { first: MediaStreamAudioSourceNode } }).probe;
+    first.disconnect();
+    return first.context.state;
+  });
+  expect(state).toBe("running");
+  // Plus aucun paquet ne rejoint le traitement. Le micro, lui, fournit encore la parole.
+  await expect(page.locator("#clock")).toHaveText(/00:00:0[4-9]/, { timeout: 12_000 });
+  await stopRecording(page);
+  const [session] = await storedSessions(page);
+  expect(session.pieces[0].savedSeconds).toBeGreaterThan(4);
+  expect(session.pieces[0].segments.length).toBeGreaterThan(0);
+  await expect(page.locator("#review-list")).toContainText("Direct interrompu");
+  expect(await page.evaluate(() => {
+    const { requests, sources } = (window as unknown as { probe: { requests: number; sources: number } }).probe;
+    return { requests, sources };
+  })).toEqual({ requests: 1, sources: 2 });
+});
