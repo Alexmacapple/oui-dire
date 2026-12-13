@@ -1,0 +1,28 @@
+12-13 12:16:34.181 I/OuiDireReseau( 4339): GET huggingface.co encoder.onnx -> 302
+12-13 12:16:34.181 I/OuiDireReseau( 4339): redirection vers us.aws.cdn.hf.co
+12-13 12:16:34.783 I/OuiDireReseau( 4339): GET us.aws.cdn.hf.co encoder.onnx -> 200
+12-13 12:16:34.902 I/OuiDireReseau( 4339): encoder.onnx : vérifié (taille et sha256), 863923 octets reçus, 2 requêtes
+12-13 12:16:35.515 I/OuiDireReseau( 4339): GET huggingface.co encoder.onnx.data -> 302
+12-13 12:16:35.515 I/OuiDireReseau( 4339): redirection vers us.aws.cdn.hf.co
+12-13 12:16:35.549 I/OuiDireReseau( 4339): GET us.aws.cdn.hf.co encoder.onnx.data -> 200
+12-13 12:16:47.755 I/OuiDireReseau( 4339): encoder.onnx.data : coupure après 107766036 octets, nouvelle tentative
+12-13 12:16:49.757 W/OuiDireReseau( 4339): téléchargement : encoder.onnx.data : téléchargement interrompu à 107766036 octets sur 237529088 (hôte injoignable (pas de réseau ?))
+12-13 12:18:35.830 I/OuiDireReseau( 4727): encoder.onnx.data : reprise à 107766036 octets sur 237529088
+12-13 12:18:36.497 I/OuiDireReseau( 4727): GET huggingface.co encoder.onnx.data -> 302 (Range depuis 107766036)
+12-13 12:18:36.498 I/OuiDireReseau( 4727): redirection vers us.aws.cdn.hf.co
+12-13 12:18:37.527 I/OuiDireReseau( 4727): GET us.aws.cdn.hf.co encoder.onnx.data -> 206 (Range depuis 107766036)
+12-13 12:18:52.192 I/OuiDireReseau( 4727): encoder.onnx.data : vérifié (taille et sha256), 129763052 octets reçus, 2 requêtes
+12-13 12:18:52.805 I/OuiDireReseau( 4727): GET huggingface.co decoder.onnx -> 302
+12-13 12:18:52.805 I/OuiDireReseau( 4727): redirection vers us.aws.cdn.hf.co
+12-13 12:18:53.166 I/OuiDireReseau( 4727): GET us.aws.cdn.hf.co decoder.onnx -> 200
+12-13 12:18:53.172 I/OuiDireReseau( 4727): decoder.onnx : vérifié (taille et sha256), 36711 octets reçus, 2 requêtes
+12-13 12:18:53.784 I/OuiDireReseau( 4727): GET huggingface.co decoder.onnx.data -> 302
+12-13 12:18:53.784 I/OuiDireReseau( 4727): redirection vers us.aws.cdn.hf.co
+12-13 12:18:54.255 I/OuiDireReseau( 4727): GET us.aws.cdn.hf.co decoder.onnx.data -> 200
+12-13 12:18:59.903 I/OuiDireReseau( 4727): decoder.onnx.data : vérifié (taille et sha256), 54906880 octets reçus, 2 requêtes
+12-13 12:18:59.903 I/OuiDireReseau( 4727): modèle complet en 24 s
+12-13 12:22:23.251 I/OuiDireReseau( 5388): GET huggingface.co decoder.onnx -> 302
+12-13 12:22:23.251 I/OuiDireReseau( 5388): redirection vers us.aws.cdn.hf.co
+12-13 12:22:23.810 I/OuiDireReseau( 5388): GET us.aws.cdn.hf.co decoder.onnx -> 200
+12-13 12:22:23.822 I/OuiDireReseau( 5388): decoder.onnx : vérifié (taille et sha256), 36711 octets reçus, 2 requêtes
+12-13 12:22:23.822 I/OuiDireReseau( 5388): modèle complet en 1 s

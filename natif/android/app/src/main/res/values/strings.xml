@@ -10,4 +10,15 @@
     <string name="transcription">Derniers énoncés transcrits :</string>
     <string name="notif_titre">Ouï-dire enregistre</string>
     <string name="notif_texte">Le micro est actif. Touchez pour revenir à l’app.</string>
+    <string name="etat_sans_modele">Enregistrement indisponible tant que le modèle n’est pas téléchargé et vérifié.</string>
+    <string name="modele_absent">Le modèle de transcription (≈ %2$s Mo) est absent. Téléchargez-le depuis Hugging Face pour transcrire hors connexion. Si vous l’effacez, il faudra le télécharger à nouveau.</string>
+    <string name="modele_partiel">Téléchargement du modèle interrompu : il reste %1$s Mo sur %2$s Mo. Il reprendra là où il s’est arrêté.</string>
+    <string name="modele_en_cours">Téléchargement du modèle : %1$s Mo sur %2$s Mo (%3$d %%).</string>
+    <string name="modele_verification">Vérification de l’empreinte de %1$s…</string>
+    <string name="modele_erreur">Le téléchargement a échoué : %1$s</string>
+    <string name="modele_pret">Modèle disponible sur cet appareil. La transcription fonctionne hors connexion.</string>
+    <string name="telecharger">Télécharger le modèle (≈ %1$s Mo)</string>
+    <string name="reprendre">Reprendre le téléchargement (%1$s Mo restants)</string>
+    <string name="reseau_limite">Réseau mobile ou limité : le Wi-Fi est conseillé pour ce téléchargement.</string>
+    <string name="reseau_absent">Aucune connexion réseau : connectez-vous, de préférence en Wi-Fi, avant de télécharger.</string>
 </resources>

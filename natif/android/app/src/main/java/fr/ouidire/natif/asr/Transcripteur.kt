@@ -5,12 +5,12 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtLoggingLevel
 import ai.onnxruntime.OrtSession
 import android.os.SystemClock
+import fr.ouidire.natif.modele.Integrite
 import org.json.JSONObject
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import java.nio.LongBuffer
-import java.security.MessageDigest
 
 /**
  * Cohere Transcribe 2 Nano sur ONNX Runtime Android (CPU), portage de transcribeChunk de src/engine/asr.ts
@@ -46,12 +46,8 @@ class Transcripteur private constructor(
             val fichiers = JSONObject(manifeste).getJSONObject("files")
             var t0 = SystemClock.elapsedRealtime()
             for (nom in FICHIERS) {
-                val f = File(dossier, nom)
                 val attendu = fichiers.getJSONObject(nom)
-                require(f.isFile) { "fichier du modèle absent : $f" }
-                require(f.length() == attendu.getLong("size")) { "$nom : taille ${f.length()} au lieu de ${attendu.getLong("size")}" }
-                val h = sha256(f)
-                require(h == attendu.getString("sha256")) { "$nom : sha256 $h différent du manifeste" }
+                Integrite.verifier(File(dossier, nom), nom, attendu.getLong("size"), attendu.getString("sha256"))
             }
             journal("modele_verifie", mapOf("ms" to SystemClock.elapsedRealtime() - t0, "fichiers" to FICHIERS.size))
 
@@ -69,13 +65,6 @@ class Transcripteur private constructor(
             options.close()
             journal("sessions_creees", mapOf("ms" to SystemClock.elapsedRealtime() - t0, "fils" to fils, "ort" to OrtEnvironment.getEnvironment().version))
             return Transcripteur(env, enc, dec, Traits(Traits.lireFiltres(filtresMel)), Jetons(tokenizer), fils)
-        }
-
-        private fun sha256(f: File): String {
-            val md = MessageDigest.getInstance("SHA-256")
-            val tampon = ByteArray(1 shl 20)
-            f.inputStream().use { e -> while (true) { val n = e.read(tampon); if (n < 0) break; md.update(tampon, 0, n) } }
-            return md.digest().joinToString("") { "%02x".format(it) }
         }
 
         private const val MORCEAU_S = 35
