@@ -149,55 +149,67 @@ test("la reprise après panne ne dispense pas du choix à l’ouverture suivante
   await expect(page.locator("#view-first")).toBeHidden();
 });
 
-// Critère 2, iPhone. Mutation : installGuide rend "android-steps" pour "ios" ; ou renderInstallGuide ignore platform.
-test("#17 : sur iPhone, les étapes de Safari, même si un événement d'installation arrivait", async ({ page, browserName }) => {
-  test.skip(browserName !== "webkit", "projet iPhone");
-  await page.goto(GUIDED);
-  const steps = page.locator("#install-ios");
-  await expect(steps).toBeVisible();
-  await expect(steps).toContainText("Partager");
-  await expect(steps).toContainText("Sur l'écran d'accueil");
-  await expect(steps).toContainText("Ouvrir comme app web");
-  await expect(steps).toContainText("Ajouter");
-  await expect(steps).toContainText("raccourci vers le navigateur par défaut");
-  await expect(page.locator("#install-safari")).toContainText("peut couper le micro");
-  await expect(page.locator("#install-android")).toBeHidden();
+// Le profil détermine le guide affiché. Chaque projet garde son moteur pour tester les deux guides.
+function useDevice(name: string) {
+  const { defaultBrowserType, ...options } = devices[name];
+  test.use(options);
+}
 
-  await offerInstall(page, "accepted");
-  await expect(steps).toBeVisible();
-  await expect(page.getByRole("button", { name: "Installer Ouï-dire" })).toBeHidden();
+test.describe("Profil iPhone", () => {
+  useDevice("iPhone 12 Pro Max");
+
+  // Critère 2, iPhone. Mutation : installGuide rend "android-steps" pour "ios" ; ou renderInstallGuide ignore platform.
+  test("#17 : sur iPhone, les étapes de Safari, même si un événement d'installation arrivait", async ({ page }) => {
+    await page.goto(GUIDED);
+    const steps = page.locator("#install-ios");
+    await expect(steps).toBeVisible();
+    await expect(steps).toContainText("Partager");
+    await expect(steps).toContainText("Sur l'écran d'accueil");
+    await expect(steps).toContainText("Ouvrir comme app web");
+    await expect(steps).toContainText("Ajouter");
+    await expect(steps).toContainText("raccourci vers le navigateur par défaut");
+    await expect(page.locator("#install-safari")).toContainText("peut couper le micro");
+    await expect(page.locator("#install-android")).toBeHidden();
+
+    await offerInstall(page, "accepted");
+    await expect(steps).toBeVisible();
+    await expect(page.getByRole("button", { name: "Installer Ouï-dire" })).toBeHidden();
+  });
 });
 
-// Critère 2, Android. Mutations : le clic sur « Installer Ouï-dire » n'appelle plus event.prompt() ; le gestionnaire
-// de beforeinstallprompt n'appelle plus renderInstallGuide ; installGuide ignore promptAvailable.
-test("#17 : sur Android, sans l'événement les étapes écrites ; avec lui, le bouton ouvre la fenêtre d'installation", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "projet Android");
-  await page.goto(GUIDED);
-  const steps = page.locator("#install-android");
-  const install = page.getByRole("button", { name: "Installer Ouï-dire" });
+test.describe("Profil Android", () => {
+  useDevice("Pixel 7");
 
-  // sans l'événement : les étapes du menu de Chrome
-  await expect(steps).toBeVisible();
-  await expect(steps).toContainText("Installer l'application");
-  await expect(install).toBeHidden();
-  await expect(page.locator("#install-ios")).toBeHidden();
+  // Critère 2, Android. Mutations : le clic sur « Installer Ouï-dire » n'appelle plus event.prompt() ; le gestionnaire
+  // de beforeinstallprompt n'appelle plus renderInstallGuide ; installGuide ignore promptAvailable.
+  test("#17 : sur Android, sans l'événement les étapes écrites ; avec lui, le bouton ouvre la fenêtre d'installation", async ({ page }) => {
+    await page.goto(GUIDED);
+    const steps = page.locator("#install-android");
+    const install = page.getByRole("button", { name: "Installer Ouï-dire" });
 
-  // l'événement arrive : le bouton remplace les étapes ; refusé, les étapes reviennent
-  expect(await offerInstall(page, "dismissed"), "la proposition de Chrome doit être retenue (preventDefault)").toBe(true);
-  await expect(install).toBeVisible();
-  await expect(steps).toBeHidden();
-  await install.click();
-  expect(await promptCalls(page)).toEqual(["dismissed"]);
-  await expect(install).toBeHidden();
-  await expect(steps).toBeVisible();
-  await expect(steps).toBeFocused();
+    // sans l'événement : les étapes du menu de Chrome
+    await expect(steps).toBeVisible();
+    await expect(steps).toContainText("Installer l'application");
+    await expect(install).toBeHidden();
+    await expect(page.locator("#install-ios")).toBeHidden();
 
-  // un nouvel événement, accepté cette fois : l'app le dit
-  await offerInstall(page, "accepted");
-  await install.click();
-  expect(await promptCalls(page)).toEqual(["dismissed", "accepted"]);
-  await expect(page.locator("#install-done")).toHaveText("Ouï-dire est installée : l'ouvrir depuis son icône, sur l'écran d'accueil.");
-  await expect(steps).toBeHidden();
+    // l'événement arrive : le bouton remplace les étapes ; refusé, les étapes reviennent
+    expect(await offerInstall(page, "dismissed"), "la proposition de Chrome doit être retenue (preventDefault)").toBe(true);
+    await expect(install).toBeVisible();
+    await expect(steps).toBeHidden();
+    await install.click();
+    expect(await promptCalls(page)).toEqual(["dismissed"]);
+    await expect(install).toBeHidden();
+    await expect(steps).toBeVisible();
+    await expect(steps).toBeFocused();
+
+    // un nouvel événement, accepté cette fois : l'app le dit
+    await offerInstall(page, "accepted");
+    await install.click();
+    expect(await promptCalls(page)).toEqual(["dismissed", "accepted"]);
+    await expect(page.locator("#install-done")).toHaveText("Ouï-dire est installée : l'ouvrir depuis son icône, sur l'écran d'accueil.");
+    await expect(steps).toBeHidden();
+  });
 });
 
 // Critère 3. Mutation : passer installed: false à startScreen dans boot() (au lieu de standalone()).
@@ -220,8 +232,8 @@ test("#17 : lancée depuis l'écran d'accueil, l'app s'ouvre comme avant, sans �
 
 // Critère 4. Mutations : detectPlatform rend "android" pour un ordinateur ; show() ne démasque plus #desktop-note.
 test("#17 : sur ordinateur, l'app comme avant, avec la ligne « pensée pour le téléphone » et son adresse", async ({ browser, browserName }) => {
-  test.skip(browserName !== "chromium", "Chromium de bureau");
-  const context = await browser.newContext({ ...devices["Desktop Chrome"], serviceWorkers: "block" });
+  const desktop = browserName === "webkit" ? "Desktop Safari" : "Desktop Chrome";
+  const context = await browser.newContext({ ...devices[desktop], serviceWorkers: "block" });
   const page = await context.newPage();
 
   await page.goto(GUIDED);
