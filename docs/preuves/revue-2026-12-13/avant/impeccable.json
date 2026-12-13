@@ -1,0 +1,38 @@
+[
+  {
+    "antipattern": "design-system-font-size",
+    "name": "Font size outside DESIGN.md",
+    "description": "A literal font-size is off the type ramp documented in DESIGN.md typography. Use a documented size step or update the design system if the new step is intentional.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "/private/tmp/unslop-oui-dire.JzCD7nrW/revue/app/style.css",
+    "line": 335,
+    "snippet": "font-size: 1.375rem is off the DESIGN.md type ramp",
+    "advisory": true,
+    "ignoreValue": "1.375rem"
+  },
+  {
+    "antipattern": "design-system-font-size",
+    "name": "Font size outside DESIGN.md",
+    "description": "A literal font-size is off the type ramp documented in DESIGN.md typography. Use a documented size step or update the design system if the new step is intentional.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "/private/tmp/unslop-oui-dire.JzCD7nrW/revue/app/style.css",
+    "line": 599,
+    "snippet": "font-size: 1.375rem is off the DESIGN.md type ramp",
+    "advisory": true,
+    "ignoreValue": "1.375rem"
+  },
+  {
+    "antipattern": "design-system-font-size",
+    "name": "Font size outside DESIGN.md",
+    "description": "A literal font-size is off the type ramp documented in DESIGN.md typography. Use a documented size step or update the design system if the new step is intentional.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "/private/tmp/unslop-oui-dire.JzCD7nrW/revue/app/style.css",
+    "line": 1284,
+    "snippet": "font-size: 1.375rem is off the DESIGN.md type ramp",
+    "advisory": true,
+    "ignoreValue": "1.375rem"
+  }
+]

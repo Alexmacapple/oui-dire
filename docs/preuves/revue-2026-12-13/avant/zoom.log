@@ -1,0 +1,11 @@
+ios-guide [ 428, 746 ] 428 1 [] []
+ios-panne [ 428, 746 ] 428 1 [] []
+pixel-guide [ 412, 839 ] 412 1 [] []
+pixel-panne [ 412, 839 ] 412 1 [] []
+Zoom 2
+zoom-ouverture [ 640, 450 ] 640 2 [] [ 'http://127.0.0.1:61698/o 208x18' ]
+zoom-accueil [ 640, 450 ] 640 2 [] [ 'http://127.0.0.1:61698/o 208x18' ]
+zoom-reglages [ 640, 450 ] 640 2 [] [ 'on 22x22' ]
+Libellé { x: 100, y: 278.6953125, width: 440, height: 48 } false
+Après clic true
+zoom-etroit [ 320, 450 ] 320 2 [] [ 'http://127.0.0.1:61698/o 208x18' ]

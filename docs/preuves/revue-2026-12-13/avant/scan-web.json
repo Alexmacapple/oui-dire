@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "filesScanned": 41,
+  "unreadable": [],
+  "skipped": [],
+  "findings": [
+    {
+      "rule": "tracked-caps-label",
+      "family": "looks-generated",
+      "severity": "minor",
+      "file": "app/style.css",
+      "line": 321,
+      "snippet": "text-transform: uppercase;",
+      "message": "Small label in tracked capitals, the eyebrow above every section.",
+      "fix": "Use sentence case in the body face, one step smaller, without letter spacing. Or delete the label and let the heading carry the section."
+    }
+  ]
+}

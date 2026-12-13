@@ -1,0 +1,314 @@
+[
+  {
+    "name": "ios-guide",
+    "viewport": [
+      428,
+      746
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 17,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 1,
+    "largeur": 428
+  },
+  {
+    "name": "ios-panne",
+    "viewport": [
+      428,
+      746
+    ],
+    "controls": 3,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 13,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 1,
+    "largeur": 428
+  },
+  {
+    "name": "pixel-guide",
+    "viewport": [
+      412,
+      839
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 13,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 1,
+    "largeur": 412
+  },
+  {
+    "name": "pixel-panne",
+    "viewport": [
+      412,
+      839
+    ],
+    "controls": 3,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 13,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 1,
+    "largeur": 412
+  },
+  {
+    "name": "zoom-ouverture",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 3,
+    "noName": [],
+    "small": [
+      "http://127.0.0.1:61698/o 208x18"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 2,
+    "largeur": 640
+  },
+  {
+    "name": "zoom-accueil",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [
+      "http://127.0.0.1:61698/o 208x18"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 9,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 2,
+    "largeur": 640
+  },
+  {
+    "name": "zoom-reglages",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 2,
+    "largeur": 640
+  },
+  {
+    "name": "zoom-etroit",
+    "viewport": [
+      320,
+      450
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [
+      "http://127.0.0.1:61698/o 208x18"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 9,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "scale": 2,
+    "largeur": 320
+  }
+]

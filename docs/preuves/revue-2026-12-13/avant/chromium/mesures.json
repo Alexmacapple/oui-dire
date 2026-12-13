@@ -1,0 +1,6175 @@
+[
+  {
+    "name": "ouverture-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1130,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        335,
+        48,
+        726
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1130,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        335,
+        48,
+        726
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        938
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        938
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 999,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        814
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 999,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        814
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        994
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        994
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1230,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        280,
+        71,
+        459
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1230,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        280,
+        71,
+        459
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 999,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        364
+      ]
+    ]
+  },
+  {
+    "name": "ouverture-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 11,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 999,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "record",
+        440,
+        48,
+        364
+      ]
+    ]
+  },
+  {
+    "name": "echec",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 3,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 3,
+      "17": 13,
+      "28": 2,
+      "44": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 1204,
+    "focus": "",
+    "vue": [
+      "view-first"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "retry",
+        288,
+        48,
+        631
+      ],
+      [
+        "record",
+        440,
+        48,
+        814
+      ]
+    ]
+  },
+  {
+    "name": "accueil-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1040,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        335,
+        48,
+        730
+      ],
+      [
+        "record",
+        335,
+        88,
+        678
+      ]
+    ]
+  },
+  {
+    "name": "accueil-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1040,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        335,
+        48,
+        730
+      ],
+      [
+        "record",
+        335,
+        88,
+        678
+      ]
+    ]
+  },
+  {
+    "name": "accueil-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        890
+      ]
+    ]
+  },
+  {
+    "name": "accueil-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        890
+      ]
+    ]
+  },
+  {
+    "name": "accueil-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 995,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        766
+      ]
+    ]
+  },
+  {
+    "name": "accueil-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 995,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        766
+      ]
+    ]
+  },
+  {
+    "name": "accueil-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        946
+      ]
+    ]
+  },
+  {
+    "name": "accueil-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        946
+      ]
+    ]
+  },
+  {
+    "name": "accueil-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1085,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        280,
+        48,
+        775
+      ],
+      [
+        "record",
+        280,
+        88,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "accueil-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1085,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        280,
+        48,
+        775
+      ],
+      [
+        "record",
+        280,
+        88,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "accueil-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 995,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        316
+      ]
+    ]
+  },
+  {
+    "name": "accueil-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 2,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 995,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        685
+      ],
+      [
+        "record",
+        440,
+        88,
+        316
+      ]
+    ]
+  },
+  {
+    "name": "refus",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 4,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 6,
+      "17": 7,
+      "20": 4,
+      "28": 2,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 1275,
+    "focus": "record",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "import",
+        440,
+        48,
+        965
+      ],
+      [
+        "record",
+        440,
+        88,
+        766
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "88.125": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 812,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        335,
+        88,
+        708
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "88.125": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 812,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        335,
+        88,
+        708
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        920
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        920
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 900,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        796
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 900,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        796
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        976
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        976
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "75.2": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 568,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        280,
+        88,
+        464
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "75.2": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 568,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        280,
+        88,
+        464
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 478,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        346
+      ]
+    ]
+  },
+  {
+    "name": "enregistrement-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 1,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 2,
+      "20": 3,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 478,
+    "focus": "recording-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop",
+        440,
+        88,
+        346
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "88.125": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 375,
+    "hauteur": 812,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        335,
+        48,
+        648
+      ],
+      [
+        "stop-no",
+        335,
+        88,
+        708
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "88.125": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 375,
+    "hauteur": 812,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        335,
+        48,
+        648
+      ],
+      [
+        "stop-no",
+        335,
+        88,
+        708
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        860
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        920
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        860
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        920
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 1280,
+    "hauteur": 900,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        736
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        796
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 1280,
+    "hauteur": 900,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        736
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        796
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        916
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        976
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        916
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        976
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "75.2": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 320,
+    "hauteur": 568,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        280,
+        48,
+        404
+      ],
+      [
+        "stop-no",
+        280,
+        88,
+        464
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "75.2": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 320,
+    "hauteur": 568,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        280,
+        48,
+        404
+      ],
+      [
+        "stop-no",
+        280,
+        88,
+        464
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 5,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 640,
+    "hauteur": 478,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        286
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        346
+      ]
+    ]
+  },
+  {
+    "name": "confirmation-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 2,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 1,
+      "17": 6,
+      "19": 1,
+      "20": 2,
+      "28": 1,
+      "96": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [
+      "Arrêter l'enregistrement ?"
+    ],
+    "largeur": 640,
+    "hauteur": 591,
+    "focus": "stop-confirm-title",
+    "vue": [
+      "view-recording"
+    ],
+    "boutons": [
+      [
+        "stop-yes",
+        440,
+        48,
+        286
+      ],
+      [
+        "stop-no",
+        440,
+        88,
+        346
+      ]
+    ]
+  },
+  {
+    "name": "seance-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1224,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        335,
+        48,
+        440
+      ],
+      [
+        "share",
+        335,
+        48,
+        524
+      ],
+      [
+        "copy",
+        335,
+        48,
+        584
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        699
+      ],
+      [
+        "player-position",
+        204,
+        44,
+        701
+      ],
+      [
+        "delete-audio",
+        335,
+        48,
+        1084
+      ],
+      [
+        "delete-session",
+        335,
+        48,
+        1144
+      ]
+    ]
+  },
+  {
+    "name": "seance-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1224,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        335,
+        48,
+        440
+      ],
+      [
+        "share",
+        335,
+        48,
+        524
+      ],
+      [
+        "copy",
+        335,
+        48,
+        584
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        699
+      ],
+      [
+        "player-position",
+        204,
+        44,
+        701
+      ],
+      [
+        "delete-audio",
+        335,
+        48,
+        1084
+      ],
+      [
+        "delete-session",
+        335,
+        48,
+        1144
+      ]
+    ]
+  },
+  {
+    "name": "seance-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1247,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        280,
+        48,
+        463
+      ],
+      [
+        "share",
+        280,
+        48,
+        547
+      ],
+      [
+        "copy",
+        280,
+        48,
+        607
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        722
+      ],
+      [
+        "player-position",
+        149,
+        44,
+        724
+      ],
+      [
+        "delete-audio",
+        280,
+        48,
+        1107
+      ],
+      [
+        "delete-session",
+        280,
+        48,
+        1167
+      ]
+    ]
+  },
+  {
+    "name": "seance-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1247,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        280,
+        48,
+        463
+      ],
+      [
+        "share",
+        280,
+        48,
+        547
+      ],
+      [
+        "copy",
+        280,
+        48,
+        607
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        722
+      ],
+      [
+        "player-position",
+        149,
+        44,
+        724
+      ],
+      [
+        "delete-audio",
+        280,
+        48,
+        1107
+      ],
+      [
+        "delete-session",
+        280,
+        48,
+        1167
+      ]
+    ]
+  },
+  {
+    "name": "seance-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "seance-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 9,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "15": 7,
+      "17": 9,
+      "19": 1,
+      "20": 8,
+      "22": 2,
+      "28": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 1140,
+    "focus": "session-title",
+    "vue": [
+      "view-session"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "",
+        161,
+        48,
+        382
+      ],
+      [
+        "share",
+        440,
+        48,
+        466
+      ],
+      [
+        "copy",
+        440,
+        48,
+        526
+      ],
+      [
+        "player-toggle",
+        115,
+        48,
+        641
+      ],
+      [
+        "player-position",
+        309,
+        44,
+        643
+      ],
+      [
+        "delete-audio",
+        440,
+        48,
+        1000
+      ],
+      [
+        "delete-session",
+        440,
+        48,
+        1060
+      ]
+    ]
+  },
+  {
+    "name": "liste-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1013,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        335,
+        117,
+        563
+      ],
+      [
+        "import",
+        335,
+        48,
+        704
+      ],
+      [
+        "record",
+        335,
+        88,
+        678
+      ]
+    ]
+  },
+  {
+    "name": "liste-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 1013,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        335,
+        117,
+        563
+      ],
+      [
+        "import",
+        335,
+        48,
+        704
+      ],
+      [
+        "record",
+        335,
+        88,
+        678
+      ]
+    ]
+  },
+  {
+    "name": "liste-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        890
+      ]
+    ]
+  },
+  {
+    "name": "liste-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        890
+      ]
+    ]
+  },
+  {
+    "name": "liste-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 991,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        766
+      ]
+    ]
+  },
+  {
+    "name": "liste-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 991,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        766
+      ]
+    ]
+  },
+  {
+    "name": "liste-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        946
+      ]
+    ]
+  },
+  {
+    "name": "liste-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        946
+      ]
+    ]
+  },
+  {
+    "name": "liste-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1036,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        280,
+        117,
+        586
+      ],
+      [
+        "import",
+        280,
+        48,
+        726
+      ],
+      [
+        "record",
+        280,
+        88,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "liste-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 1036,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        280,
+        117,
+        586
+      ],
+      [
+        "import",
+        280,
+        48,
+        726
+      ],
+      [
+        "record",
+        280,
+        88,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "liste-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 991,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        316
+      ]
+    ]
+  },
+  {
+    "name": "liste-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 991,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        316
+      ]
+    ]
+  },
+  {
+    "name": "reglages-375",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 812,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        335,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        457
+      ],
+      [
+        "",
+        130,
+        44,
+        457
+      ]
+    ]
+  },
+  {
+    "name": "reglages-375-sombre",
+    "viewport": [
+      375,
+      812
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 375,
+    "hauteur": 812,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        335,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        457
+      ],
+      [
+        "",
+        130,
+        44,
+        457
+      ]
+    ]
+  },
+  {
+    "name": "reglages-768",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-768-sombre",
+    "viewport": [
+      768,
+      1024
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 768,
+    "hauteur": 1024,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-1280",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 900,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-1280-sombre",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 900,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-1920",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-1920-sombre",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1920,
+    "hauteur": 1080,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-320",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 638,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        280,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        314
+      ],
+      [
+        "",
+        129,
+        44,
+        502
+      ],
+      [
+        "",
+        130,
+        44,
+        546
+      ]
+    ]
+  },
+  {
+    "name": "reglages-320-sombre",
+    "viewport": [
+      320,
+      568
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 320,
+    "hauteur": 638,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        280,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        314
+      ],
+      [
+        "",
+        129,
+        44,
+        502
+      ],
+      [
+        "",
+        130,
+        44,
+        546
+      ]
+    ]
+  },
+  {
+    "name": "reglages-640",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 526,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "reglages-640-sombre",
+    "viewport": [
+      640,
+      450
+    ],
+    "controls": 6,
+    "noName": [],
+    "small": [
+      "on 22x22"
+    ],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 2,
+      "15": 3,
+      "17": 3,
+      "28": 2
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 640,
+    "hauteur": 526,
+    "focus": "",
+    "vue": [
+      "view-settings"
+    ],
+    "boutons": [
+      [
+        "nav-back",
+        90,
+        44,
+        12
+      ],
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "language",
+        440,
+        48,
+        154
+      ],
+      [
+        "backup-enabled",
+        22,
+        22,
+        291
+      ],
+      [
+        "",
+        129,
+        44,
+        434
+      ],
+      [
+        "",
+        130,
+        44,
+        434
+      ]
+    ]
+  },
+  {
+    "name": "retour",
+    "viewport": [
+      1280,
+      900
+    ],
+    "controls": 5,
+    "noName": [],
+    "small": [],
+    "positiveTabindex": 0,
+    "imgNoAlt": 0,
+    "h1": 1,
+    "dupNames": [],
+    "clickableNonControls": [],
+    "clipped": [],
+    "pageOverflow": 0,
+    "overflowOffenders": [],
+    "meaningAlone": [],
+    "tooltips": {
+      "total": 0,
+      "onControl": 0,
+      "insideControl": 0
+    },
+    "sizes": {
+      "13": 1,
+      "15": 8,
+      "17": 3,
+      "20": 4,
+      "22": 1,
+      "28": 2,
+      "44": 1,
+      "88": 1
+    },
+    "smallText": 0,
+    "contrastFailTotal": 0,
+    "contrastFails": [],
+    "contrastUnchecked": 0,
+    "copy": [],
+    "questionsInCopy": [],
+    "largeur": 1280,
+    "hauteur": 991,
+    "focus": "",
+    "vue": [
+      "view-home"
+    ],
+    "boutons": [
+      [
+        "nav-home",
+        81,
+        44,
+        12
+      ],
+      [
+        "nav-settings",
+        95,
+        44,
+        12
+      ],
+      [
+        "",
+        440,
+        117,
+        541
+      ],
+      [
+        "import",
+        440,
+        48,
+        681
+      ],
+      [
+        "record",
+        440,
+        88,
+        766
+      ]
+    ]
+  }
+]

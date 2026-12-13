@@ -1,0 +1,30 @@
+choix [ 746.875, 792.375, 746, false, undefined, 0 ]
+avant-defilement [
+  655.796875,
+  703.796875,
+  746,
+  false,
+  "<span>Démarrer l'enregistrement</span>",
+  0
+]
+apres-defilement [
+  235.796875,
+  283.796875,
+  746,
+  true,
+  '<button type="button" id="retry">Réessayer le téléchargement</button>',
+  420
+]
+Après Réessayer [ 'view-install' ] 6 6
+apres-reessayer [ 746.875, 792.375, 746, false, undefined, 0 ]
+Modèle disponible 12
+Copie Le rendez-vous est à neuf heures.
+copie [
+  312,
+  360,
+  746,
+  true,
+  '<button type="button" id="copy">\n' +
+    '          <svg class="icon" viewBox="0 0 24 24" aria-hidd',
+  0
+]
