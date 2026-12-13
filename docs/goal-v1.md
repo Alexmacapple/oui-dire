@@ -1,6 +1,6 @@
 # Lancement en mode goal : Ouï-dire, première version
 
-> **Statut** : objectif atteint le 10 décembre 2026. Bilan : [`bilan-v1.md`](bilan-v1.md). Restent les tickets humains [#15](https://github.com/Alexmacapple/oui-dire/issues/15), [#16](https://github.com/Alexmacapple/oui-dire/issues/16) et [#18](https://github.com/Alexmacapple/oui-dire/issues/18).
+> Objectif atteint le 10 décembre 2026. Ce document conserve la mission initiale. Voir le [bilan de la v1](bilan-v1.md) et le [suivi des issues ouvertes](suivi.md).
 
 Prompt produit avec le skill `fable-prompt-governor`, le 10 décembre 2026.
 

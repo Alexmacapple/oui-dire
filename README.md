@@ -32,7 +32,7 @@ Ouvrir l'adresse sur le téléphone : l'app montre d'abord comment l'ajouter à 
 
 Ouvrir ensuite l'app depuis son icône, en Wi-Fi la première fois (308 Mo, une seule fois). Sur iPhone, l’app installée et Safari conservent leurs séances séparément.
 
-**Si vous devez changer d’app sur iPhone**, testez d’abord la [copie de secours dans Safari](docs/guide.md#changer-dapp-sur-iphone). Elle peut conserver la parole si le traitement en direct se fige. La continuité sur iPhone reste à vérifier. Pour une réunion importante, gardez Ouï-dire au premier plan.
+**Si vous devez changer d’app sur iPhone**, testez d’abord la [copie de secours dans Safari](docs/guide.md#changer-dapp-sur-iphone). Elle peut conserver la parole si le traitement en direct se fige. Pour une réunion importante, gardez Ouï-dire au premier plan.
 
 **Sur Android**, essayez l’écran partagé si vous devez consulter une autre application. Gardez Chrome visible. Quand Android rend le micro muet, le direct et la copie peuvent tous les deux perdre la parole.
 
@@ -42,12 +42,11 @@ Après l’arrêt, utilisez **Passages à vérifier** pour écouter les moments 
 
 ## État et limites
 
-La première version est livrée. Bilan détaillé : [`docs/bilan-v1.md`](docs/bilan-v1.md).
+La web app est publiée. Le [suivi des essais et des issues](docs/suivi.md) complète le [bilan de la première version](docs/bilan-v1.md).
 
-- **Testée sur Mac**, dans WebKit (proche de Safari) et Chromium : 187 tests de bout en bout et 192 tests unitaires.
-- **Sur iPhone, premières mesures seulement** ([#5](https://github.com/Alexmacapple/oui-dire/issues/5)) : la transcription va environ deux fois plus vite que la parole ; une dictée d'une dizaine de minutes a tenu.
-- **Pas encore éprouvée en vraie réunion** : essais en cours, une réunion d'une heure ([#15](https://github.com/Alexmacapple/oui-dire/issues/15)) et l'identification des locuteurs ([#16](https://github.com/Alexmacapple/oui-dire/issues/16)), fonction livrée masquée.
-- **Android** a été testé en émulation avec Chrome. La continuité reste à vérifier sur votre téléphone.
+- **iPhone.** Après plusieurs changements d’app, la prise de cinq minutes a été retrouvée après rattrapage. Lors d’un autre essai, les paroles absentes du texte original étaient audibles sur la copie de secours. La transcription pendant l’absence reste à vérifier ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
+- **Réunions longues.** Les relevés sur une heure restent à compléter ([#15](https://github.com/Alexmacapple/oui-dire/issues/15)). L’identification des locuteurs reste masquée en attendant les mesures sur iPhone ([#16](https://github.com/Alexmacapple/oui-dire/issues/16)).
+- **Android.** Sur émulateur, l’économiseur d’énergie a interrompu une prise dans l’app installée ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)). L’installation guidée reste à vérifier sur les deux plateformes ([#18](https://github.com/Alexmacapple/oui-dire/issues/18)).
 - **Confidentialité** : le site est publié sous `alexmacapple.github.io`, adresse partagée avec d'autres sites du même compte, qui pourraient lire les données d'Ouï-dire dans le navigateur. Une adresse dédiée est prévue.
 
 ## Pour contribuer ou tester

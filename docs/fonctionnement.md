@@ -2,7 +2,7 @@
 
 Ce document décrit la base technique, l'organisation du code et les tests. La présentation pour les utilisateurs est dans le [README](../README.md) ; les consignes pour les agents sont dans [`AGENTS.md`](../AGENTS.md) ; le bilan de la première version est dans [`bilan-v1.md`](bilan-v1.md).
 
-État décrit : commit `c8e16cf` (10 décembre 2026).
+La description initiale date du 10 décembre 2026 (`c8e16cf`). Pour les résultats par appareil et les limites de la version publiée, voir le [suivi des issues et des essais](suivi.md).
 
 ## Base technique
 

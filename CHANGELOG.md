@@ -2,7 +2,11 @@
 
 Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail technique est dans l'historique Git et dans [le bilan de la v1](docs/bilan-v1.md).
 
-## Non publié
+## Mises à jour publiées du 11 au 13 décembre 2026
+
+[Déploiement du 13 décembre](https://github.com/Alexmacapple/oui-dire/actions/runs/49124010900) · [Suivi des issues](docs/suivi.md)
+
+La qualification en arrière-plan ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)) et le rechargement de l’app installée sous Android ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)) restent ouverts.
 
 ### Ajouts
 
@@ -10,10 +14,10 @@ Les changements visibles par les personnes qui utilisent Ouï-dire. Le détail t
 - Alerte après cinq secondes de silence numérique continu. La séance indique les passages à vérifier et propose de les réécouter sur chaque piste disponible.
 - Sélection de la séance dans le diagnostic et journal abrégé par défaut. Les informations détaillées restent disponibles sur demande.
 
-- Copie de secours du micro en option dans Réglages. Après une bascule d’application, Ouï-dire signale une perte de son possible. On peut comparer les pistes dans le lecteur et transcrire la copie dans une séance distincte. La continuité sur iPhone reste à mesurer ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
+- Copie de secours du micro en option dans Réglages. Après une bascule d’application, Ouï-dire signale une perte de son possible. On peut comparer les pistes dans le lecteur et transcrire la copie dans une séance distincte. La continuité des prises longues et du texte en direct reste à mesurer ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
 
 - Journal d'essai dans la page Diagnostic : pour la séance choisie, passages à l'arrière-plan, sauvegardes faites pendant, retard du texte et audio manquant, sans audio ni texte. Il sert à qualifier l'enregistrement avec l'app à l'arrière-plan ([#20](https://github.com/Alexmacapple/oui-dire/issues/20)).
-- Après une coupure récente (moins de 30 minutes), l'accueil propose directement « Reprendre l'enregistrement » : un seul geste suffit, sans ouvrir la séance. C'est le cas sur Android quand l'économiseur d'énergie relance l'app installée et coupe l'enregistrement. Le guide conseille de le désactiver pendant une réunion et de garder l'app à l'écran ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)).
+- Après une coupure récente (moins de 30 minutes), l'accueil propose directement « Reprendre l'enregistrement » : un seul geste suffit, sans ouvrir la séance. Ce cas a été observé sur émulateur Android quand l’économiseur d’énergie a relancé l’app installée et coupé l’enregistrement. Le guide conseille de le désactiver pendant une réunion et de garder l'app à l'écran ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)).
 
 ### Corrections
 

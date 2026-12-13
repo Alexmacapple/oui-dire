@@ -4,7 +4,10 @@ Vocabulaire du domaine, à employer tel quel dans l'interface, le code commenté
 
 - **Séance** : une réunion, une dictée ou un fichier importé, avec son texte et son audio. Une séance est faite d'un ou plusieurs morceaux. Son état, dérivé de ses morceaux, est « en cours », « interrompue » ou « terminée ». Code : `Session` (`src/sessions.ts`).
 - **Morceau** : un enregistrement continu, du démarrage à l'arrêt ou à une coupure. Code : `Piece`.
-- **Tranche** : un bloc d'audio sauvegardé dans sa propre transaction, 5 secondes à l'enregistrement, 30 secondes à l'import. Une coupure ne perd que la tranche en cours. Code : magasin `slices`.
+- **Direct** — L’audio de la piste principale et sa transcription au fil de la prise. Pour vérifier le direct en arrière-plan, le journal distingue les énoncés produits et sauvegardés pendant l’absence de ceux rattrapés ensuite.
+- **Copie de secours** — Piste audio compressée facultative, issue du même micro. « Transcrire la copie » crée une séance distincte et conserve le texte de la séance d’origine.
+- **Passage à vérifier** — Intervalle où une anomalie a été détectée. L’écoute de chaque piste disponible permet de vérifier si des paroles manquent.
+- **Tranche** : un bloc d'audio sauvegardé dans sa propre transaction, 5 secondes à l'enregistrement, 30 secondes à l'import. Les tranches déjà validées restent disponibles après une coupure. Le son que le système n’a livré à aucune piste ne peut pas être reconstitué. Code : magasin `slices`.
 - **Coupure** : l'arrêt involontaire d'un morceau (app fermée, rechargée ou tuée, micro coupé, plus de place). Le morceau devient « interrompu ». Dans le texte, un repère « Coupure de … à … » sépare deux morceaux.
 - **Reprise** : l'ajout d'un nouveau morceau à une séance interrompue, par « Reprendre l'enregistrement ». Une séance terminée ne se reprend pas.
 - **Arriéré** : l'audio sauvegardé mais pas encore transcrit. Code : `backlogSeconds`.

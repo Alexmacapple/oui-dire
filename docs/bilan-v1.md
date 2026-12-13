@@ -1,5 +1,7 @@
 # Bilan de la première version d'Ouï-dire
 
+> Pour les évolutions ultérieures, consulter le [suivi des issues et des essais](suivi.md).
+
 État au 10 décembre 2026. Ce bilan reprend le récapitulatif final publié sur la spec, [issue #1](https://github.com/Alexmacapple/oui-dire/issues/1#issuecomment-7597787536), nettoyé pour un lecteur extérieur. Le fonctionnement technique est décrit dans [`fonctionnement.md`](fonctionnement.md) ; la mission de livraison dans [`goal-v1.md`](goal-v1.md).
 
 Les identifiants entre parenthèses (B-001, logic-005, m4…) renvoient aux relectures internes du code (relecture Fable, audits ShipGuard), qui ne sont pas publiées dans le dépôt.

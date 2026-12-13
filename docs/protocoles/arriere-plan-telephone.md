@@ -1,15 +1,15 @@
 # Protocole : enregistrer et transcrire avec l'app à l'arrière-plan
 
-Ticket : [#20](https://github.com/Alexmacapple/oui-dire/issues/20). Exécuté par Alex sur l'iPhone 12 Pro Max et, si possible, un téléphone Android.
+Ticket : [#20](https://github.com/Alexmacapple/oui-dire/issues/20). Essais prévus sur l’iPhone 12 Pro Max et sur un téléphone Android.
 Durée : environ 30 minutes pour les essais d'une minute ; l'essai d'une heure seulement si un essai court réussit.
 
 Ce protocole dit, pour chaque façon d'ouvrir l'app, si l'enregistrement **et** la transcription continuent quand on passe à une autre app. La preuve vient du journal d'essai de l'app, page Diagnostic : il note quand l'app passe à l'arrière-plan et en revient, et chaque sauvegarde faite entre-temps. Le journal ne contient ni audio ni texte.
 
-Déjà constaté le 11 décembre 2026 : sur iPhone, l'app ajoutée à l'écran d'accueil coupe l'enregistrement quand on passe à Notes, une app sans son.
+Le 11 décembre 2026, une prise a été interrompue en passant de l’app installée sur iPhone à Notes. Les [essais du 13 décembre](../suivi.md#essais-en-arrière-plan) ont donné des résultats variables. Un texte complet après rattrapage ne suffit pas à prouver que le moteur transcrivait pendant l’absence.
 
 ## Avant les essais
 
-1. Ouvrir l'app et vérifier qu'elle affiche « Prête, hors connexion. ». La version doit dater du 11 décembre 2026 ou après : dans Réglages, « Diagnostic du moteur » doit montrer une section « Essai en arrière-plan ».
+1. Ouvrir l'app et vérifier qu'elle affiche « Prête, hors connexion. ». Dans Réglages, vérifier que « Diagnostic du moteur » affiche « Essai en arrière-plan ». Noter le modèle, la version du système, le navigateur et sa version, le mode d’ouverture, le réglage de la copie et, si elle est connue, la révision de l’app.
 2. Préparer la parole de référence, toujours la même. Sur un Mac, enregistrer les repères ci-dessous dans un fichier `reperes.txt`, puis lancer `say -v Thomas -f reperes.txt` à côté du téléphone (`say -v '?' | grep fr` liste les voix françaises installées). À défaut, les lire à voix haute, à un rythme régulier.
 
 ```text
@@ -32,8 +32,8 @@ Faire chaque essai dans l'ordre. Pour chacun :
 1. Toucher « Démarrer l'enregistrement », puis lancer la lecture des repères.
 2. Vers 15 secondes, quitter l'app comme indiqué pour l'essai.
 3. Vers 45 secondes, revenir dans Ouï-dire. Noter ce qu'elle affiche : « Enregistrement en cours », séance « Interrompue », message.
-4. À la fin des repères, arrêter l'enregistrement, ou constater qu'il est déjà arrêté.
-5. Dans la séance, compter les repères présents dans le texte.
+4. À la fin des repères, toucher « Arrêter », puis « Oui, arrêter ». Si la prise est déjà arrêtée, le noter.
+5. Dans la séance d’origine, noter l’arriéré à l’arrêt. Après rattrapage, compter séparément les repères du début, de l’absence et de la fin.
 6. Ouvrir Réglages, puis « Diagnostic du moteur ». Choisir la séance d’essai, vérifier le journal abrégé puis toucher « Copier le journal ». Le coller dans le ticket #20 sous le nom de l’essai. Laisser les détails décochés pour ne pas partager les dates, les heures, la description du navigateur et les instants de fin des phrases.
 
 Sur iPhone :
@@ -45,7 +45,7 @@ Sur iPhone :
 
 Pour comparer les pistes sur iPhone, faire d’abord T1, A1 et A2 avec **Copie de secours du micro** désactivée. Refaire A2 avec l’option activée dans Réglages, puis refaire A1 avec le même réglage dans l’app installée. Noter la version d’iOS et le mode d’ouverture. Pour isoler l’effet du profil audio, répéter dans Safari avec `?sessionAudio=1` ajouté à l’adresse, puis revenir à l’adresse ordinaire.
 
-Après chaque essai, copier le journal de la séance concernée. Si des passages sont signalés, vérifier les repères à l’écoute sur les deux pistes. Dans **Audio**, écouter le direct puis la copie et noter pour chacune les repères avant, pendant et après l’absence. Recharger la page et vérifier que la copie reste lisible. Essayer **Transcrire la copie**. Qualifier séparément la continuité du son sur chaque piste et celle du texte en direct. Si les repères ne sont présents que sur la copie, seul le son a été récupéré. Répéter le meilleur scénario sur 10 minutes puis une heure avant de le recommander.
+Après chaque essai, copier le journal de la séance concernée. Si des passages sont signalés, vérifier les repères à l’écoute sur les deux pistes. Dans **Audio**, écouter le direct puis la copie et noter pour chacune les repères avant, pendant et après l’absence. Recharger la page et vérifier que la copie reste lisible. Choisir **Transcrire la copie**. Dans la nouvelle séance **Fichier** portant la mention **Copie de secours**, recompter les repères sans les ajouter au bilan du direct. Qualifier séparément la continuité du son sur chaque piste et celle du texte en direct. Si les repères ne sont présents que sur la copie, seul le son a été récupéré. Répéter le meilleur scénario sur 10 minutes puis une heure avant de le recommander.
 
 Sur Android :
 
@@ -56,7 +56,7 @@ Sur Android :
 
 Pendant chaque absence sur Android, noter la notification affichée, s'il y en a une.
 
-Sur Android, jouer ces essais **économiseur d'énergie désactivé**, téléphone branché de préférence : en s'activant, il relance l'app installée et coupe l'enregistrement, ce qui fausserait l'essai ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)). Pour vérifier ce défaut sur un vrai téléphone, un essai à part : app installée, enregistrement démarré, puis activer l'économiseur. Noter si l'app revient à l'accueil avec la séance « Interrompue », puis si « Reprendre l'enregistrement » y est proposé et repart d'un seul geste.
+Sur Android, jouer ces essais **économiseur d'énergie désactivé**, téléphone branché de préférence. Sur émulateur, son activation a relancé l’app installée et coupé l’enregistrement ([#28](https://github.com/Alexmacapple/oui-dire/issues/28)). Pour vérifier ce défaut sur un vrai téléphone, un essai à part : app installée, enregistrement démarré, puis activer l'économiseur. Noter si l'app revient à l'accueil avec la séance « Interrompue », puis si « Reprendre l'enregistrement » y est proposé et repart d'un seul geste.
 
 ## Lire le journal
 

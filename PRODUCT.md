@@ -2,9 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Fiche déduite de la spec ([issue #1](https://github.com/Alexmacapple/oui-dire/issues/1)) et de `docs/agents/domain.md`,
-> sans entretien : le mandat de livraison demandait de ne pas rouvrir les décisions prises. Chaque fait vient de la
-> spec ; les lignes marquées « déduit » sont des lectures de la spec, à corriger si elles sont fausses.
+> Cette fiche reprend la [spécification initiale](https://github.com/Alexmacapple/oui-dire/issues/1). Le [suivi des essais](docs/suivi.md) précise les résultats sur téléphone et les limites encore à vérifier.
 
 ## Platform
 
@@ -13,7 +11,7 @@ web
 ## Stack
 
 HTML et CSS statiques, TypeScript compilé fichier pour fichier par `tsc`, sans bundler ni framework. Publié sur GitHub
-Pages. Aucune ressource chargée depuis un CDN à l'exécution : les polices sont donc celles du système.
+Pages. Les polices du système sont complétées par Barlow Condensed, livrée avec l’application.
 
 ## Users
 
@@ -23,9 +21,7 @@ l'écran que par coups d'œil, à bout de bras, souvent de biais ; avant et apr�
 
 ## Product Purpose
 
-Enregistrer une réunion sur le téléphone et en rendre le texte, sur l'appareil, sans réseau. Réussite : une réunion
-d'une heure donne un texte complet, même après une coupure (appel, verrouillage), et ce texte sort du téléphone par la
-copie ou la feuille de partage.
+Enregistrer une réunion sur le téléphone et en rendre le texte hors connexion. L’objectif est de pouvoir passer dans Notes sans perdre de paroles. En cas de coupure, conserver le son déjà reçu, signaler les passages incertains et permettre la reprise dans la même séance. Le texte peut ensuite être copié ou partagé.
 
 ## Positioning
 
@@ -46,7 +42,9 @@ Vocabulaire à employer tel quel : séance, morceau, coupure, reprise, rattrapag
 
 - Une séance est « en cours », « interrompue » ou « terminée ». On ne reprend qu'une séance interrompue.
 - Pendant l'enregistrement : durée écoulée, texte qui arrive au fil de l'eau, retard de la transcription sur la parole.
-- À l'arrêt, la transcription de la fin se termine (rattrapage), avec sa progression.
+- Pour arrêter, toucher « Arrêter », puis « Oui, arrêter ». Le micro reste actif pendant la confirmation. « Continuer » ramène à la prise en cours.
+- À l’arrêt, la progression du rattrapage indique ce qui reste à transcrire.
+- La copie de secours facultative enregistre une seconde piste avec le même micro. Si le système coupe les deux pistes, les paroles manquantes sont irrécupérables. Transcrire la copie crée une séance distincte.
 - Liste des séances : date, durée, début du texte. Séance : texte complet, repères de coupure, réécoute de l'audio,
   copie, partage, suppression de l'audio seul ou de la séance (avec confirmation), espace occupé.
 - Dictée courte : une séance ordinaire, simplement courte. Import d'un fichier audio ou vidéo, avec avancement.
@@ -64,13 +62,14 @@ Vocabulaire à employer tel quel : séance, morceau, coupure, reprise, rattrapag
 ## Evidence on Hand
 
 - Transcriptions réelles obtenues par les tests sur des extraits FLEURS (`tests/fixtures/audio/references.json`).
-- Icônes de l'app dans `app/assets/icons/` (`icone.svg` et ses déclinaisons PNG) ; charte visuelle dans `DESIGN.md`. Aucun témoignage ni chiffre d'usage : ne pas en inventer.
+- Icônes de l'app dans `app/assets/icons/` (`icone.svg` et ses déclinaisons PNG) ; charte visuelle dans `DESIGN.md`.
+- Sur iPhone, une prise de cinq minutes a été retrouvée après plusieurs changements d’app et un rattrapage. La [transcription pendant l’absence](docs/suivi.md#essais-en-arrière-plan) reste à établir.
 - Vitesse sur l'iPhone de référence mesurée une fois (ticket #5, iOS 27.2.1, page de diagnostic dans Safari) : 5,07 s pour un extrait de 10,52 s, soit un rapport de 0,48. Mesure unique, sur un extrait court, non refaite dans l'app de l'écran d'accueil : ne pas l'annoncer dans l'interface.
 
 ## Product Principles
 
 1. L'état de l'enregistrement se lit d'un coup d'œil, sans doute possible.
-2. Rien ne se perd : ce qui est dit est sauvegardé avant d'être joli.
+2. Sauvegarder en priorité le son reçu et signaler toute perte possible.
 3. Rien ne sort du téléphone sans un geste explicite.
 4. Une réunion ne se coupe pas par erreur.
 5. Le cas ordinaire ne demande aucun réglage.
