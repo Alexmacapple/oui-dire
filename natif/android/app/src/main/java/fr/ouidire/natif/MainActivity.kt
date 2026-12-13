@@ -18,6 +18,13 @@ class MainActivity : Activity() {
     private lateinit var etat: TextView
     private lateinit var demarrer: Button
     private lateinit var arreter: Button
+    private lateinit var texte: TextView
+    private val minuteur = object : Runnable {
+        override fun run() {
+            rafraichir()
+            etat.postDelayed(this, 1000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +45,11 @@ class MainActivity : Activity() {
                 etat.postDelayed({ rafraichir() }, 500)
             }
         }
+        texte = TextView(this).apply {
+            textSize = 16f
+            setPadding(0, marge, 0, 0)
+            contentDescription = null
+        }
         val titre = TextView(this).apply {
             setText(R.string.app_name)
             textSize = 24f
@@ -47,7 +59,7 @@ class MainActivity : Activity() {
         val racine = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(titre); addView(etat); addView(demarrer); addView(arreter)
+            addView(titre); addView(etat); addView(demarrer); addView(arreter); addView(texte)
         }
         // Affichage bord à bord imposé (targetSdk 35+) : écarter le contenu des barres système.
         racine.setOnApplyWindowInsetsListener { v, insets ->
@@ -61,10 +73,11 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         CaptureService.evenement("premier_plan")
-        rafraichir()
+        minuteur.run()
     }
 
     override fun onStop() {
+        etat.removeCallbacks(minuteur)
         CaptureService.evenement("arriere_plan")
         super.onStop()
     }
@@ -74,6 +87,9 @@ class MainActivity : Activity() {
         etat.setText(if (actif) R.string.etat_actif else R.string.etat_arret)
         demarrer.isEnabled = !actif
         arreter.isEnabled = actif
+        val derniers = CaptureService.instance?.derniers.orEmpty()
+        val t = if (derniers.isEmpty()) "" else getString(R.string.transcription) + "\n" + derniers.joinToString("\n")
+        if (texte.text.toString() != t) texte.text = t
     }
 
     private fun demanderEtDemarrer() {
