@@ -1,5 +1,6 @@
 """Parcours court avec émulateur, son et horloge simulés. Aucune commande hôte réelle."""
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -14,14 +15,9 @@ class ShortTrial(unittest.TestCase):
         self.out = self.root / "essais" / "test"
         self.tools = self.root / "outils"
         self.tools.mkdir()
-        runner = Path(__file__).with_name("essai.sh").read_text()
-        # Isoler aussi le verrou historique quand ce test est rejoué avant correction.
-        runner = "\n".join(
-            'VERROU="$HOME/audio.lock"' if line.startswith("VERROU=") else line
-            for line in runner.splitlines()
-        )
+        self.lock = self.root / f"oui-dire-audio-{os.getuid()}.lock"
         self.script = self.tools / "essai.sh"
-        self.script.write_text(runner)
+        self.script.write_bytes(Path(__file__).with_name("essai.sh").read_bytes())
         self.install(
             "ui.sh",
             """
@@ -89,6 +85,7 @@ esac
             env={
                 "PATH": f"{self.root}:/usr/bin:/bin",
                 "HOME": str(self.root),
+                "TMPDIR": str(self.root),
                 "FAIL": fail,
                 "MEMOIRE": "0",
                 "SERIE": "autre",
@@ -114,6 +111,13 @@ esac
         self.assertNotEqual(self.launch(mode="inconnu").returncode, 0)
         self.assertFalse((self.root / "calls").read_text())
 
+    def test_verrou_existant_preserve_sans_changement_de_micro(self):
+        self.lock.mkdir()
+        self.assertNotEqual(self.launch().returncode, 0)
+        self.assertTrue(self.lock.is_dir())
+        self.assertNotIn("hostmic", (self.root / "calls").read_text())
+        self.assertEqual((self.root / "input").read_text(), "initial")
+
     def test_pannes(self):
         for fault in ["pointer", "audio", "logcat", "sox", "stop", "restore"]:
             with self.subTest(panne=fault):
@@ -123,6 +127,6 @@ esac
                 result = self.launch(fault)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("Arrêter", (self.root / "calls").read_text())
-                self.assertFalse((self.root / "audio.lock").exists())
+                self.assertFalse(self.lock.exists())
                 if fault == "logcat":
                     self.assertFalse((self.out / "logcat-hal.txt").exists())
