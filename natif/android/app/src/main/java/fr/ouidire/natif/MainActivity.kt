@@ -168,18 +168,20 @@ class MainActivity : Activity() {
     }
 
     private fun rafraichir() {
-        val actif = CaptureService.instance != null
+        val service = CaptureService.instance
+        val actif = service != null && !service.arretEnCours
         val pret = rafraichirModele()
         val message = getString(when {
             actif -> R.string.etat_actif
+            service != null -> R.string.etat_fin
             !pret -> R.string.etat_sans_modele
             microphoneDenied -> R.string.permission_refusee
             else -> R.string.etat_arret
         })
         if (etat.text.toString() != message) etat.text = message
-        demarrer.isEnabled = !actif && pret
+        demarrer.isEnabled = service == null && pret
         arreter.isEnabled = actif
-        val derniers = CaptureService.instance?.derniers.orEmpty()
+        val derniers = service?.derniers.orEmpty()
         val t = if (derniers.isEmpty()) "" else getString(R.string.transcription) + "\n" + derniers.joinToString("\n")
         if (texte.text.toString() != t) texte.text = t
     }

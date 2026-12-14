@@ -201,7 +201,7 @@ class Endurance(unittest.TestCase):
 
         def device(*args, **kwargs):
             if "exec-out" in args:
-                return b'{"evt":"arret"}\n{"evt":"file_videe"}\n'
+                return b'{"evt":"arret"}\n{"evt":"file_videe","complet":true}\n'
             return b"oui-dire-natif\n"
 
         with (
@@ -259,7 +259,7 @@ class Endurance(unittest.TestCase):
     def test_premiere_prise_et_prise_suivante(self):
         for previous in ["initial", "20261212-131415"]:
             with self.subTest(previous=previous):
-                current = "20261213-121212"
+                current = "20261213-121212" if previous == "initial" else "20261213-121212-1"
                 identifiers = iter([previous, current])
 
                 def device(*args, identifiers=identifiers):
@@ -274,7 +274,7 @@ class Endurance(unittest.TestCase):
                 def read(session, name, current=current):
                     self.assertEqual(session, current)
                     return {
-                        "journal.jsonl": b'{"evt":"moteur_pret"}\n{"rms":0.1}\n{"evt":"file_videe"}\n',
+                        "journal.jsonl": b'{"evt":"moteur_pret"}\n{"rms":0.1}\n{"evt":"file_videe","complet":true}\n',
                         "audio.pcm": b"son",
                         "segments.jsonl": b"{}\n",
                     }[name]
@@ -309,6 +309,33 @@ class Endurance(unittest.TestCase):
                 essai_endurance, "read_session", return_value=b'{"evt":"arret"}\n'
             ),
             patch.object(essai_endurance.time, "sleep"),
+            self.assertRaisesRegex(RuntimeError, "inachevée"),
+        ):
+            essai_endurance.stop_and_collect(self.folder, "20261213-121212")
+        self.assertFalse((self.folder / "audio.pcm").exists())
+
+    def test_vidage_a_la_derniere_seconde(self):
+        journals = iter([b'{"evt":"arret"}\n'] * 120 + [b'{"evt":"file_videe","complet":true}\n'])
+
+        def read(session, name):
+            return next(journals) if name == "journal.jsonl" else b"preuve"
+
+        with (
+            patch.object(essai_endurance, "tap"),
+            patch.object(essai_endurance, "read_session", side_effect=read),
+            patch.object(essai_endurance.time, "sleep") as sleep,
+        ):
+            essai_endurance.stop_and_collect(self.folder, "20261213-121212-1")
+        self.assertEqual(sleep.call_count, 120)
+        self.assertEqual((self.folder / "audio.pcm").read_bytes(), b"preuve")
+
+    def test_fin_incomplete(self):
+        with (
+            patch.object(essai_endurance, "tap"),
+            patch.object(
+                essai_endurance, "read_session",
+                return_value=b'{"evt":"file_videe","complet":false}\n',
+            ),
             self.assertRaisesRegex(RuntimeError, "inachevée"),
         ):
             essai_endurance.stop_and_collect(self.folder, "20261213-121212")

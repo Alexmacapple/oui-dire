@@ -205,11 +205,14 @@ class Direct(
      * Arrête l'écoute : l'énoncé ouvert est validé, puis la file est vidée par le moteur. Attend au plus
      * [attenteMs] ; rend vrai si tout a été transcrit. À appeler une fois la capture arrêtée.
      */
-    fun arreter(attenteMs: Long): Boolean {
+    fun arreter(attenteMs: Long, liberer: () -> Unit = {}): Boolean {
         if (ouvert != null) finirEnonce()
         synchronized(this) { arret = true; (this as Object).notifyAll() }
         fileFil.join(attenteMs)
-        val fini = !fileFil.isAlive
+        val fini = !fileFil.isAlive && echecDepuis == null
+        // Une inférence native peut survivre au délai. La fermeture attend son tour
+        // sur le même fil, même si le service cesse d'attendre avant son retour.
+        moteurFil.execute(liberer)
         moteurFil.shutdown()
         return fini
     }

@@ -95,7 +95,7 @@ def latest():
     )
     if value == "initial":
         return None
-    if not re.fullmatch(r"\d{8}-\d{6}", value):
+    if not re.fullmatch(r"[0-9]{8}-[0-9]{6}(?:-[1-9][0-9]*)?", value):
         raise RuntimeError("Identifiant de séance illisible")
     return value
 
@@ -108,11 +108,15 @@ def stop_and_collect(folder, session):
             tap("Arrêter l.enregistrement")
         return
     tap("Arrêter l.enregistrement")
-    for _ in range(120):
+    for attempt in range(121):
+        if attempt:
+            time.sleep(1)
         journal = read_session(session, "journal.jsonl")
-        if any(row.get("evt") == "file_videe" for row in complete_rows(journal)):
+        end = next((row for row in complete_rows(journal) if row.get("evt") == "file_videe"), None)
+        if end is not None:
+            if end.get("complet") is not True:
+                raise RuntimeError("Transcription inachevée, fin de traitement non confirmée")
             break
-        time.sleep(1)
     else:
         raise RuntimeError("Transcription inachevée, collecte finale suspendue")
     (folder / "journal.jsonl").write_bytes(journal)

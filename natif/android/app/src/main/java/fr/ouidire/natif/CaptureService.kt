@@ -27,6 +27,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FileWriter
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,7 +47,6 @@ class CaptureService : Service() {
         const val ACTION_START = "fr.ouidire.natif.START"
         const val ACTION_STOP = "fr.ouidire.natif.STOP"
         private const val TAG = "OuiDireNatif"
-        private const val TAG_SEG = "OUIDIRE_SEG"
         /** Dossier du modèle, rempli par le téléchargement (modele/Modele.kt) ou par adb (outils/pousser-modele.sh). */
         const val DOSSIER_MODELE = "models/nano-q4"
         const val LANGUE = "fr"
@@ -73,9 +73,9 @@ class CaptureService : Service() {
     private val verrou = Any()
     private var t0 = 0L
     private var direct: Direct? = null
-    private var transcripteur: Transcripteur? = null
     private var segments: FileWriter? = null
-    private var arretEnCours = false
+    @Volatile var arretEnCours = false
+        private set
 
     /** Derniers énoncés transcrits, pour l'écran. */
     @Volatile var derniers: List<String> = emptyList()
@@ -110,11 +110,22 @@ class CaptureService : Service() {
         // Doit être appelé pendant que l'activité est visible (règle « while-in-use » du micro).
         startForeground(NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
 
-        val horo = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
-        val dossier = File(filesDir, "seances/$horo").apply { mkdirs() }
-        File(filesDir, "seances/derniere.txt").writeText(horo)
-        journal = FileWriter(File(dossier, "journal.jsonl"), true)
-        segments = FileWriter(File(dossier, "segments.jsonl"), true)
+        val dossier: File
+        try {
+            val root = File(filesDir, "seances")
+            dossier = reserveSessionFolder(root, SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()))
+            journal = FileWriter(File(dossier, "journal.jsonl"))
+            segments = FileWriter(File(dossier, "segments.jsonl"))
+            val pointer = File(root, "derniere.tmp")
+            pointer.writeText(dossier.name)
+            if (!pointer.renameTo(File(root, "derniere.txt"))) throw IOException("Séance non référencée")
+        } catch (error: IOException) {
+            Log.e(TAG, "Impossible de préparer la séance", error)
+            android.widget.Toast.makeText(this, "Enregistrement impossible. Vérifiez le stockage.", android.widget.Toast.LENGTH_LONG).show()
+            arreter("stockage")
+            return
+        }
+        val horo = dossier.name
         t0 = SystemClock.elapsedRealtime()
         instance = this
         actif = true
@@ -132,6 +143,8 @@ class CaptureService : Service() {
     }
 
     private fun demarrerMoteur() {
+        // Chaque moteur possède sa session, même si le précédent termine encore un appel.
+        var transcripteur: Transcripteur? = null
         val d = Direct(
             moteur = { audio ->
                 val t = transcripteur ?: error("moteur non chargé")
@@ -141,6 +154,7 @@ class CaptureService : Service() {
             surEvenement = { nom, champs -> journaliser(nom, champsJson(champs)) },
         )
         direct = d
+        libererMoteur = { transcripteur?.close() }
         // Premier travail du fil du moteur : contrôler et charger le modèle. Les énoncés attendent derrière.
         d.avantTout {
             val t1 = SystemClock.elapsedRealtime()
@@ -161,6 +175,8 @@ class CaptureService : Service() {
         }
     }
 
+    private var libererMoteur: () -> Unit = {}
+
     private fun champsJson(champs: Map<String, Any>): String {
         val o = JSONObject(champs)
         return o.toString().removePrefix("{").removeSuffix("}")
@@ -180,7 +196,6 @@ class CaptureService : Service() {
             .put("rapport", r.msTotal / 1000.0 / duree)
             .put("pid", Process.myPid())
         val ligne = o.toString()
-        Log.i(TAG_SEG, ligne)
         synchronized(verrou) { segments?.apply { write(ligne); write("\n"); flush() } }
         derniers = (derniers + e.texte).takeLast(6)
     }
@@ -265,11 +280,18 @@ class CaptureService : Service() {
      * Arrête la capture, puis laisse le moteur finir la file (au plus ATTENTE_ARRET_MS) dans un fil à part :
      * le fil principal n'attend jamais le moteur.
      */
-    private fun arreter(raison: String) {
+    @Synchronized private fun arreter(raison: String) {
         if (arretEnCours) return
         arretEnCours = true
         val etaitActif = actif
         actif = false
+        if (etaitActif) {
+            try {
+                getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Actualisation de la notification refusée", error)
+            }
+        }
         Thread({
             if (etaitActif) {
                 thread?.join(2000)
@@ -278,11 +300,12 @@ class CaptureService : Service() {
             }
             val d = direct
             if (d != null) {
-                val fini = d.arreter(ATTENTE_ARRET_MS)
+                val fini = d.arreter(ATTENTE_ARRET_MS, libererMoteur)
                 journaliser("file_videe", champsJson(mapOf("complet" to fini, "arriere_depuis_s" to (d.echecDepuis?.let { it / 16000.0 } ?: JSONObject.NULL))))
                 d.fermer(10_000)
             }
-            transcripteur?.close(); transcripteur = null; direct = null
+            libererMoteur = {}
+            direct = null
             synchronized(verrou) {
                 journal?.close(); journal = null
                 segments?.close(); segments = null
@@ -317,12 +340,14 @@ class CaptureService : Service() {
         )
         return Notification.Builder(this, CANAL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(getString(R.string.notif_titre))
-            .setContentText(getString(R.string.notif_texte))
+            .setContentTitle(getString(if (arretEnCours) R.string.app_name else R.string.notif_titre))
+            .setContentText(getString(if (arretEnCours) R.string.etat_fin else R.string.notif_texte))
             .setContentIntent(ouvrir)
             .setOngoing(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(Notification.Action.Builder(null, getString(R.string.arreter), stop).build())
+            .apply {
+                if (!arretEnCours) addAction(Notification.Action.Builder(null, getString(R.string.arreter), stop).build())
+            }
             .build()
     }
 }

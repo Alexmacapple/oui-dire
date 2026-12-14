@@ -10,7 +10,7 @@ set -uo pipefail
 umask 077
 [ "$#" -eq 3 ] || { echo "Nom, scénario et fichier audio attendus." >&2; exit 1; }
 NOM="$1"; CAS="$2"; AUDIO="$3"
-case "$CAS" in temoin|b1|b3|doze) ;; *) echo "Scénario inconnu." >&2; exit 1 ;; esac
+case "$CAS" in temoin|b1|b3|doze|sonde) ;; *) echo "Scénario inconnu." >&2; exit 1 ;; esac
 [ -s "$AUDIO" ] || { echo "Fichier audio absent ou vide." >&2; exit 1; }
 D="$(cd "$(dirname "$0")" && pwd)" || exit 1
 export ADB="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
@@ -31,7 +31,7 @@ services=$(A shell dumpsys activity services "$PKG") || exit 1
 [[ "$services" != *"isForeground=true"* ]] || { echo "Prise en cours." >&2; exit 1; }
 mkdir "$VERROU" || { echo "Verrou audio indisponible : $VERROU" >&2; exit 1; }
 MICRO_MAC="$(SwitchAudioSource -c -t input)" || { rmdir "$VERROU"; exit 1; }
-MEM=""; LECTURE=""; PRISE=0; VEILLE=0
+MEM=""; LECTURE=""; PRISE=0; VEILLE=0; VOLET_OUVERT=0; MICRO_HOTE=0
 reveiller() {
   local erreur=0
   if [ "$CAS" = doze ]; then
@@ -50,11 +50,16 @@ liberer() {
   trap - EXIT
   [ -z "$MEM" ] || kill "$MEM" 2>/dev/null || :
   [ -z "$LECTURE" ] || kill "$LECTURE" 2>/dev/null || :
+  if [ "$VOLET_OUVERT" = 1 ]; then A shell cmd statusbar collapse || code=1; fi
   if [ "$VEILLE" = 1 ]; then reveiller || code=1; fi
   if [ "$PRISE" = 1 ]; then UI toucher "Arrêter l.enregistrement" || code=1; fi
-  A emu avd hostmicoff >/dev/null || code=1
+  if [ "$MICRO_HOTE" = 1 ]; then
+    if A emu avd hostmicoff >/dev/null; then MICRO_HOTE=0; else code=1; fi
+  fi
   source=$(SwitchAudioSource -c -t input) || code=1
-  if [ "$source" = "BlackHole 2ch" ]; then
+  if [ "$MICRO_HOTE" = 1 ]; then
+    echo "Coupure du micro hôte non confirmée. Garder BlackHole 2ch et arrêter l’émulateur avant de rétablir l’entrée $MICRO_MAC." >&2
+  elif [ "$source" = "BlackHole 2ch" ]; then
     SwitchAudioSource -t input -s "$MICRO_MAC" >/dev/null || code=1
     [ "$(SwitchAudioSource -c -t input)" = "$MICRO_MAC" ] || code=1
   fi
@@ -67,36 +72,47 @@ trap 'exit 1' INT TERM HUP
 SwitchAudioSource -t input -s "BlackHole 2ch" >/dev/null || exit 1
 [ "$(SwitchAudioSource -c -t input)" = "BlackHole 2ch" ] || exit 1
 horo "entrée du Mac : $(SwitchAudioSource -c -t input)"
-pid() { A shell pidof $PKG | tr -d '\r'; }
-A logcat -b all -c || exit 1
+noter_pid() {
+  local numero
+  numero=$(A shell pidof "$PKG" | tr -d '\r') || return 1
+  [[ "$numero" =~ ^[0-9]+$ ]] || return 1
+  horo "$1 $numero"
+}
+if [ "$CAS" != sonde ]; then A logcat -b all -c || exit 1; fi
 # Sons des touches coupés : la mise en veille de la sortie audio après un son de touche fait tomber
 # l'entrée de l'émulateur (pcm_readi I/O error, zéros), constaté le 13 décembre 2026.
-A shell settings put system sound_effects_enabled 0
+if [ "$CAS" != sonde ]; then A shell settings put system sound_effects_enabled 0 || exit 1; fi
 # Sans ce basculement, l'entrée hôte peut rester muette après le démarrage (zéros insérés par le HAL).
-sleep 1; A emu avd hostmicoff >/dev/null || exit 1; sleep 2; A emu avd hostmicon >/dev/null || exit 1; sleep 1
+sleep 1
+MICRO_HOTE=1
+A emu avd hostmicoff >/dev/null || exit 1
+sleep 2
+A emu avd hostmicon >/dev/null || exit 1
+sleep 1
 A shell input keyevent KEYCODE_WAKEUP; A shell wm dismiss-keyguard; sleep 1
 A shell am start -W -n "$PKG/.MainActivity" >/dev/null || exit 1
 sleep 2
 PRECEDENTE=$(A shell -T run-as "$PKG" sh -c "'if [ -d files/seances ]; then cat files/seances/derniere.txt; else echo initial; fi'") || exit 1
-[[ "$PRECEDENTE" = initial || "$PRECEDENTE" =~ ^[0-9]{8}-[0-9]{6}$ ]] || exit 1
+ID_PATTERN='^[0-9]{8}-[0-9]{6}(-[1-9][0-9]*)?$'
+[[ "$PRECEDENTE" = initial || "$PRECEDENTE" =~ $ID_PATTERN ]] || exit 1
 UI toucher "Démarrer l.enregistrement" || { horo "bouton Démarrer introuvable"; UI capture "$OUT/echec.png"; exit 1; }
 PRISE=1
 sleep 2
 # Demandes de permission au premier lancement (micro, puis notifications).
 for _ in 1 2; do
-  if UI textes | grep -qE "^(Allow|While using the app|Only this time)"; then
+  if UI textes | grep -E "^(Allow|While using the app|Only this time)" >/dev/null; then
     UI toucher "While using the app" 2>/dev/null || UI toucher "Allow"; sleep 2
   fi
 done
 sleep 1
-UI textes | grep -q "Enregistrement en cours" || { horo "enregistrement non démarré"; UI capture "$OUT/echec.png"; exit 1; }
+UI textes | grep "Enregistrement en cours" >/dev/null || { horo "enregistrement non démarré"; UI capture "$OUT/echec.png"; exit 1; }
 SEANCE=$(A shell -T run-as "$PKG" cat files/seances/derniere.txt) || exit 1
-[[ "$SEANCE" != "$PRECEDENTE" && "$SEANCE" =~ ^[0-9]{8}-[0-9]{6}$ ]] || { horo "Identifiant de séance illisible"; exit 1; }
+[[ "$SEANCE" != "$PRECEDENTE" && "$SEANCE" =~ $ID_PATTERN ]] || { horo "Identifiant de séance illisible"; exit 1; }
 lire() { A shell -T run-as "$PKG" cat "files/seances/$SEANCE/$1"; }
 J() { lire journal.jsonl; }
-for _ in $(seq 60); do J | grep -qE '"evt":"moteur_(pret|erreur)"' && break; sleep 1; done
+for _ in $(seq 60); do J | grep -E '"evt":"moteur_(pret|erreur)"' >/dev/null && break; sleep 1; done
 J | grep -E '"evt":"(modele_verifie|sessions_creees|moteur_pret|moteur_erreur)"' | tee -a "$OUT/deroule.txt"
-J | grep -q '"evt":"moteur_pret"' || { horo "moteur non prêt"; exit 1; }
+J | grep '"evt":"moteur_pret"' >/dev/null || { horo "moteur non prêt"; exit 1; }
 # PSS toutes les 2 s pendant l'essai (repos avant la parole, puis transcription).
 # MEMOIRE=0 désactive l'échantillonnage.
 if [ "${MEMOIRE:-1}" = 1 ]; then
@@ -105,76 +121,88 @@ if [ "${MEMOIRE:-1}" = 1 ]; then
 fi
 sleep 4
 t0=$(date +%s)
-horo "pid $(pid)"
+noter_pid "pid" || exit 1
 T0MS=$(ms)
 horo "essai $NOM, cas $CAS ; parole epoch_ms $T0MS"
-sox -q "$AUDIO" -t coreaudio "BlackHole 2ch" vol 0.5 &
+options=(vol 0.5)
+if [ "$CAS" = sonde ]; then options+=(trim 0 8); fi
+sox -q "$AUDIO" -t coreaudio "BlackHole 2ch" "${options[@]}" &
 LECTURE=$!
-# Départ et retour calés sur l'horloge de la parole (t=15 s et t=45 s), pas sur des sommes de pauses.
-jusqua() { while [ $(( $(ms) - T0MS )) -lt $(( $1 * 1000 )) ]; do sleep 0.2; done; }
-sleep 3; UI capture "$OUT/1-avant.png"
-jusqua 15
-if [ "$CAS" != temoin ]; then VEILLE=1; fi
-case "$CAS" in
-  b1) horo "depart epoch_ms $(ms) : Réglages"; A shell am start -a android.settings.SETTINGS >/dev/null || exit 1 ;;
-  b3|doze) horo "depart epoch_ms $(ms) : écran éteint"; A shell input keyevent KEYCODE_SLEEP || exit 1
-    if [ "$CAS" = doze ]; then
-      A shell dumpsys battery unplug || exit 1; sleep 2
-      veille=$(A shell -T dumpsys deviceidle force-idle) || exit 1
-      horo "force-idle : $veille"
-    fi ;;
-  temoin) horo "depart epoch_ms $(ms) : aucun, reste au premier plan" ;;
-esac
-sleep 5
-horo "pid pendant l'absence $(pid)"
-if [ "${VOLET:-$([ "$CAS" = b1 ] && echo 1 || echo 0)}" = 1 ]; then
-  A shell cmd statusbar expand-notifications; sleep 2; UI capture "$OUT/2-absence-notification.png"
-  UI textes > "$OUT/2-absence-textes.txt"; A shell cmd statusbar collapse
-else
-  UI capture "$OUT/2-absence.png"
+if [ "$CAS" != sonde ]; then
+  # Départ et retour calés sur l'horloge de la parole (t=15 s et t=45 s), pas sur des sommes de pauses.
+  jusqua() { while [ $(( $(ms) - T0MS )) -lt $(( $1 * 1000 )) ]; do sleep 0.2; done; }
+  sleep 3; UI capture "$OUT/1-avant.png" || exit 1
+  jusqua 15
+  if [ "$CAS" != temoin ]; then VEILLE=1; fi
+  case "$CAS" in
+    b1) horo "depart epoch_ms $(ms) : Réglages"; A shell am start -a android.settings.SETTINGS >/dev/null || exit 1 ;;
+    b3|doze) horo "depart epoch_ms $(ms) : écran éteint"; A shell input keyevent KEYCODE_SLEEP || exit 1
+      if [ "$CAS" = doze ]; then
+        A shell dumpsys battery unplug || exit 1; sleep 2
+        veille=$(A shell -T dumpsys deviceidle force-idle) || exit 1
+        horo "force-idle : $veille"
+      fi ;;
+    temoin) horo "depart epoch_ms $(ms) : aucun, reste au premier plan" ;;
+  esac
+  sleep 5
+  noter_pid "pid pendant l'absence" || exit 1
+  if [ "${VOLET:-$([ "$CAS" = b1 ] && echo 1 || echo 0)}" = 1 ]; then
+    # Exercer l’ouverture du volet sans archiver les notifications des autres applications.
+    VOLET_OUVERT=1
+    A shell cmd statusbar expand-notifications || exit 1
+    sleep 2
+    A shell cmd statusbar collapse || exit 1
+    VOLET_OUVERT=0
+  else
+    UI capture "$OUT/2-absence.png" || exit 1
+  fi
+  # La preuve ne conserve que les métadonnées des notifications de cette application.
+  A shell dumpsys notification | awk -v pkg="pkg=$PKG " 'index($0, pkg)' > "$OUT/2-absence-notification-dumpsys.txt" || exit 1
+  A shell dumpsys activity services $PKG | grep -E "isForeground|foregroundServiceType|ServiceRecord" > "$OUT/2-absence-service.txt"
+  # Lire le fichier avant de réveiller l’appareil, indépendamment du bilan final.
+  jusqua 44
+  if A shell -T run-as "$PKG" cat "files/seances/$SEANCE/segments.jsonl" > "$OUT/avant-retour.jsonl"; then
+    horo "lecture du disque avant retour $(ms)"
+  else
+    horo "lecture impossible avant le retour"
+  fi
+  jusqua 45
+  if [ "$CAS" = doze ]; then
+    veille=$(A shell -T dumpsys deviceidle get deep) || exit 1
+    horo "deep avant réveil : $veille"
+  fi
+  horo "retour epoch_ms $(ms)"
+  if [ "$VEILLE" = 1 ]; then
+    reveiller || exit 1
+    VEILLE=0
+  fi
+  sleep 3; UI capture "$OUT/3-retour.png" || exit 1
 fi
-# La preuve ne conserve que les métadonnées des notifications de cette application.
-A shell dumpsys notification | awk -v pkg="pkg=$PKG " 'index($0, pkg)' > "$OUT/2-absence-notification-dumpsys.txt" || exit 1
-A shell dumpsys activity services $PKG | grep -E "isForeground|foregroundServiceType|ServiceRecord" > "$OUT/2-absence-service.txt"
-# Lire le fichier avant de réveiller l’appareil, indépendamment du bilan final.
-jusqua 44
-if A shell -T run-as "$PKG" cat "files/seances/$SEANCE/segments.jsonl" > "$OUT/avant-retour.jsonl"; then
-  horo "lecture du disque avant retour $(ms)"
-else
-  horo "lecture impossible avant le retour"
-fi
-jusqua 45
-if [ "$CAS" = doze ]; then
-  veille=$(A shell -T dumpsys deviceidle get deep) || exit 1
-  horo "deep avant réveil : $veille"
-fi
-horo "retour epoch_ms $(ms)"
-if [ "$VEILLE" = 1 ]; then
-  reveiller || exit 1
-  VEILLE=0
-fi
-sleep 3; UI capture "$OUT/3-retour.png"
 wait "$LECTURE" || { LECTURE=""; horo "Échec de la lecture audio"; exit 1; }
 LECTURE=""
 horo "fin de la parole epoch_ms $(ms)"
 A emu avd hostmicoff >/dev/null || exit 1
+MICRO_HOTE=0
 sleep 3
-UI capture "$OUT/4-avant-arret.png"
-horo "pid avant l'arrêt $(pid)"
+UI capture "$OUT/4-avant-arret.png" || exit 1
+noter_pid "pid avant l'arrêt" || exit 1
 UI toucher "Arrêter l.enregistrement" || exit 1
 PRISE=0
 sleep 1
 horo "arrêt"
-for _ in $(seq 120); do J | grep -q '"evt":"file_videe"' && break; sleep 1; done
+for _ in $(seq 120); do J | grep '"evt":"file_videe"' >/dev/null && break; sleep 1; done
 for fichier in journal.jsonl segments.jsonl audio.pcm; do
   lire "$fichier" > "$OUT/$fichier.part" || exit 1
   [ -s "$OUT/$fichier.part" ] && mv "$OUT/$fichier.part" "$OUT/$fichier" || exit 1
 done
-grep -q '"evt":"file_videe"' "$OUT/journal.jsonl" || exit 1
+grep '"evt":"file_videe"' "$OUT/journal.jsonl" | tail -1 | grep -q '"complet":true' || exit 1
+if [ "$CAS" = sonde ]; then
+  tail -12 "$OUT/journal.jsonl" || exit 1
+  exit 0
+fi
 A logcat -b all -d > "$OUT/logcat.txt" || exit 1
 # Toutes les lignes, quel que soit le paquet : l'app est la seule à enregistrer pendant l'essai.
 grep -E "silencing record|App op 27" "$OUT/logcat.txt" > "$OUT/logcat-silence.txt"
 grep -E "pcm_readi|I/O error" "$OUT/logcat.txt" > "$OUT/logcat-hal.txt"
-grep -E "OUIDIRE_SEG" "$OUT/logcat.txt" > "$OUT/logcat-seg.txt"
 grep -E "Process $PKG|Start proc [0-9]+:$PKG|Killing [0-9]+:$PKG" "$OUT/logcat.txt" > "$OUT/logcat-processus.txt"
 horo "séance $SEANCE ; lignes « silencing » : $(wc -l < "$OUT/logcat-silence.txt" | tr -d ' ') (dont paquet : $(grep -c "$PKG" "$OUT/logcat-silence.txt")) ; énoncés : $(wc -l < "$OUT/segments.jsonl" | tr -d ' ') ; lignes HAL en erreur : $(wc -l < "$OUT/logcat-hal.txt" | tr -d ' ')"

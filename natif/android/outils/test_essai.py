@@ -23,7 +23,9 @@ class ShortTrial(unittest.TestCase):
             """
 echo "ui $SERIE $*" >>"$HOME/calls"
 case "$*" in
-  textes) echo "Enregistrement en cours" ;;
+  textes) echo "Enregistrement en cours"; echo "NOTIFICATION_TIERS" ;;
+  *2-absence-notification.png) echo NOTIFICATION_TIERS > "$2" ;;
+  capture*) [ "$FAIL" != capture ] ;;
   *Arrêter*) [ "$FAIL" != stop ] ;;
 esac
 """,
@@ -37,7 +39,7 @@ echo $((i + 60000)) >"$HOME/counter"
 echo "$i"
 """,
         )
-        self.install("sox", 'test "$FAIL" != sox')
+        self.install("sox", 'echo "sox $*" >>"$HOME/calls"; test "$FAIL" != sox')
         self.install(
             "SwitchAudioSource",
             """
@@ -53,15 +55,25 @@ fi
 echo "adb $*" >>"$HOME/calls"
 case "$*" in
   *"avd name"*) echo oui-dire-natif ;;
+  *hostmicon*) touch "$HOME/mic" ;;
+  *hostmicoff*) [ "$FAIL" != off ] || [ ! -f "$HOME/mic" ] || exit 1 ;;
   *"activity services"*) echo ServiceRecord ;;
   *"if [ -d files/seances"*) echo initial ;;
-  *"derniere.txt"*) [ "$FAIL" != pointer ] || exit 1; echo 20261213-100000 ;;
-  *"journal.jsonl"*) echo '{"evt":"moteur_pret"}'; echo '{"evt":"file_videe","complet":true}' ;;
+  *"derniere.txt"*) [ "$FAIL" != pointer ] || exit 1; echo 20261213-100000-1 ;;
+  *"journal.jsonl"*) echo '{"evt":"moteur_pret"}'
+    if [ "$FAIL" = incomplet ]; then echo '{"evt":"file_videe","complet":false}'
+    else echo '{"evt":"file_videe","complet":true}'; fi ;;
   *"audio.pcm"*) [ "$FAIL" != audio ] || exit 1; echo pcm ;;
   *"segments.jsonl"*) echo '{}' ;;
   *"logcat -b all -d"*) [ "$FAIL" != logcat ] || exit 1 ;;
-  *"notification"*) echo "android.title=texte étranger" ;;
-  *"pidof"*) echo 42 ;;
+  *"dumpsys notification"*)
+    echo "NotificationRecord(pkg=fr.ouidire.natif id=1)"
+    echo "NotificationRecord(pkg=tiers id=2)"
+    echo "android.title=texte étranger" ;;
+  *"pidof"*) [ "$FAIL" != pid ] || exit 1; echo 42 ;;
+  *"push "*) [ "$FAIL" != push ] ;;
+  *"shell run-as "*" cp "*) [ "$FAIL" != cp ] ;;
+  *"instrument -w"*) echo "verdict=PASSED" ;;
 esac
 """,
         )
@@ -80,8 +92,22 @@ esac
         path.chmod(0o700)
 
     def launch(self, fail="", mode="doze"):
+        args = [self.script, "test", mode, self.root / "fichier.wav"]
+        if mode == "sonde":
+            probe = self.tools / "sonde.sh"
+            probe.write_bytes(Path(__file__).with_name("sonde.sh").read_bytes())
+            args = [probe, self.root / "fichier.wav"]
+        if mode == "asr":
+            script = self.root / "natif/android/outils/essai-asr.sh"
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_bytes(Path(__file__).with_name(script.name).read_bytes())
+            fixtures = self.root / "tests/fixtures/audio"
+            fixtures.mkdir(parents=True, exist_ok=True)
+            (fixtures / "extrait.wav").write_bytes(b"son")
+            (fixtures / "references.json").write_text("{}")
+            args = [script]
         return subprocess.run(
-            ["bash", self.script, "test", mode, self.root / "fichier.wav"],
+            ["bash", *args],
             env={
                 "PATH": f"{self.root}:/usr/bin:/bin",
                 "HOME": str(self.root),
@@ -100,6 +126,11 @@ esac
         result = self.launch()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.out / "audio.pcm").read_text(), "pcm\n")
+        calls = (self.root / "calls").read_text()
+        self.assertEqual(calls.count("toucher Démarrer"), 1)
+        self.assertEqual(calls.count("toucher Arrêter"), 1)
+        self.assertIn("sox -q", calls)
+        self.assertIn("pkg=fr.ouidire.natif ", (self.out / "2-absence-notification-dumpsys.txt").read_text())
         self.assertNotIn("ui autre", (self.root / "calls").read_text())
         self.assertEqual((self.root / "input").read_text().strip(), "initial")
         self.assertNotEqual(self.launch().returncode, 0)
@@ -118,8 +149,63 @@ esac
         self.assertNotIn("hostmic", (self.root / "calls").read_text())
         self.assertEqual((self.root / "input").read_text(), "initial")
 
+    def test_volet_ouvert_sans_contenu_etranger(self):
+        result = self.launch(mode="b1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = (self.root / "calls").read_text()
+        self.assertIn("expand-notifications", calls)
+        self.assertIn("statusbar collapse", calls)
+        proof = (self.out / "2-absence-notification-dumpsys.txt").read_text()
+        self.assertIn("pkg=fr.ouidire.natif ", proof)
+        self.assertNotIn("pkg=tiers", proof)
+        self.assertEqual(
+            [p.name for p in self.out.iterdir() if b"NOTIFICATION_TIERS" in p.read_bytes()],
+            [],
+        )
+
+    def test_entree_reelle_protegee_si_le_micro_virtuel_reste_actif(self):
+        result = self.launch("off")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / "input").read_text().strip(), "BlackHole 2ch")
+        self.assertIn("BlackHole", result.stderr)
+        self.assertFalse(self.lock.exists())
+
+    def test_sonde_avec_verrou(self):
+        self.lock.mkdir()
+        self.assertNotEqual(self.launch(mode="sonde").returncode, 0)
+        self.assertNotIn("hostmicon", (self.root / "calls").read_text())
+
+    def test_sonde(self):
+        result = self.launch(mode="sonde")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = (self.root / "calls").read_text()
+        self.assertIn("trim 0 8", calls)
+        self.assertIn("hostmicoff", calls.split("hostmicon")[-1])
+        self.assertIn("file_videe", result.stdout)
+        self.assertEqual((self.root / "input").read_text().strip(), "initial")
+        self.assertFalse(self.lock.exists())
+
+    def test_sonde_si_lecture_impossible(self):
+        result = self.launch("sox", mode="sonde")
+        self.assertNotEqual(result.returncode, 0)
+        calls = (self.root / "calls").read_text()
+        self.assertIn("ui emulator-5556 toucher Arrêter", calls)
+        self.assertIn("hostmicoff", calls.split("hostmicon")[-1])
+        self.assertNotIn("file_videe", result.stdout)
+        self.assertFalse(self.lock.exists())
+
+    def test_asr(self):
+        for fault in ["push", "cp"]:
+            with self.subTest(panne=fault):
+                result = self.launch(fault, mode="asr")
+                self.assertNotIn("instrument -w", (self.root / "calls").read_text())
+                self.assertNotEqual(result.returncode, 0)
+        result = self.launch(mode="asr")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("verdict=PASSED", result.stdout)
+
     def test_pannes(self):
-        for fault in ["pointer", "audio", "logcat", "sox", "stop", "restore"]:
+        for fault in ["pointer", "audio", "logcat", "sox", "stop", "restore", "incomplet", "pid", "capture"]:
             with self.subTest(panne=fault):
                 if self.out.exists():
                     self.out.rename(self.root / ("sortie-" + fault))

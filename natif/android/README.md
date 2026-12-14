@@ -47,11 +47,15 @@ L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annex
 
 ## Jouer un essai d'absence
 
+Chaque prise réserve un dossier neuf. Deux prises à la même seconde locale, par exemple lors du passage à l’heure d’hiver, ont des noms distincts grâce à un suffixe numérique (`-1`, `-2`…). Pendant la fin de la transcription, les commandes de démarrage et d’arrêt restent désactivées. Le texte des énoncés est conservé dans la séance et ne figure plus dans le journal système.
+
 1. `outils/preparer-reperes.sh reperes.wav` : les dix repères du protocole dits par la voix Thomas, séparés par 2 s (58 s).
 2. Lancer `bash outils/essai.sh <nom> <temoin|b1|b3|doze> reperes.wav`. Le script réserve l’entrée audio du Mac, sélectionne BlackHole 2ch, attend le moteur et lance la parole. À 15 s, il ouvre les Réglages (`b1`), éteint l’écran (`b3`) ou force la veille profonde (`doze`). Il lit le fichier de transcription à 44 s, avant le retour à 45 s. Il coupe ensuite l’entrée hôte de l’émulateur et rétablit la source initiale du Mac. Les résultats restent dans `essais/<nom>/`, ignoré par Git.
 3. Lancer `python3 outils/analyse_asr.py essais/<nom> essais/<témoin>` et `python3 outils/analyse.py essais/<nom> reperes.wav`. Comparer les délais sur la même fenêtre. Un relevé absent, tardif ou incompatible avec le fichier final donne « non mesuré ». Seules les lignes complètes du relevé comptent. Voir les [essais en veille profonde](../../docs/protocoles/continuite-android-2026-12-13.md).
 
-Choisir un nom de dossier inédit pour chaque essai. Si le verrou audio est occupé, le script s’arrête sans modifier le micro. Une lecture ADB en échec invalide l’identification de la prise. La collecte exige un nouvel identifiant et la fin du traitement. En cas d’interruption, vérifier les messages de remise en état avant de recommencer.
+Choisir un nom de dossier inédit pour chaque essai. Si le verrou audio est occupé, le script s’arrête sans modifier le micro. Une lecture ADB en échec invalide l’identification de la prise. La collecte exige un nouvel identifiant et une fin de traitement complète. En cas d’interruption, vérifier les messages de remise en état avant de recommencer.
+
+La sonde courte `bash outils/sonde.sh reperes.wav` utilise le même verrou et limite la lecture à huit secondes. Si la coupure du micro hôte échoue, l’entrée reste sur BlackHole 2ch. Arrêter l’émulateur avant de rétablir l’entrée initiale. En mode `b1`, le volet est ouvert puis refermé sans capture de son contenu. Seules les métadonnées des notifications d’Ouï-dire sont relevées.
 
 Pour tester les analyses et les scripts de prise avec des doubles d’ADB et des outils audio, exécuter `python3 -m unittest discover -s outils` depuis `natif/android`.
 
