@@ -29,6 +29,15 @@ export function createPlayer({ canImport, importCopy, showFailure }: PlayerActio
   }
 
   function render(session: Session): boolean {
+    // Un nouveau texte ne change ni la piste choisie ni la position de lecture.
+    const sameAudio = current?.id === session.id && current.pieces.length === session.pieces.length
+      && current.pieces.every((previous, index) => {
+        const next = session.pieces[index];
+        return previous.id === next.id && previous.audioDeleted === next.audioDeleted
+          && previous.slices === next.slices && previous.savedSeconds === next.savedSeconds
+          && previous.backup?.count === next.backup?.count;
+      });
+    const selected = trackChoice.value;
     current = session;
     const active = sessionState(session) === "recording";
     const copies = new Set<string>();
@@ -52,7 +61,10 @@ export function createPlayer({ canImport, importCopy, showFailure }: PlayerActio
     element("session-audio").hidden = !trackChoice.length;
     element("backup-section").hidden = !copies.size;
     element("duration-label").textContent = copies.size ? "Durée du direct" : "Durée";
-    selectTrack(session);
+    if (sameAudio && Array.from(trackChoice.options).some((option) => option.value === selected)) {
+      trackChoice.value = selected;
+      transcribeCopy.disabled = !canImport();
+    } else selectTrack(session);
     return risk;
   }
 

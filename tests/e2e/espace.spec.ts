@@ -331,3 +331,29 @@ test("une erreur de vérification laisse la suppression réessayable", async ({ 
   await expect.poll(() => storedSliceCount(page)).toBe(0);
   expect(await storedSessions(page)).toHaveLength(1);
 });
+
+for (const kind of ["audio", "session"]) {
+  test(`une confirmation de suppression ${kind} protège un morceau ajouté entre-temps`, async ({ page, context }, testInfo) => {
+    await openStoredMeeting(page, { state: "interrupted" });
+    await page.locator(`#delete-${kind}`).click();
+    await expect(page.locator("#delete-confirm")).toBeVisible();
+
+    // Pendant la confirmation, une reprise dans un autre onglet ajoute du son non transcrit.
+    const other = await context.newPage();
+    await other.goto(ISOLATED + "diagnostic.html");
+    const [session] = await storedSessions(other);
+    session.pieces.push({ ...session.pieces[0], id: "b", transcribedSeconds: 0, segments: [] });
+    await putStoredSlice(other, session.id, "b", 0, 60);
+    await putStoredSession(other, session);
+    await other.close();
+    await page.locator("#delete-yes").click();
+    await expect(page.locator("#delete-confirm-title")).toContainText("nouveau morceau", { timeout: 3000 });
+    expect(await storedSliceCount(page)).toBe(2);
+    if (kind === "audio") await expect(page.locator("#delete-warning")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("confirmation.png"), fullPage: true });
+
+    await page.locator("#delete-yes").click();
+    await expect.poll(() => storedSliceCount(page)).toBe(0);
+    expect(await storedSessions(page)).toHaveLength(kind === "audio" ? 1 : 0);
+  });
+}

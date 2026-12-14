@@ -164,3 +164,63 @@ test("r1-z03-002 : un enregistrement démarré pendant un rattrapage le met en p
   await expect.poll(calls, { timeout: 60_000 }).toBe(2);
   await expect.poll(async () => (await storedSessions(page)).find((session) => session.id === "arriere")?.pieces.map((piece) => piece.transcribedSeconds), { timeout: 60_000 }).toEqual([5, 5]);
 });
+
+test("une suppression extérieure retire la proposition de réessayer le rattrapage", async ({ page }, testInfo) => {
+  await openReady(page, ISOLATED);
+  await putStoredSession(page, lateInterrupted());
+  await putStoredSlice(page, "arriere", "a", 0, 5);
+  await page.evaluate(() => {
+    Object.assign(Reflect.get(window, "ouiDire").speech, { transcribe: async () => { throw new Error("Panne simulée"); } });
+    location.hash = "#seance/arriere";
+  });
+  await expect(page.locator("#catch-up-retry")).toBeVisible();
+  await page.getByRole("link", { name: "Séances" }).click();
+  await expect(page.locator("#view-home")).toBeVisible();
+  await page.evaluate(async () => {
+    const store = await import(new URL("js/store.js", location.href).href);
+    await store.deleteAudio("arriere");
+    location.hash = "#seance/arriere";
+  });
+  await expect(page.locator("#session-space")).toContainText("supprimé");
+  await expect(page.locator("#session-catch-up")).toBeHidden({ timeout: 2500 });
+  await page.screenshot({ path: testInfo.outputPath("rattrapage.png"), fullPage: true });
+});
+
+test("le rattrapage lancé à l’accueil partage le texte visible et préserve la réécoute", async ({ page }, testInfo) => {
+  await openReady(page, ISOLATED);
+  await putStoredSession(page, lateInterrupted());
+  await putStoredSlice(page, "arriere", "a", 0, 5);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { Reflect.set(window, "copied", text); } } });
+    Object.defineProperty(navigator, "share", { value: async ({ text }: ShareData) => { Reflect.set(window, "shared", text); } });
+    // Retenir le moteur au premier énoncé pour ouvrir la séance depuis l’accueil.
+    Object.defineProperty(window, "ouiDire", {
+      set({ speech }) {
+        speech.transcribe = async (_audio: unknown, { onSegment }: { onSegment: (segment: unknown, segments: unknown[]) => Promise<void> }) => {
+          const segment = { start: 0, end: 3, text: "Paroles acquises." };
+          await new Promise<void>((resolve) => Reflect.set(window, "advance", resolve));
+          await onSegment(segment, [segment]);
+          await new Promise<void>((resolve) => Reflect.set(window, "finish", resolve));
+          return [segment];
+        };
+      },
+    });
+  });
+  await page.reload();
+  await page.waitForFunction(() => Reflect.has(window, "advance"), undefined, { timeout: 30000 });
+  await page.evaluate(() => { location.hash = "#seance/arriere"; });
+  await expect(page.locator("#session-catch-up")).toBeVisible();
+  await page.evaluate(() => Reflect.get(window, "advance")());
+  await expect(page.locator("#session-text")).toContainText("Paroles acquises.");
+  await page.locator("#copy").click();
+  await page.locator("#share").click();
+  for (const key of ["copied", "shared"]) {
+    expect.soft(await page.evaluate((name) => Reflect.get(window, name), key), key).toContain("Paroles acquises.");
+  }
+  await page.locator("#player-toggle").click();
+  await expect(page.locator("#player-label")).toHaveText("Pause", { timeout: 3500 });
+  await page.evaluate(() => Reflect.get(window, "finish")());
+  await expect(page.locator("#resume")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("lecture.png"), fullPage: true });
+  expect(await page.locator("#player-audio").evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(false);
+});

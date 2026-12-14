@@ -344,17 +344,17 @@ export async function readBackup(sessionId: string, piece: Piece): Promise<Blob>
 }
 
 /** Supprime l'audio d'une séance (toutes ses tranches) en gardant sa fiche, donc son texte. Rend la fiche réécrite. */
-export function deleteAudio(sessionId: string): Promise<Session | null> {
-  return reconnecting(() => deleteStoredAudio(sessionId));
+export function deleteAudio(sessionId: string, allow?: (stored: Session) => boolean): Promise<Session | null> {
+  return reconnecting(() => deleteStoredAudio(sessionId, allow));
 }
 
-async function deleteStoredAudio(sessionId: string): Promise<Session | null> {
+async function deleteStoredAudio(sessionId: string, allow?: (stored: Session) => boolean): Promise<Session | null> {
   const db = await database();
   const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
   const done = committed(transaction);
   const sessions = transaction.objectStore(SESSIONS);
   const stored: Session | undefined = await settled(sessions.get(sessionId));
-  if (stored) {
+  if (stored && (!allow || allow(stored))) {
     dropAudio(stored);
     sessions.put(stored);
     transaction.objectStore(SLICES).delete(sessionRange(sessionId));
@@ -364,13 +364,18 @@ async function deleteStoredAudio(sessionId: string): Promise<Session | null> {
 }
 
 /** Supprime une séance, fiche et audio. */
-export function deleteSession(sessionId: string): Promise<void> {
+export function deleteSession(sessionId: string, allow?: (stored: Session) => boolean): Promise<void> {
   return reconnecting(async () => {
     const db = await database();
     const transaction = db.transaction([SESSIONS, SLICES], "readwrite");
-    transaction.objectStore(SLICES).delete(sessionRange(sessionId));
-    transaction.objectStore(SESSIONS).delete(sessionId);
-    await committed(transaction);
+    const done = committed(transaction);
+    const sessions = transaction.objectStore(SESSIONS);
+    const stored = allow && await settled(sessions.get(sessionId));
+    if (!allow || (stored && allow(stored))) {
+      transaction.objectStore(SLICES).delete(sessionRange(sessionId));
+      sessions.delete(sessionId);
+    }
+    await done;
   });
 }
 

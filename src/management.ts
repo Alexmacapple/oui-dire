@@ -8,7 +8,7 @@ import type { Session } from "./sessions.ts";
 import { deleteAudio, deleteSession, getSession } from "./store.ts";
 
 type Deletion = "audio" | "session";
-type Request = { id: string; kind: Deletion; state: "checking" | "ready" | "confirming" };
+type Request = { id: string; kind: Deletion; state: "checking" | "ready" | "confirming"; pieces: Set<string> };
 
 type Actions = {
   current: () => string | undefined;
@@ -42,7 +42,7 @@ export function createManagement(actions: Actions) {
     element("manage-locked").hidden = !locked;
     element<HTMLButtonElement>("delete-audio").disabled = locked;
     element<HTMLButtonElement>("delete-session").disabled = locked;
-    if (locked) close();
+    if (locked && pending?.state !== "confirming") close();
   }
 
   // Un rattrapage sur la même séance actualise l’avertissement sans perdre le focus.
@@ -62,7 +62,7 @@ export function createManagement(actions: Actions) {
     const id = actions.current();
     if (!id) return;
     close();
-    const request: Request = { id, kind, state: "checking" };
+    const request: Request = { id, kind, state: "checking", pieces: new Set() };
     pending = request;
     try {
       const session = await getSession(id);
@@ -72,6 +72,7 @@ export function createManagement(actions: Actions) {
       if (!current(request)) return;
       if (locked) return updateLock(true);
       request.state = "ready";
+      request.pieces = new Set(session.pieces.map((piece) => piece.id));
       const title = element("delete-confirm-title");
       title.textContent = kind === "audio"
         ? "Supprimer l'audio de cette séance ? Le texte est gardé, la réécoute ne sera plus possible."
@@ -98,10 +99,32 @@ export function createManagement(actions: Actions) {
       // Tenir le même verrou que la prise jusqu’à la fin de la transaction IndexedDB.
       release = await holdRecordingLock();
       if (!current(request)) return;
-      if (!release) return updateLock(true);
+      if (!release) {
+        close();
+        return updateLock(true);
+      }
+      // Vérifier la cible dans la transaction de suppression, même sans Web Locks.
+      let changed: Session | undefined;
+      const allow = (stored: Session) => {
+        if (!current(request)) return false;
+        if (stored.pieces.every((piece) => request.pieces.has(piece.id))) return true;
+        changed = stored;
+        return false;
+      };
       if (kind === "audio") {
-        if (!await deleteAudio(id)) throw new Error("Cette séance n’existe plus.");
-      } else await deleteSession(id);
+        if (!await deleteAudio(id, allow)) throw new Error("Cette séance n’existe plus.");
+      } else await deleteSession(id, allow);
+      if (changed && current(request)) {
+        request.pieces = new Set(changed.pieces.map((piece) => piece.id));
+        request.state = "ready";
+        const title = element("delete-confirm-title");
+        title.textContent = "Un nouveau morceau a été ajouté. " + (kind === "audio"
+          ? "Supprimer tout l’audio, y compris les copies de secours, et garder le texte ?"
+          : "Supprimer toute la séance, son texte, son audio et ses copies de secours ?");
+        renderDeletionWarning(changed, kind);
+        title.focus();
+        return;
+      }
     } catch (error) {
       if (!current(request)) return;
       request.state = "ready";

@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-function worker(unavailable = false) {
+function worker(unavailable = false, active = false) {
+  const steps: string[] = [];
   const handlers = new Map<string, (event: unknown) => void>();
   const network: Request[] = [];
   const own = "https://exemple.test/app/";
@@ -14,6 +15,8 @@ function worker(unavailable = false) {
   runInNewContext(source, {
     URL, Headers, Request, Response,
     self: {
+      registration: { active: active ? {} : null },
+      skipWaiting: async () => { steps.push("activation immédiate"); },
       location: new URL(own + "sw.js"), clients: { claim() {} },
       addEventListener(type: string, handler: (event: unknown) => void) { handlers.set(type, handler); },
     },
@@ -21,7 +24,7 @@ function worker(unavailable = false) {
       async open(name: string) {
         if (unavailable) throw new Error("Cache indisponible");
         const base = name.endsWith("0001") ? own : "https://exemple.test/ailleurs/";
-        return { match: async () => undefined, keys: async () => [new Request(base + "index.html")] };
+        return { addAll: async () => { steps.push("cache prêt"); }, match: async () => undefined, keys: async () => [new Request(base + "index.html")] };
       },
       keys: async () => [
         "oui-dire-app-%2Fapp%2F:__VERSION__", "oui-dire-app-%2Fapp%2F:ancienne",
@@ -33,13 +36,23 @@ function worker(unavailable = false) {
     fetch: async (request: Request) => { network.push(request); return new Response("en ligne"); },
   });
   return {
-    network, removed,
+    network, removed, steps,
+    install: () => new Promise<void>((resolve) => handlers.get("install")!({ waitUntil: resolve })),
     load: (path: string) => new Promise<Response>((resolve) => {
       handlers.get("fetch")!({ request: new Request(own + path), respondWith: resolve });
     }),
     activate: () => new Promise<void>((resolve) => handlers.get("activate")!({ waitUntil: resolve })),
   };
 }
+
+test("seule la première installation demande une activation immédiate après mise en cache", async () => {
+  const first = worker();
+  await first.install();
+  assert.deepEqual(first.steps, ["cache prêt", "activation immédiate"]);
+  const next = worker(false, true);
+  await next.install();
+  assert.deepEqual(next.steps, ["cache prêt"]);
+});
 
 test("un cache inaccessible conserve le chemin réseau et les en-têtes d’isolation", async () => {
   const app = worker(true);

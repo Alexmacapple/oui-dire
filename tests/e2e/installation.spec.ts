@@ -4,6 +4,7 @@ import { devices, expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expectNoOffsiteRequests, expectReady, forbidOffsiteRequests, ISOLATED, putStoredSession, serverJournal } from "../support/app.ts";
 import type { ServedRequest } from "../support/app.ts";
+import { expectChoiceFirst, watchModelStart } from "../support/app.ts";
 
 // Le service worker bloqué : l'interception de Playwright reste fiable dans WebKit, et le journal du serveur voit
 // toutes les requêtes, celles du worker du modèle comprises (voir tests/support/app.ts).
@@ -84,6 +85,7 @@ const promptCalls = (page: Page) => page.evaluate(() => (window as unknown as { 
 test("#17 : onglet de téléphone neuf : l'écran d'installation, et aucun fichier du modèle demandé avant le choix", async ({ page, context, request, browserName }, testInfo) => {
   // Arrange
   const offsite = await forbidOffsiteRequests(context);
+  await watchModelStart(page);
   const before = (await serverJournal(request)).length;
 
   // Act : ouvrir l'onglet, laisser à l'app le temps d'aller jusqu'au téléchargement si elle le faisait
@@ -110,6 +112,7 @@ test("#17 : onglet de téléphone neuf : l'écran d'installation, et aucun fichi
   await expect(page.getByRole("heading", { level: 1, name: "Avant la première réunion, un téléchargement" })).toBeFocused();
   await expect.poll(async () => modelRequests((await serverJournal(request)).slice(before)).length, { timeout: 30_000 }).toBeGreaterThan(0);
   const click = await page.evaluate(() => (performance.getEntriesByName("choix")[0] as PerformanceMark).detail);
+  await expectChoiceFirst(page);
   const files = modelRequests((await serverJournal(request)).slice(before));
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) expect(file.receivedAt, file.path).toBeGreaterThanOrEqual(click);

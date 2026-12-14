@@ -562,7 +562,8 @@ async function renderSession(id: string, focus: boolean): Promise<void> {
   const late = state !== "recording" && backlogSeconds(session) > 0;
   // L'autre onglet qui transcrivait a pu finir ou être fermé : chaque ouverture de l'écran par l'utilisateur
   // retente. Pas les rendus qui suivent un rattrapage (focus faux), sinon un verrou encore tenu ferait boucler.
-  if (focus) caughtUpElsewhere.delete(session.id);
+  if (focus || !late) caughtUpElsewhere.delete(session.id);
+  if (!late) catchUpFailed.delete(session.id);
   if (late && speech && !catchUpFailed.has(session.id)) void runCatchUp(session);
   renderSessionCatchUp(session);
   element("resume").hidden = !(state === "interrupted" && !late && speech !== null);
@@ -694,6 +695,7 @@ async function runCatchUp(session: Session): Promise<void> {
     const mine = await catchUp(speech, session, (progress) => {
       catchingUp.set(session.id, progress);
       if (!displayed()) return;
+      shownSession = session;
       renderSessionCatchUp(session);
       renderSessionText(session); // le texte acquis se lit sans attendre la fin
     }, engineBusy);

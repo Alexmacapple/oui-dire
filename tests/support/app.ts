@@ -8,6 +8,35 @@ import { wavSamples } from "./wav.ts";
 import { ISOLATED } from "../../scripts/ports.ts";
 export { ISOLATED, PLAIN } from "../../scripts/ports.ts";
 
+/** Noter le départ côté navigateur, avant même que le worker puisse demander le modèle. */
+export async function watchModelStart(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const events: string[] = [];
+    Reflect.set(window, "modelStartEvents", events);
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("#install-browser")) events.push("choix");
+    }, true);
+    window.Worker = new Proxy(Worker, {
+      construct(target, args) {
+        if (String(args[0]).includes("engine_worker.js")) events.push("moteur");
+        return Reflect.construct(target, args);
+      },
+    });
+    const fetch = window.fetch;
+    window.fetch = (...args) => {
+      const url = new URL(args[0] instanceof Request ? args[0].url : String(args[0]), location.href);
+      if (url.pathname.includes("/models/") || url.hostname === "huggingface.co") events.push("modèle");
+      return fetch(...args);
+    };
+  });
+}
+
+export async function expectChoiceFirst(page: Page): Promise<void> {
+  const events = await page.evaluate(() => Reflect.get(window, "modelStartEvents") as string[]);
+  expect(events[0], JSON.stringify(events)).toBe("choix");
+  expect(events.slice(1)).toEqual(expect.arrayContaining([expect.stringMatching(/^(moteur|modèle)$/)]));
+}
+
 /** Le seuil de la spec : taux d'erreur sur les mots de 15 % au plus. */
 export const MAX_WER = 0.15;
 

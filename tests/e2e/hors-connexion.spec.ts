@@ -121,7 +121,12 @@ test("une mise à jour publiée pendant que l'app est ouverte attend : la page r
   await publishAppVersion(request, "version-suivante");
   await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
   await expect.poll(() => waitingState(page), { timeout: 60_000 }).toBe("installed");
-  await page.waitForTimeout(2000); // laisser à une prise de main prématurée le temps de se produire
+  await expect(page.locator("#update-notice")).toBeVisible();
+  // Une deuxième page doit rester sur la même version tant que la première est ouverte.
+  const other = await page.context().newPage();
+  await openReady(other, PLAIN);
+  expect(await waitingState(other)).toBe("installed");
+  await other.close();
 
   // Assert : la nouvelle version attend, l'ancienne garde la page et son cache
   // (mutation qui doit faire échouer ce test : rappeler self.skipWaiting() sans condition dans app/sw.js)

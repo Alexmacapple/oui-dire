@@ -115,7 +115,8 @@ async function run(speech: Speech): Promise<void> {
 }
 
 /** La dernière heure notée dans le journal d'un morceau (0 sans journal). */
-const lastNoted = (piece: Piece): number => traceOf(piece).reduce((last, event) => Math.max(last, event?.t || 0), 0);
+const lastNoted = (piece: Piece): number => traceOf(piece).reduce((last, event) =>
+  Number.isFinite(event?.t) && event.t <= 8.64e15 ? Math.max(last, event.t) : last, 0);
 
 /** Issue #20 : le journal d'essai de la séance qui a le morceau enregistré le plus récemment (une séance reprise
  * compte à sa reprise, pas à sa création), morceau par morceau. Il ne dépend pas du moteur : il s'affiche même si le
@@ -123,8 +124,11 @@ const lastNoted = (piece: Piece): number => traceOf(piece).reduce((last, event) 
 /** Au-delà, la lecture du stockage est dite lente, sans être abandonnée (#23). */
 const TRACE_PATIENCE_MS = 10_000;
 
-/** Un onglet ou une fenêtre de l'app tient le verrou d'enregistrement : un morceau « en cours » y enregistre encore. */
-const recordingElsewhere = (): Promise<boolean | null> => recordingInProgress().catch(() => null);
+/** Le verrou global ne désigne aucune séance et peut aussi protéger une suppression. */
+async function recordingElsewhere(): Promise<false | null> {
+  if (!("locks" in navigator)) return null;
+  return await recordingInProgress().catch(() => true) ? null : false;
+}
 
 async function showTrace(): Promise<void> {
   // le bouton ne copie qu'un journal lu : pas le texte d'attente
@@ -136,14 +140,15 @@ async function showTrace(): Promise<void> {
     const { sessions, unreadable, damaged } = await listSessions({ persist: false });
     const journals = sessions.map((session) => ({
       createdAt: session.createdAt,
-      latest: Math.max(0, ...session.pieces.map(lastNoted)),
+      latest: session.pieces.reduce((last, piece) => Math.max(last, lastNoted(piece)), 0),
       seconds: sessionSeconds(session),
       // Le sélecteur n’a besoin ni des mots ni des noms de locuteurs.
       pieces: session.pieces.map(({ startedAt, state, backup, backupState, segments, trace }) => ({
         startedAt, state, backup, backupState, segments: segments.map(({ end }) => ({ end })), trace,
       })),
     })).filter((journal) => journal.latest > 0).sort((a, b) => b.latest - a.latest);
-    if (!journals.length && (damaged || unreadable)) {
+    if (!journals.length && (damaged || unreadable || sessions.some((session) =>
+      session.pieces.some(({ trace }) => trace != null && (!Array.isArray(trace) || trace.length > 0))))) {
       fill(traceText, "Journal illisible : certaines séances sont abîmées ou proviennent d’une version plus récente.");
       return;
     }
@@ -163,7 +168,7 @@ async function showTrace(): Promise<void> {
       const header = details.checked
         ? `Journal d’essai Ouï-dire, séance créée le ${date(journal.createdAt)}, dernier enregistrement le ${date(journal.latest)}, ${navigator.userAgent}`
         : "Journal d’essai Ouï-dire, temps relatifs au début de chaque morceau";
-      const lines = piecesTraceReport(journal.pieces, { recordingElsewhere: recording && selector.selectedIndex !== 0 ? null : recording, compact: !details.checked });
+      const lines = piecesTraceReport(journal.pieces, { recordingElsewhere: recording, compact: !details.checked });
       fill(traceText, [header, ...lines].join("\n"));
     }
     function selectSession(): void {

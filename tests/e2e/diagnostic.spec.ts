@@ -212,3 +212,22 @@ test("une fiche récente illisible est distinguée d’une absence de journal", 
   await page.goto(`${ISOLATED}diagnostic.html`);
   await expect(page.locator("#trace-report")).toHaveValue(/Journal illisible/);
 });
+
+for (const mode of ["illisible", "verrou global"]) {
+  test(`le diagnostic distingue un journal ${mode} sans déduire une autre prise`, async ({ page }, testInfo) => {
+    await openReady(page, ISOLATED);
+    const now = Date.now();
+    const trace = mode === "illisible" ? "invalide" : [{ kind: "start", t: now, heard: 0 }];
+    await putStoredSession(page, {
+      schema: 1, id: "trace", createdAt: now, language: "fr", speakers: false, speakerNames: {},
+      pieces: [{ id: "a", startedAt: now, endedAt: now, state: "recording", savedSeconds: 0,
+        audioDeleted: false, transcribedSeconds: 0, slices: 0, segments: [], trace }],
+    });
+    if (mode === "verrou global") await page.addInitScript(() => {
+      Object.assign(navigator.locks, { query: async () => ({ held: [{ name: "oui-dire:enregistrement" }] }) });
+    });
+    await page.goto(ISOLATED + "diagnostic.html");
+    await expect(page.locator("#trace-report")).toHaveValue(mode === "illisible" ? /journal illisible/i : /enregistrement inconnu/i, { timeout: 3000 });
+    await page.screenshot({ path: testInfo.outputPath("journal.png"), fullPage: true });
+  });
+}
