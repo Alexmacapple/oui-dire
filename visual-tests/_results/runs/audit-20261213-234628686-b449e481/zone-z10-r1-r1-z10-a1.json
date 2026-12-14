@@ -1,0 +1,423 @@
+{
+  "run_id": "audit-20261213-234628686-b449e481",
+  "base_sha": "b449e4810c17239de01d7cf74fc47cc6c9c13c01",
+  "zone_id": "z10",
+  "agent_id": "r1-z10-a1",
+  "zone": ".github/workflows/pages.yml",
+  "round": 1,
+  "files_audited": 14,
+  "files_read": {
+    "full": [
+      ".github/workflows/pages.yml",
+      "natif/android/app/build.gradle.kts",
+      "natif/android/build.gradle.kts",
+      "natif/android/gradle.properties",
+      "natif/android/gradle/wrapper/gradle-wrapper.properties",
+      "natif/android/gradlew",
+      "natif/android/settings.gradle.kts",
+      "playwright.config.ts",
+      "scripts/build.mjs",
+      "scripts/fetch-model.mjs",
+      "scripts/make-icons.mjs",
+      "scripts/measure-audio-formats.mjs",
+      "scripts/ports.ts",
+      "scripts/serve.mjs"
+    ],
+    "diff_only": [],
+    "not_read": []
+  },
+  "duration_ms": 230000,
+  "bugs": [
+    {
+      "id": "r1-z10-001",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "fichier-temporaire-partagé",
+      "file": "scripts/fetch-model.mjs",
+      "line": 59,
+      "title": "Deux téléchargements concurrents peuvent altérer le modèle déjà vérifié",
+      "description": "Sous Node 26, deux copies du processus dans un même répertoire ont utilisé le même fichier .part. Un premier flux simulé a écrit cinq octets, puis le second, complet, a validé dix octets et renommé le fichier avec un statut 0. Le premier a continué à écrire dans ce fichier renommé. Malgré son rejet final, le contenu publié est passé de 0123456789 à 01234abcde. Le miroir local peut donc être corrompu après validation. Les suites dans deux copies distinctes du dépôt évitent ce conflit.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Rejouer les deux flux et vérifier le condensat du fichier final après la fermeture du dernier flux.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-002",
+      "severity": "medium",
+      "category": "input-validation",
+      "subcategory": "taille-contrôlée-après-écriture",
+      "file": "scripts/fetch-model.mjs",
+      "line": 38,
+      "title": "Le miroir écrit toute la réponse avant de contrôler sa taille",
+      "description": "Le flux réarme le délai à chaque bloc. Le contrôle de taille intervient ligne 69 après sa fermeture. Avec une réponse simulée de 1 048 576 octets pour une entrée de dix octets, le fichier temporaire a atteint 1 048 576 octets avant le rejet et sa suppression. Une réponse anormalement longue mais active peut épuiser le disque. Le test ne remplit pas le disque.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier la borne dès le premier bloc excédentaire, le nettoyage et la réussite du fichier suivant.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "scripts/fetch-model.mjs"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "Content-Length|size|pipeline|Transform|length",
+            "mode": "regex",
+            "matches": [
+              "scripts/fetch-model.mjs:6",
+              "scripts/fetch-model.mjs:7",
+              "scripts/fetch-model.mjs:17",
+              "scripts/fetch-model.mjs:21",
+              "scripts/fetch-model.mjs:22",
+              "scripts/fetch-model.mjs:37",
+              "scripts/fetch-model.mjs:38",
+              "scripts/fetch-model.mjs:58"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "scripts/fetch-model.mjs"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-003",
+      "severity": "medium",
+      "category": "resource-leak",
+      "subcategory": "lecture-interrompue",
+      "file": "scripts/serve.mjs",
+      "line": 40,
+      "title": "Une réponse interrompue laisse le fichier ouvert en lecture",
+      "description": "Sous Node 26.13.0, streamFile relié à un PassThrough a fermé le descripteur après les 1 148 878 octets de fr-deux-voix.wav. Avec destruction du destinataire après 65 536 octets, le flux source est resté en pause, descripteur 12 ouvert après 80 ms. Le test a ensuite fermé le flux. Des annulations répétées peuvent épuiser les descripteurs du serveur local. La durée réelle avant récupération et le cas sur socket restent à mesurer.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Simuler les deux terminaisons et vérifier la fermeture du flux source. Conserver le traitement de la disparition du fichier.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "scripts/serve.mjs"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "journal|createReadStream|streamFile|\\.pipe\\(|unpipe|close|destroy|finished|pipeline|new URL|\\btry\\b|\\bcatch\\b",
+            "mode": "regex",
+            "matches": [
+              "scripts/serve.mjs:6",
+              "scripts/serve.mjs:12",
+              "scripts/serve.mjs:39",
+              "scripts/serve.mjs:40",
+              "scripts/serve.mjs:61",
+              "scripts/serve.mjs:63",
+              "scripts/serve.mjs:67",
+              "scripts/serve.mjs:68",
+              "scripts/serve.mjs:81",
+              "scripts/serve.mjs:84",
+              "scripts/serve.mjs:90",
+              "scripts/serve.mjs:94",
+              "scripts/serve.mjs:110",
+              "scripts/serve.mjs:112",
+              "scripts/serve.mjs:123"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "scripts/serve.mjs"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-004",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "analyse-url",
+      "file": "scripts/serve.mjs",
+      "line": 81,
+      "title": "Une cible de requête invalide provoque une exception dans le serveur local",
+      "description": "Avec createServer remplacé par un double sans écoute, le gestionnaire retourne 200 pour la page normale et laisse remonter ERR_INVALID_URL pour un chemin composé de trois barres obliques. Les protections des lignes 90 et 94 commencent après la construction de URL. Si une telle cible atteint le gestionnaire HTTP, le processus local risque de s’arrêter. Le passage via une connexion réelle reste à vérifier.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Comparer une cible invalide et une requête ordinaire consécutive dans le même processus.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "scripts/serve.mjs"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "journal|createReadStream|streamFile|\\.pipe\\(|unpipe|close|destroy|finished|pipeline|new URL|\\btry\\b|\\bcatch\\b",
+            "mode": "regex",
+            "matches": [
+              "scripts/serve.mjs:6",
+              "scripts/serve.mjs:12",
+              "scripts/serve.mjs:39",
+              "scripts/serve.mjs:40",
+              "scripts/serve.mjs:61",
+              "scripts/serve.mjs:63",
+              "scripts/serve.mjs:67",
+              "scripts/serve.mjs:68",
+              "scripts/serve.mjs:81",
+              "scripts/serve.mjs:84",
+              "scripts/serve.mjs:90",
+              "scripts/serve.mjs:94",
+              "scripts/serve.mjs:110",
+              "scripts/serve.mjs:112",
+              "scripts/serve.mjs:123"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "scripts/serve.mjs"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-005",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "substitution-version",
+      "file": "scripts/serve.mjs",
+      "line": 111,
+      "title": "La substitution de version peut rendre le service worker de test invalide",
+      "description": "Le paramètre de version lu ligne 72 devient une chaîne de remplacement JavaScript. Avec le gestionnaire isolé, version-suivante a été restituée fidèlement, deux signes dollar ne sont devenus qu’un seul et la séquence dollar suivie d’une esperluette a réinséré la déclaration de version dans sa propre chaîne. Le script servi était alors syntaxiquement invalide. Les appels ordinaires de tests/e2e/hors-connexion.spec.ts utilisent une version simple. Seul le serveur de test est concerné.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier la syntaxe du worker et la restitution littérale de la version demandée, y compris les caractères de remplacement.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-006",
+      "severity": "low",
+      "category": "performance",
+      "subcategory": "croissance-journal",
+      "file": "scripts/serve.mjs",
+      "line": 84,
+      "title": "Le journal du serveur conserve et renvoie tout l’historique des requêtes",
+      "description": "Dans un essai du gestionnaire en mémoire, 500 requêtes HEAD supplémentaires ont porté le journal à 504 entrées et sa réponse à 38 821 caractères. Chaque lecture sérialise le tableau entier ligne 68. Les tests hors connexion utilisent sa longueur puis extraient les nouvelles entrées. Le stockage et le coût de chaque lecture croissent pendant la vie du serveur, notamment quand Playwright le réutilise.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "L’évolution du protocole de lecture requiert de préserver la fiabilité des témoins réseau qui comparent les indices successifs.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "scripts/serve.mjs"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "journal|createReadStream|streamFile|\\.pipe\\(|unpipe|close|destroy|finished|pipeline|new URL|\\btry\\b|\\bcatch\\b",
+            "mode": "regex",
+            "matches": [
+              "scripts/serve.mjs:6",
+              "scripts/serve.mjs:12",
+              "scripts/serve.mjs:39",
+              "scripts/serve.mjs:40",
+              "scripts/serve.mjs:61",
+              "scripts/serve.mjs:63",
+              "scripts/serve.mjs:67",
+              "scripts/serve.mjs:68",
+              "scripts/serve.mjs:81",
+              "scripts/serve.mjs:84",
+              "scripts/serve.mjs:90",
+              "scripts/serve.mjs:94",
+              "scripts/serve.mjs:110",
+              "scripts/serve.mjs:112",
+              "scripts/serve.mjs:123"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "scripts/serve.mjs"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-007",
+      "severity": "medium",
+      "category": "infra",
+      "subcategory": "dépendance-au-site-local",
+      "file": "playwright.config.ts",
+      "line": 16,
+      "title": "Le test du site publié dépend aussi de la construction du site local",
+      "description": "La commande dédiée de package.json:14 sélectionne le test distant de tests/e2e/en-ligne.spec.ts:15. Le bloc webServer s’applique aussi à ce test. Dans ce worktree vierge, node scripts/serve.mjs a terminé avec le statut 1 en signalant que site/ était absent (lignes 129 à 131). Sans serveur déjà en place, le lancement séparé décrit dans docs/fonctionnement.md:172 peut donc échouer avant la visite du site publié. Le lancement complet de Playwright reste à vérifier, sa dépendance étant indisponible ici.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier séparément le démarrage du test distant en répertoire vierge et le démarrage de la suite locale avec ses deux origines.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-008",
+      "severity": "medium",
+      "category": "infra",
+      "subcategory": "réutilisation-serveur",
+      "file": "playwright.config.ts",
+      "line": 19,
+      "title": "Playwright peut tester le site d’une autre copie du dépôt",
+      "description": "Lecture croisée avec scripts/ports.ts:2-5 et tests/support/app.ts:150-158. La configuration autorise la réutilisation dès que l’URL isolée répond. Si une autre copie du projet fonctionne sur les ports par défaut, Playwright peut charger son site et utiliser son journal ainsi que sa version simulée. La suite risque de valider une autre révision. La consigne de ports distincts dans docs/fonctionnement.md:59 limite le risque. Le scénario à deux serveurs reste à vérifier.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Conserver la possibilité de réutiliser un serveur connu et définir comment identifier la bonne copie du projet.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-009",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "unchecked-exit",
+      "file": "natif/android/gradlew",
+      "line": 243,
+      "title": "Le lanceur Gradle poursuit son exécution après une erreur de xargs",
+      "description": "Le script POSIX exécuté directement vérifie la présence de xargs. Dans la chaîne de commandes des lignes 241 à 246, tr termine normalement même si xargs échoue. Avec Java remplacé par un double affichant les arguments, JAVA_OPTS valide a fourni la propriété demandée. Un guillemet non fermé a produit le diagnostic de xargs, puis le double a été exécuté sans cette propriété, avec statut 0. La construction réelle reste à vérifier.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Le lanceur est généré par Gradle. Choisir la stratégie de mise à jour et de compatibilité des options avant toute modification du script.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "unchecked-exit",
+        "complete": true,
+        "scope": [
+          "natif/android/gradlew"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "^\\s*set\\b|xargs|pipefail|\\$\\?|exec \"\\$JAVACMD\"|eval \"",
+            "mode": "regex",
+            "matches": [
+              "natif/android/gradlew:197",
+              "natif/android/gradlew:211",
+              "natif/android/gradlew:216",
+              "natif/android/gradlew:217",
+              "natif/android/gradlew:219",
+              "natif/android/gradlew:222",
+              "natif/android/gradlew:228",
+              "natif/android/gradlew:241",
+              "natif/android/gradlew:243",
+              "natif/android/gradlew:248"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/gradlew"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-010",
+      "severity": "medium",
+      "category": "infra",
+      "subcategory": "entrées-des-tests-gradle",
+      "file": "natif/android/app/build.gradle.kts",
+      "line": 48,
+      "title": "Le cache Gradle peut masquer une modification des références de test",
+      "description": "Les lignes 47 à 51 fournissent des chemins par propriétés système. La déclaration des fichiers en entrée, ligne 10, vise la tâche de copie. TraitsTest.kt:33-39 lit directement la référence numérique, le WAV et les filtres. PolitiqueReseauTest.kt:14 et AucuneAutreConnexionTest.kt:24-45 lisent le manifeste, les sources et le script de construction. Si seul le contenu de la référence numérique change, son chemin est stable et Gradle risque de considérer le test à jour. Observation statique, à confirmer sur deux exécutions incrémentales après régénération de la référence.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler la réexécution après changement de contenu à chemin constant, puis le comportement sans changement.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/build.gradle.kts",
+          "natif/android/build.gradle.kts",
+          "natif/android/settings.gradle.kts"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "inputs\\.|@get:InputFiles|systemProperty|unitTests|Test\\b",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/build.gradle.kts:10",
+              "natif/android/app/build.gradle.kts:45",
+              "natif/android/app/build.gradle.kts:47",
+              "natif/android/app/build.gradle.kts:48",
+              "natif/android/app/build.gradle.kts:50",
+              "natif/android/app/build.gradle.kts:51"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/build.gradle.kts",
+          "natif/android/build.gradle.kts",
+          "natif/android/settings.gradle.kts"
+        ]
+      },
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z10-011",
+      "severity": "low",
+      "category": "other",
+      "subcategory": "durée-de-référence-erronée",
+      "file": "scripts/measure-audio-formats.mjs",
+      "line": 3,
+      "title": "La mesure audio décrit comme une minute un extrait de 35,9 secondes",
+      "description": "Le commentaire annonce une minute de parole. La lecture de fr-deux-voix.wav par wavSamples donne 35,9 secondes à 16 kHz mono sur 16 bits, conformément à tests/fixtures/audio/references.json et à l’ADR 0001. Le calcul ligne 27 utilise la durée décodée et reste indépendant de cette indication erronée.",
+      "fix_tier": "mechanical",
+      "fix_tier_reason": "Rectification documentaire locale vérifiable à partir de la longueur des échantillons. Aucun changement de calcul.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    }
+  ],
+  "recheck": []
+}

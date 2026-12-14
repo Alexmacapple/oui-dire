@@ -1,0 +1,702 @@
+{
+  "run_id": "audit-20261213-234628686-b449e481",
+  "base_sha": "b449e4810c17239de01d7cf74fc47cc6c9c13c01",
+  "zone_id": "z04",
+  "agent_id": "r1-z04-a1",
+  "zone": "natif/android/app/src/debug/AndroidManifest.xml",
+  "round": 1,
+  "files_audited": 20,
+  "files_read": {
+    "full": [
+      "natif/android/app/src/debug/AndroidManifest.xml",
+      "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt",
+      "natif/android/app/src/main/AndroidManifest.xml",
+      "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/MainActivity.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/asr/Jetons.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/asr/Traits.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/modele/Integrite.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/modele/Modele.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/reseau/PolitiqueReseau.kt",
+      "natif/android/app/src/main/java/fr/ouidire/natif/reseau/Telechargeur.kt",
+      "natif/android/app/src/main/res/values/strings.xml",
+      "natif/android/app/src/main/res/values/themes.xml",
+      "natif/android/app/src/main/res/xml/network_security_config.xml",
+      "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt",
+      "natif/android/app/src/test/java/fr/ouidire/natif/asr/TraitsTest.kt",
+      "natif/android/app/src/test/java/fr/ouidire/natif/reseau/PolitiqueReseauTest.kt",
+      "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt"
+    ],
+    "diff_only": [],
+    "not_read": []
+  },
+  "duration_ms": 298410,
+  "bugs": [
+    {
+      "id": "r1-z04-001",
+      "severity": "critical",
+      "category": "logic-error",
+      "subcategory": "collision-horodatage",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 113,
+      "title": "Deux prises à la même heure locale écrasent le premier audio",
+      "description": "Le service nomme le dossier à la seconde locale, réutilise le chemin retourné par mkdirs(), ajoute aux journaux (116–117) et tronque audio.pcm (214). En reproduisant ces opérations sur JVM, les deux occurrences de 02 h 30 du 25 octobre 2026 à Paris donnent 20261025-023000. La deuxième création renvoie false, le PCM contient seulement la seconde prise et le journal réunit les deux. Essai sur fichiers factices, sans appareil.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Préserver les prises existantes et le contrat des identifiants imposé par outils/essai.sh:94 et outils/essai_endurance.py:98.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "SimpleDateFormat|mkdirs|horo|FileWriter|FileOutputStream|createNewFile|exists\\(",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:28",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:29",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:30",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:72",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:77",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:113",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:114",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:115",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:116",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:117",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:122",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:214"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt"
+        ]
+      },
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-002",
+      "severity": "high",
+      "category": "race-condition",
+      "subcategory": "fermeture-concurrente-moteur",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt",
+      "line": 219,
+      "title": "Le service peut fermer les sessions ONNX pendant une inférence",
+      "description": "Après 120 s d’attente de la file, le service attend encore 10 s puis ferme le transcripteur (CaptureService.kt:281–285). Direct attend jusqu’à 180 s par appel et ignore le booléen de awaitTermination. Avec les classes JVM du projet, un moteur factice bloqué et deux attentes de 20 ms, fermer est revenu pendant le calcul. Un texte a été livré après son retour. Le témoin normal a livré le texte avant la fermeture. Le sort des sessions ONNX sur Android reste à vérifier.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Simuler une opération tardive et contrôler l’ordre de livraison, de fermeture et de libération des ressources.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt",
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "awaitTermination|shutdown|join\\(|cancel\\(|ATTENTE_ARRET_MS|DELAI_MOTEUR_MS|\\.fermer\\(|transcripteur\\?\\.close",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:24",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:37",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:211",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:213",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:219",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:55",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:265",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:275",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:281",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:283",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:285"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt",
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt"
+        ]
+      },
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-003",
+      "severity": "high",
+      "category": "logic-error",
+      "subcategory": "etat-actif-pendant-arret",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/MainActivity.kt",
+      "line": 171,
+      "title": "L’écran annonce un micro actif pendant la fin de la transcription",
+      "description": "Lecture croisée avec CaptureService.kt:269–295 et strings.xml:7,12. Arrêter met actif à false, puis conserve instance et la notification pendant la vidange du moteur. L’activité assimile cette référence à une capture active, conserve Arrêter et annonce qu’on peut quitter l’application. La boucle du micro peut déjà avoir fini. Le décalage peut dépasser deux minutes si le moteur tarde. Durée réelle sur Android non mesurée.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Faire durer la vidange dans un test et distinguer l’état de capture de la fin de transcription.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-004",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "modele-invalide-pret",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/modele/Modele.kt",
+      "line": 53,
+      "title": "Le modèle refusé au chargement reste annoncé disponible",
+      "description": "Essai JVM sur deux fichiers factices de même taille. Telechargeur.manquants renvoie une liste vide pour les deux, alors qu’Integrite.verifier refuse le second. Le contrôle final du moteur fonctionne. En revanche, Modele.etat conserve Pret et telecharger retourne aussitôt (64–65). CaptureService.kt:157–160 journalise l’échec, tandis que MainActivity.kt:138–151 continue d’annoncer la transcription hors connexion et masque Télécharger. Cas possible après transfert par câble, écran non testé sur Android.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Caractériser le rejet au chargement, le retour de l’action de réparation et le maintien du modèle valide hors connexion.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-005",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "bilan-errone-apres-echec",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt",
+      "line": 212,
+      "title": "La file déclare la transcription complète après deux échecs",
+      "description": "Sur JVM avec signal synthétique, un moteur factice qui échoue deux fois donne arreter=true, echecDepuis=1440 et zéro texte. Le témoin donne true, un texte et aucun arriéré. La ligne 212 mesure la fin du fil. CaptureService.kt:282 publie ce résultat comme complet. Le champ distinct arriere_depuis_s permet à outils/endurance.py:137–141 de corriger cette ambiguïté. Ce contrôle protège ce consommateur seulement.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Distinguer dans un test la fin du fil et la réussite des énoncés, y compris après une relance.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-006",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "relecture-permanente",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 220,
+      "title": "Une erreur permanente du micro laisse tourner la capture à vide",
+      "description": "Lecture de la boucle 214–251. Toute lecture négative, y compris une entrée audio devenue inutilisable, déclenche une écriture du journal, une pause de 50 ms et une nouvelle lecture sur le même objet. En cas d’erreur persistante, le fichier audio cesse de croître tandis que l’écran annonce toujours la capture. Ce scénario se distingue du silence numérique observé dans preuves/asr/mesures.txt. Il reste à reproduire sur Android.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Simuler une lecture temporairement vide et une erreur persistante pour vérifier la continuité et la remontée d’état.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-007",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "capture-encore-en-cours",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 275,
+      "title": "L’arrêt peut vider la file avant le dernier bloc audio",
+      "description": "Lecture croisée. Après join(2000), le service lance la vidange même si le fil reste dans rec.read ou pcm.write. Lors du déblocage, la ligne 231 peut encore appeler ingerer ou trouver direct déjà remis à null. Direct.kt:64–92,208–214 réserve la détection à un seul fil et exige une capture arrêtée. Un dernier énoncé peut être oublié ou traité simultanément. Blocage matériel non reproduit.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler la fin du producteur avec une lecture retardée avant de valider le dernier énoncé.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "join\\(|isAlive|interrupt\\(|rec\\.(stop|read)|ingerer\\(|d\\.arreter",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:218",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:231",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:249",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:275",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:281",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:86",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:211",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt:212"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Direct.kt"
+        ]
+      },
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-008",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "arret-double",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 269,
+      "title": "Deux fils peuvent déclencher en même temps la libération du service",
+      "description": "Lecture de CaptureService.kt:78,96–100,198–204,268–296. Un échec de démarrage du micro sur le fil de capture et une demande d’arrêt sur le fil principal peuvent lire arretEnCours à false avant que l’un des deux l’écrive. Deux fils de fermeture risquent alors de vider la même file et de fermer les mêmes sessions. Course non reproduite sur appareil.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Faire coïncider un échec du micro et un arrêt demandé, puis compter les fermetures.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-009",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "ecriture-interrompue",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 230,
+      "title": "Une erreur de stockage peut interrompre brutalement la séance",
+      "description": "Lecture complète du service. Les ouvertures et écritures des lignes 114–117, 184, 214, 230, 246 et 255 peuvent lever une exception si le stockage est saturé. Le bloc use ferme le flux PCM, puis l’exception peut quitter le fil avant rec.stop et rec.release. Les appels au journal peuvent également échouer pendant l’arrêt. À 32 000 octets par seconde, le PCM seul représente 115,2 Mo par heure. Saturation non simulée sur Android.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Injecter une erreur à l’ouverture puis pendant une écriture et vérifier la fermeture du micro et la conservation des données déjà écrites.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "try\\s*\\{|catch\\s*\\(|finally|runCatching|\\.use\\s*\\{|\\.release\\(|\\.write\\(|writeText|FileWriter|FileOutputStream|flush\\(",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:28",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:29",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:72",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:77",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:115",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:116",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:117",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:147",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:151",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:152",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:153",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:157",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:184",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:192",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:198",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:204",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:214",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:230",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:246",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:251",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:255",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:277"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt"
+        ]
+      },
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-010",
+      "severity": "medium",
+      "category": "resource-leak",
+      "subcategory": "acquisition-partielle-onnx",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt",
+      "line": 64,
+      "title": "Un échec de création du décodeur laisse l’encodeur ouvert",
+      "description": "Lecture de la fonction charger. Si la seconde création échoue, l’encodeur et les options sont déjà acquis. Le retour et la fermeture de la ligne 65 sont sautés. Un échec ultérieur pendant la lecture des annexes peut aussi laisser les deux sessions ouvertes. CaptureService.kt:149–160 reçoit uniquement le résultat d’une construction complète. Quantité de mémoire effectivement retenue non mesurée.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Injecter une faute après chaque acquisition et vérifier exactement une fermeture par ressource obtenue.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "createSession|SessionOptions|\\.close\\(|\\.use\\s*\\{|finally|try\\s*\\{",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:56",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:58",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:63",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:64",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:65",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:136",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:137",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:151",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:156",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:158",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:159",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:162",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:173",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:174",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:175",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:189"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt"
+        ]
+      },
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-011",
+      "severity": "medium",
+      "category": "resource-leak",
+      "subcategory": "tenseurs-partiellement-crees",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt",
+      "line": 154,
+      "title": "L’échec d’une allocation peut laisser des tenseurs ONNX ouverts",
+      "description": "Lecture des lignes 144–160 et 173–176. La construction de la liste de tenseurs vides précède le premier try. La création de trois tenseurs par étape précède le second. Si une allocation échoue en cours de série, les tenseurs précédents de cette série échappent au finally. Les ressources déjà encadrées par use restent protégées. Impact natif non mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Faire échouer la création du deuxième tenseur et vérifier la fermeture du premier.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "vide\\(|createTensor|\\.close\\(|\\.use\\s*\\{|finally|try\\s*\\{",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:65",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:124",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:136",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:137",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:144",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:151",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:153",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:154",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:155",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:156",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:158",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:159",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:162",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:173",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:174",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:175",
+              "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt:189"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/asr/Transcripteur.kt"
+        ]
+      },
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-012",
+      "severity": "medium",
+      "category": "security",
+      "subcategory": "transcription-dans-journal-systeme",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 183,
+      "title": "La transcription intégrale est aussi écrite dans le journal système",
+      "description": "La ligne JSON contient le texte (177), les horaires et le PID. Le service commun aux variantes la transmet à Log.i avant l’écriture privée. Le fichier preuves/temoin-asr/logcat-seg.txt:1 confirme la présence du texte synthétique dans logcat. Le README Android:12 documente ce choix du prototype. Une personne habilitée à lire ou à extraire ces journaux peut voir les propos. Aucun envoi réseau ni essai sur appareil réel établi.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "La conservation du texte dans les traces de mesure et la politique de confidentialité des variantes demandent une décision commune.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+          "natif/android/app/build.gradle.kts"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "TAG_SEG|Log\\.i|BuildConfig|DEBUG|debuggable|release|isMinifyEnabled|proguard",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:49",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:183",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:204",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:251",
+              "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt:260"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+          "natif/android/app/build.gradle.kts"
+        ]
+      },
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-013",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "delai-fin-seance",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/CaptureService.kt",
+      "line": 176,
+      "title": "Le délai publié cesse de progresser à la fin de la capture",
+      "description": "Direct.kt:194–200 calcule recu à partir des échantillons ingérés. À l’arrêt, ce compteur est figé alors que la file travaille encore. Sur JVM, en retardant de 150 ms le dernier traitement, recu moins fin est resté à zéro à l’arrondi près pour une attente observée de 157 ms. outils/analyse_asr.py:222–231 inclut delai_s dans ses statistiques. L’écart touche le délai d’écriture en temps réel, pas les positions audio.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Préciser si les rapports doivent mesurer le retard en secondes audio, le temps réel ou les deux.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-014",
+      "severity": "medium",
+      "category": "input-validation",
+      "subcategory": "reprise-plage-indeterminee",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/reseau/Telechargeur.kt",
+      "line": 172,
+      "title": "Une réponse partielle mal formée est ajoutée au fichier en cours",
+      "description": "Lecture des lignes 165–172 et 112–116. Pour une réponse 206 dont Content-Range est absent ou illisible, cr vaut null et la branche renvoie true. Les octets sont ajoutés même si le départ est incorrect. Le SHA-256 final protège le modèle. En cas de divergence, la partie reçue est supprimée et le prochain geste doit recommencer. Ce cas diffère du repli 200 testé par rangeRefuseRepliAuDebut. Réponse mal formée non simulée.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Simuler une réponse 206 incohérente et une réponse 206 correcte, puis contrôler le résultat et les octets conservés.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-015",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "partie-complete-non-renommee",
+      "file": "natif/android/app/src/main/java/fr/ouidire/natif/MainActivity.kt",
+      "line": 153,
+      "title": "L’écran peut proposer de reprendre un téléchargement de 0 Mo",
+      "description": "Essai JVM avec le dernier fichier sous le suffixe .part à la taille attendue. manquants compte un fichier et enPlace compte tous les octets. Entre la fin du transfert et le renommage, une interruption fait donc afficher zéro octet restant et une reprise. La prochaine action vérifiera le fichier localement (Telechargeur.kt:93–118). L’état affiché n’a pas été joué sur Android.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Simuler une interruption avant renommage et vérifier le libellé et la validation locale.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-016",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "jeu-de-references-vide",
+      "file": "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt",
+      "line": 96,
+      "title": "Un jeu de références vide peut faire réussir le contrôle du WER",
+      "description": "Lecture des lignes 86–113. Quand references.json contient un objet vide et que la phrase courte est exacte, la boucle ne fait aucune mesure et le verdict peut rester PASSED. Une régression limitée aux extraits longs passerait alors inaperçue. Le fichier actuel contient trois entrées et les preuves instrumentées montrent leurs trois mesures.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Exiger un contrôle du jeu vide et du jeu ordinaire à trois fichiers.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "refs|references\\.json|echecs|wer\\(|require\\(",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:17",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:33",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:35",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:73",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:86",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:93",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:96",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:101",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:103",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:108",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:110",
+              "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt:113"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/debug/java/fr/ouidire/natif/EssaiTranscription.kt"
+        ]
+      },
+      "confidence": "high",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-017",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "racines-sources-partielles",
+      "file": "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt",
+      "line": 28,
+      "title": "Le contrôle des connexions ne lit que les dossiers java",
+      "description": "Lecture des lignes 24–30. L’inventaire parcourt main/java et debug/java. Ajouter une classe Kotlin dans main/kotlin laisserait le compte des sources existantes au-dessus de huit et son contenu échapperait au contrôle. La mutation M10 documentée touche MainActivity dans main/java. Ce constat concerne la portée du test, sans démontrer de connexion supplémentaire.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester une racine Kotlin de variante avec un fichier témoin puis vérifier les sources ordinaires.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt",
+          "natif/android/app/build.gradle.kts"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "sourcesApp|fichiers\\(|main/(java|kotlin)|debug/(java|kotlin)|release/(java|kotlin)|sourceSets",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt:15",
+              "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt:24",
+              "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt:28",
+              "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt:40",
+              "natif/android/app/build.gradle.kts:50"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/test/java/fr/ouidire/natif/AucuneAutreConnexionTest.kt",
+          "natif/android/app/build.gradle.kts"
+        ]
+      },
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-018",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "seuil-duree-test",
+      "file": "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt",
+      "line": 237,
+      "title": "Le test du délai d’inactivité dépend de la charge de la machine",
+      "description": "Lecture des lignes 227–239. Le test exige moins de trois secondes selon l’horloge civile pour une pause serveur de cinq secondes. Une suspension de la JVM peut faire échouer une reprise correcte. À l’inverse, augmenter le délai de 300 ms à une seconde peut rester sous le seuil et passer. La mutation M15 du dépôt vérifie une suppression totale du délai. Les résultats des 26 tests JVM consultés sont au vert.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler la reprise après expiration avec un serveur coordonné et un délai mesuré indépendamment de l’horloge civile.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    },
+    {
+      "id": "r1-z04-019",
+      "severity": "low",
+      "category": "resource-leak",
+      "subcategory": "executeur-de-test",
+      "file": "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt",
+      "line": 64,
+      "title": "Les fils du serveur d’essai survivent à la fin du test",
+      "description": "Lecture des lignes 48–64 et 232. Chaque test affecte un nouvel exécuteur à origine. La fin du test arrête les deux serveurs, tandis que les tâches confiées à l’exécuteur peuvent rester en attente, notamment celle qui attend cinq secondes. Un allongement de cette tâche peut passer inaperçu car les assertions ne portent que sur la réponse du client. L’effet sur la durée de la suite n’a pas été mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier la fin des tâches après fermeture, y compris pendant une réponse suspendue.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "executor|Executors|stop\\(|shutdown|awaitTermination|Thread\\.sleep",
+            "mode": "regex",
+            "matches": [
+              "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt:21",
+              "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt:50",
+              "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt:64",
+              "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt:93",
+              "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt:232",
+              "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt:245"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/app/src/test/java/fr/ouidire/natif/reseau/TelechargeurTest.kt"
+        ]
+      },
+      "confidence": "medium",
+      "verified": null,
+      "verification_score": null
+    }
+  ],
+  "recheck": []
+}

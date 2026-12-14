@@ -1,0 +1,700 @@
+{
+  "run_id": "audit-20261213-234628686-b449e481",
+  "base_sha": "b449e4810c17239de01d7cf74fc47cc6c9c13c01",
+  "zone_id": "z02",
+  "agent_id": "r1-z02-a1",
+  "zone": "app/sw.js",
+  "round": 1,
+  "files_audited": 10,
+  "files_read": {
+    "full": [
+      "app/sw.js",
+      "src/config.ts",
+      "src/diagnostic.ts",
+      "src/dom.ts",
+      "src/format.ts",
+      "src/install.ts",
+      "src/isolation.ts",
+      "src/languages.ts",
+      "src/main.ts",
+      "src/management.ts"
+    ],
+    "diff_only": [],
+    "not_read": []
+  },
+  "duration_ms": 274000,
+  "bugs": [
+    {
+      "id": "r1-z02-001",
+      "severity": "high",
+      "category": "race-condition",
+      "subcategory": "confirmation-périmée",
+      "file": "src/management.ts",
+      "line": 103,
+      "title": "Une confirmation audio périmée efface aussi un nouveau morceau",
+      "description": "Simulation Node avec stockage en mémoire. La question ouverte sur une séance interrompue entièrement transcrite masque l’avertissement. Un autre onglet peut ensuite reprendre la séance et la laisser interrompue avec 5 s à transcrire et une copie de secours. Une fois le verrou libéré, la confirmation supprime l’audio des deux morceaux sans actualiser la question. Le verrou protège la transaction, mais la demande des lignes 65 à 80 repose sur la version antérieure. Le stockage relit toute la fiche (src/store.ts:356, src/sessions.ts:94). Perte irréversible possible du nouvel audio, fréquence entre onglets inconnue.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "La portée d’une confirmation destructive sur une fiche modifiée entre-temps doit être décidée explicitement.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "src/main.ts",
+          "src/management.ts",
+          "src/store.ts",
+          "src/recorder.ts"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "management\\.|updateLock\\(|manage-locked|delete-audio|delete-session|recordingInProgress\\(|holdRecordingLock\\(|deleteAudio\\(|deleteSession\\(|renderDeletionWarning|backlogSeconds\\(",
+            "mode": "regex",
+            "matches": [
+              "src/store.ts:347",
+              "src/store.ts:367",
+              "src/recorder.ts:167",
+              "src/recorder.ts:181",
+              "src/recorder.ts:500",
+              "src/recorder.ts:518",
+              "src/management.ts:20",
+              "src/management.ts:21",
+              "src/management.ts:37",
+              "src/management.ts:38",
+              "src/management.ts:41",
+              "src/management.ts:42",
+              "src/management.ts:43",
+              "src/management.ts:44",
+              "src/management.ts:50",
+              "src/management.ts:56",
+              "src/management.ts:57",
+              "src/management.ts:58",
+              "src/management.ts:71",
+              "src/management.ts:73",
+              "src/management.ts:80",
+              "src/management.ts:82",
+              "src/management.ts:99",
+              "src/management.ts:101",
+              "src/management.ts:103",
+              "src/management.ts:104",
+              "src/management.ts:124",
+              "src/management.ts:129",
+              "src/management.ts:130",
+              "src/main.ts:21",
+              "src/main.ts:209",
+              "src/main.ts:363",
+              "src/main.ts:483",
+              "src/main.ts:562",
+              "src/main.ts:590",
+              "src/main.ts:692",
+              "src/main.ts:722",
+              "src/main.ts:945",
+              "src/main.ts:1060"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/main.ts",
+          "src/management.ts",
+          "src/store.ts",
+          "src/recorder.ts"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-002",
+      "severity": "high",
+      "category": "race-condition",
+      "subcategory": "copie-pendant-rattrapage",
+      "file": "src/main.ts",
+      "line": 601,
+      "title": "La copie omet du texte déjà visible pendant le rattrapage",
+      "description": "Simulation Node avec moteur et presse-papiers simulés. Le rattrapage lancé depuis l’accueil (lignes 715 à 722) met à jour son propre objet. L’ouverture de la fiche en charge une autre instance ligne 529. Après une progression, la ligne 698 affiche « Bonjour Suite », mais la copie lit encore « Bonjour » dans shownSession et annonce le succès. Le vrai rattrapage modifie les segments avant la notification (src/catchup.ts:159 et 192). Le texte stocké reste intact. Parcours navigateur non mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Comparer le texte visible au texte remis au presse-papiers pendant la progression et après sa fin.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-003",
+      "severity": "high",
+      "category": "race-condition",
+      "subcategory": "partage-pendant-rattrapage",
+      "file": "src/main.ts",
+      "line": 616,
+      "title": "Le partage transmet une version antérieure du texte affiché",
+      "description": "Simulation Node avec moteur et partage simulés. Ouvrir la fiche pendant le rattrapage lancé depuis la liste crée deux instances (lignes 529, 540 et 715). Le rappel de progression affiche « Bonjour Suite » ligne 698. Le gestionnaire de partage transmet « Bonjour » et indique « Texte partagé ». La feuille système et sa copie de repli reçoivent le même argument dans src/share.ts:28-39. Risque de partager un texte incomplet. Feuille réelle non sollicitée.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier le contenu remis au partage et à son repli pendant un rattrapage déjà en cours.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-004",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "choix-de-langue-perdu",
+      "file": "src/languages.ts",
+      "line": 42,
+      "title": "Un refus de stockage annule le choix de langue dès la séance suivante",
+      "description": "Exécution Node de chooseLanguage et chosenLanguage avec stockage simulé. Après le choix de l’anglais, une écriture réussie donne en et un refus de quota laisse fr. Le sélecteur conserve visuellement le choix (src/main.ts:730), puis l’import et la prise relisent le stockage (lignes 305 et 918). La mauvaise langue peut donc être utilisée dans la page courante. Quota réel non provoqué.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier les langues transmises aux deux parcours avec écriture normale et refusée.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "src/languages.ts",
+          "src/main.ts",
+          "src/transcription.ts"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "chosenLanguage|chooseLanguage|oui-dire:langue|DEFAULT_LANGUAGE",
+            "mode": "regex",
+            "matches": [
+              "src/languages.ts:4",
+              "src/languages.ts:24",
+              "src/languages.ts:30",
+              "src/languages.ts:33",
+              "src/languages.ts:35",
+              "src/languages.ts:39",
+              "src/transcription.ts:28",
+              "src/transcription.ts:73",
+              "src/transcription.ts:81",
+              "src/main.ts:13",
+              "src/main.ts:305",
+              "src/main.ts:730",
+              "src/main.ts:733",
+              "src/main.ts:918"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/languages.ts",
+          "src/main.ts",
+          "src/transcription.ts"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-005",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "échec-de-rattrapage-périmé",
+      "file": "src/main.ts",
+      "line": 652,
+      "title": "Une séance sans arriéré peut encore proposer de réessayer le rattrapage",
+      "description": "Simulation Node. Après un échec mémorisé puis une suppression audio extérieure simulée par dropAudio, la réouverture donne un arriéré nul. La carte et le bouton restent visibles et annoncent que l’audio est conservé. La suppression locale retire l’erreur ligne 632, mais un changement extérieur ou une réussite dans un autre onglet laisse la valeur utilisée ligne 652. Le bouton peut aussi coexister avec la reprise. Cas multi-onglet réel non exécuté.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Rejouer les transitions vers un arriéré nul après succès distant, suppression locale ou distante.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-006",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "journal-invalide-écarté",
+      "file": "src/diagnostic.ts",
+      "line": 145,
+      "title": "Un journal illisible peut être annoncé comme inexistant",
+      "description": "Simulation Node de showTrace, avec une seule fiche valide et trace de type chaîne. traceOf renvoie un tableau vide (src/trace.ts:196), latest vaut zéro et le filtre élimine la fiche avant le diagnostic de format prévu à la ligne 419 de trace.ts. Le champ annonce « Aucun enregistrement avec journal d’essai ». Le cas des segments illisibles testé dans tests/e2e/diagnostic.spec.ts:209 suit un autre chemin. Données abîmées simulées.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Distinguer une trace absente, une trace invalide et un autre journal lisible.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-007",
+      "severity": "medium",
+      "category": "integration",
+      "subcategory": "verrou-sans-identité",
+      "file": "src/diagnostic.ts",
+      "line": 166,
+      "title": "Le diagnostic attribue le verrou global à la séance la plus récente",
+      "description": "Simulation Node. Avec un dernier morceau resté en état recording et le verrou occupé, le rapport de la première fiche annonce un enregistrement dans un autre onglet. Le verrou peut pourtant appartenir à une suppression (src/management.ts:99) ou à une prise encore en attente du micro (src/recorder.ts:500-506). L’index zéro ne prouve donc pas l’identité de la prise. Les autres fiches reçoivent désormais un état inconnu. Ordre inter-onglets non mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier les libellés pour un verrou de suppression, une prise reconnue et un état indéterminé.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-008",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "ouverture-liée-au-verrou",
+      "file": "src/main.ts",
+      "line": 590,
+      "title": "Un échec de consultation des verrous empêche de lire une séance",
+      "description": "Simulation Node. Pour une séance interrompue lisible, le texte « Bonjour » est préparé avant que management.render attende recordingInProgress (src/management.ts:57). Le rejet simulé laisse l’accueil visible et déclenche « Les séances n’ont pas pu être lues » ligne 1055. Une réponse normale rend la fiche visible. Un incident limité à la gestion des suppressions bloque ainsi lecture, copie et partage. Refus du navigateur non provoqué.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier que la fiche reste consultable après un rejet et que les suppressions restent protégées.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-009",
+      "severity": "medium",
+      "category": "input-validation",
+      "subcategory": "date-invalide",
+      "file": "src/main.ts",
+      "line": 195,
+      "title": "Une date absente empêche le rendu des autres séances",
+      "description": "Exécution Node de migrate, dateParts et renderRoute avec stockage simulé. Une fiche de schéma 1, morceaux et segments valides, sans createdAt, passe src/sessions.ts:384. Avec une fiche saine, le titre annonce deux séances mais la liste reste vide. Intl.DateTimeFormat lève « Invalid time value » (src/format.ts:33) pendant le parcours de la ligne 226. La fiche saine seule s’affiche. Origine d’une telle corruption inconnue.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Comparer une liste saine et une liste mixte avec date invalide en conservant toutes les fiches en stockage.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-010",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "verrou-de-suppression-confondu",
+      "file": "src/management.ts",
+      "line": 45,
+      "title": "Un rafraîchissement peut annuler le retour de sa propre suppression",
+      "description": "Simulation Node avec suppression audio différée et consultation du verrou pendant un nouveau rendu de la même fiche. Le verrou de la suppression est vu comme une prise, updateLock ferme la demande et la ligne 113 ignore le succès. L’audio est effacé, mais la fiche indique toujours 0,2 Mo d’audio et un enregistrement en cours. Un rendu peut notamment suivre la fin du rattrapage (src/main.ts:708). Ordonnancement réel non mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Faire se chevaucher rendu et transaction puis contrôler la fiche, le verrou et l’annonce après validation.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-011",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "verrou-périmé",
+      "file": "src/management.ts",
+      "line": 43,
+      "title": "Les suppressions restent grisées après l’arrêt dans un autre onglet",
+      "description": "Simulation Node. Après un rendu avec verrou occupé puis sa libération extérieure, les deux commandes restent désactivées et le message de prise reste visible. Un autre rendu les réactive. Le test tests/e2e/espace.spec.ts:122-126 recharge lui aussi la page après l’arrêt. L’utilisateur peut retrouver les actions en rouvrant la fiche. Délai réel non mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier la réactivation sur la même fiche après libération tout en conservant le verrou transactionnel.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "src/main.ts",
+          "src/management.ts",
+          "src/store.ts",
+          "src/recorder.ts"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "management\\.|updateLock\\(|manage-locked|delete-audio|delete-session|recordingInProgress\\(|holdRecordingLock\\(|deleteAudio\\(|deleteSession\\(|renderDeletionWarning|backlogSeconds\\(",
+            "mode": "regex",
+            "matches": [
+              "src/store.ts:347",
+              "src/store.ts:367",
+              "src/recorder.ts:167",
+              "src/recorder.ts:181",
+              "src/recorder.ts:500",
+              "src/recorder.ts:518",
+              "src/management.ts:20",
+              "src/management.ts:21",
+              "src/management.ts:37",
+              "src/management.ts:38",
+              "src/management.ts:41",
+              "src/management.ts:42",
+              "src/management.ts:43",
+              "src/management.ts:44",
+              "src/management.ts:50",
+              "src/management.ts:56",
+              "src/management.ts:57",
+              "src/management.ts:58",
+              "src/management.ts:71",
+              "src/management.ts:73",
+              "src/management.ts:80",
+              "src/management.ts:82",
+              "src/management.ts:99",
+              "src/management.ts:101",
+              "src/management.ts:103",
+              "src/management.ts:104",
+              "src/management.ts:124",
+              "src/management.ts:129",
+              "src/management.ts:130",
+              "src/main.ts:21",
+              "src/main.ts:209",
+              "src/main.ts:363",
+              "src/main.ts:483",
+              "src/main.ts:562",
+              "src/main.ts:590",
+              "src/main.ts:692",
+              "src/main.ts:722",
+              "src/main.ts:945",
+              "src/main.ts:1060"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "src/main.ts",
+          "src/management.ts",
+          "src/store.ts",
+          "src/recorder.ts"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-012",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "import-et-prise",
+      "file": "src/main.ts",
+      "line": 309,
+      "title": "Un import terminé pendant une prise annonce à tort sa transcription",
+      "description": "Simulation Node avec import différé. Démarrer une prise depuis l’accueil puis terminer l’import déclenche « Fichier importé. Transcription en cours. » et change l’ancre. renderRoute retourne ligne 1034 pendant le direct. Aucun appel de rattrapage observé, puis stopRecording dirige vers la séance de la prise ligne 983. Le fichier sauvegardé peut attendre sa réouverture ou le prochain démarrage. Durée de décodage réelle non mesurée.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier l’import seul et un import terminé pendant le direct, jusqu’au premier appel réel du rattrapage.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-013",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "aucune-voix",
+      "file": "src/main.ts",
+      "line": 480,
+      "title": "Une séance silencieuse est créditée d’une voix distinguée",
+      "description": "Simulation Node, option locuteurs activée. Une séance avec audio et zéro segment a une commande active (src/sessions.ts:211), un travail de zéro énoncé et zéro locuteur après applySpeakers. Le traitement de src/speakers.ts:18-47 renvoie alors la fiche. L’interface indique « Une seule voix distinguée. » car le cas zéro emprunte la branche du singulier. Moteur vocal réel non lancé.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler les retours pour zéro, une et plusieurs voix avec l’option active.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-014",
+      "severity": "low",
+      "category": "accessibility",
+      "subcategory": "langue-du-libellé",
+      "file": "src/main.ts",
+      "line": 444,
+      "title": "Le libellé français des extraits de locuteurs hérite de la transcription",
+      "description": "Simulation Node avec option locuteurs et séance allemande. Le paragraphe « 1 paragraphe : “Guten Tag” » reçoit intégralement lang=de. speakerSampleText ajoute le décompte en français (src/sessions.ts:255-258). La synthèse vocale peut lire ce décompte en allemand. Lecteur d’écran non utilisé.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier séparément la langue du décompte et celle de l’extrait dans le DOM.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-015",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "statut-de-chargement-périmé",
+      "file": "src/main.ts",
+      "line": 1181,
+      "title": "Le statut indique encore un chargement quand les commandes sont actives",
+      "description": "Simulation Node de boot avec réponse du cache différée. Les commandes sont actives mais le statut affiche « Chargement du modèle… » et le quai « Disponible dès que le modèle est chargé. » jusqu’à la réponse du service worker. Le délai nominal est de trois secondes (src/isolation.ts:11 et 22). Il s’agit du libellé, les deux commandes sont activées indépendamment de cette attente. Délai réel non mesuré.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Observer le statut avant et après la réponse du cache sans anticiper la disponibilité hors connexion.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z02-016",
+      "severity": "low",
+      "category": "input-validation",
+      "subcategory": "horodatage-incompatible",
+      "file": "src/diagnostic.ts",
+      "line": 118,
+      "title": "Une date de journal incompatible prive les autres fiches du diagnostic",
+      "description": "Simulation Node avec deux fiches, dont une contenant une valeur BigInt dans le champ t de sa trace. Math.max rejette ce type avant la constitution du sélecteur. Le champ affiche « Journal illisible » pour toute la liste et la fiche saine devient inaccessible dans le diagnostic. src/sessions.ts:384 vérifie les segments, cette trace franchit la migration. Format artificiel, origine réelle inconnue.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester un horodatage incompatible avec une autre séance lisible dans le même lot.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    }
+  ],
+  "recheck": [
+    {
+      "ancien": "r1-z02-001",
+      "etat": "corrigé",
+      "preuve": "Comportement vérifié par lecture de src/management.ts:93-108. Un rejet obsolète revient avant de modifier la demande courante. Scénario dans tests/e2e/espace.spec.ts:249, non exécuté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-002",
+      "etat": "corrigé",
+      "preuve": "src/management.ts:65-73 conserve l’identifiant et contrôle l’objet après chaque attente. src/main.ts:1060 ferme la demande en navigation. Voir tests/e2e/espace.spec.ts:284, non exécuté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-003",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:525, 530, 538, 588 et 591 vérifie après les attentes que la prise est inactive et la route identique avant de montrer la fiche. Voir tests/e2e/espace.spec.ts:268, non exécuté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-004",
+      "etat": "corrigé",
+      "preuve": "src/management.ts:99-111 tient le verrou jusqu’à la fin de la transaction puis le rend. src/recorder.ts:167-177 et 500 emploie le même verrou. Exclusion limitée aux navigateurs avec Web Locks, comme documenté. Test navigateur tests/e2e/espace.spec.ts:302 non exécuté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-005",
+      "etat": "corrigé",
+      "preuve": "src/management.ts:68-87 traite la fiche disparue et les rejets de lecture ou de verrou par une alerte puis permet une autre demande. Voir tests/e2e/espace.spec.ts:321, non exécuté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-006",
+      "etat": "corrigé",
+      "preuve": "src/management.ts:103 transforme le retour nul de src/store.ts:363 en erreur avant tout appel à removed.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-007",
+      "etat": "corrigé",
+      "preuve": "src/management.ts:113-119 distingue l’échec du rendu après transaction et annonce que la suppression a été effectuée.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-008",
+      "etat": "corrigé",
+      "preuve": "src/install.ts:83-89 transforme le refus de lecture du témoin en false lors de la vérification initiale de src/main.ts:1086.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-009",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:1096 passe par la même lecture protégée de src/install.ts:83-89 pour le choix du guide, y compris avec modèle présent.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-010",
+      "etat": "corrigé",
+      "preuve": "src/install.ts:91-95 intercepte le rejet d’écriture du témoin appelé par src/main.ts:1160. Le moteur peut rester utilisable.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-011",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:1179-1181 active les deux commandes avant la réponse du cache. Simulation Node avec une promesse en attente, les deux valeurs disabled sont fausses. Libellé résiduel traité séparément.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-012",
+      "etat": "corrigé",
+      "preuve": "app/sw.js:96-99 utilise l’empreinte du manifeste pour le repli réseau. Le test tests/unit/cache.test.ts sur la ressource absente avec paramètres a réussi sous Node.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-013",
+      "etat": "corrigé",
+      "preuve": "app/sw.js:94-99 reprend le rejet d’ouverture ou de lecture et interroge le réseau. Test unitaire de cache inaccessible réussi sous Node.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-014",
+      "etat": "corrigé",
+      "preuve": "app/sw.js:18 et 63-70 distingue le dossier de publication et vérifie les clés des anciens caches. Test unitaire de conservation des autres installations réussi sous Node.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-015",
+      "etat": "corrigé",
+      "preuve": "src/isolation.ts:44-54 emploie le même signal pour les deux abonnements. finish annule ce signal et le minuteur à chaque issue.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-016",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:889-894 réserve les consignes iPhone à iOS et oriente Android installé vers les autorisations Android. Menus réels non vérifiés.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-017",
+      "etat": "corrigé",
+      "preuve": "src/diagnostic.ts:90-95 efface les quatre mesures du DOM et du résumé avant le nouvel essai. Cas prévu dans tests/e2e/diagnostic.spec.ts:195, non exécuté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-018",
+      "etat": "corrigé",
+      "preuve": "src/diagnostic.ts:127 renvoie null sur rejet. Simulation Node de showTrace et src/trace.ts:371, le rapport mentionne un état inconnu.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-019",
+      "etat": "partiel",
+      "preuve": "src/diagnostic.ts:166 attribue désormais null aux autres séances si le verrou est tenu. La première reçoit toujours true, même si le verrou appartient à une suppression (src/management.ts:99). Simulation Node du rapport de la première fiche.",
+      "nouveau": "r1-z02-007"
+    },
+    {
+      "ancien": "r1-z02-020",
+      "etat": "partiel",
+      "preuve": "src/main.ts:632 efface l’erreur après une suppression locale. À la réouverture après une suppression extérieure simulée, src/main.ts:652-663 maintient le bouton et l’affirmation de conservation avec zéro seconde à transcrire.",
+      "nouveau": "r1-z02-005"
+    },
+    {
+      "ancien": "r1-z02-021",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:929-933 distingue le rejet de getSession du résultat null et donne un message spécifique à l’échec de relecture.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-022",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:266-271 signale l’échec de la relecture depuis l’accueil et conseille de recharger la page.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-023",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:318 signale désormais explicitement que la liste doit être actualisée lorsque renderHome échoue après suppression pendant l’import.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-024",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:1145-1147 dirige vers le rendu des séances si la lecture échoue après une panne réseau. Une nouvelle lecture est alors possible.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-025",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:1095-1108 compte zéro séance sur lecture refusée et utilise tabUsed. Avec modèle totalement absent et témoin négatif, le guide mobile précède loadModel. Tests de src/install.ts:41 et 57 réussis sous Node.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-026",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:501-505 teste la route et l’identifiant retourné par hideSpeakers avant de remplacer shownSession et le texte.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-027",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:514-518 contrôle la route et l’identifiant retourné par showSpeakers avant de modifier la fiche.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-028",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:598-607 mémorise l’identifiant et vérifie la route après la copie et dans le traitement du rejet.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-029",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:613-622 mémorise l’identifiant et vérifie la route après le partage, y compris en cas de rejet.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-030",
+      "etat": "corrigé",
+      "preuve": "src/main.ts:208-210 attribue fr aux messages de remplacement quand l’extrait est vide.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-031",
+      "etat": "corrigé",
+      "preuve": "src/diagnostic.ts:98 fixe à 30 secondes le délai de la requête via AbortSignal.timeout. Le traitement d’échec réactive la commande ligne 114. Délai réel non mesuré.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-032",
+      "etat": "persistant",
+      "preuve": "src/diagnostic.ts:139-151 écarte toujours une trace sans date positive. Simulation Node avec trace de type chaîne sur une fiche aux segments valides, le champ annonce une absence de journal.",
+      "nouveau": "r1-z02-006"
+    },
+    {
+      "ancien": "r1-z02-033",
+      "etat": "corrigé",
+      "preuve": "src/sessions.ts:384-387 rejette les segments nuls ou absents et src/store.ts:109-112 isole la fiche. Le cas couvert par tests/e2e/diagnostic.spec.ts:209 concerne ces segments, pas une trace seule abîmée.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z02-034",
+      "etat": "corrigé",
+      "preuve": "src/sessions.ts:384-387 vérifie désormais pieces et segments avant src/main.ts:224-226. src/store.ts:109-112 compte les fiches rejetées. Une date manquante constitue un cas distinct.",
+      "nouveau": ""
+    }
+  ]
+}

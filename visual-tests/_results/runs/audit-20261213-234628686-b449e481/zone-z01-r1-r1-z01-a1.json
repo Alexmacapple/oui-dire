@@ -1,0 +1,1348 @@
+{
+  "run_id": "audit-20261213-234628686-b449e481",
+  "base_sha": "b449e4810c17239de01d7cf74fc47cc6c9c13c01",
+  "zone_id": "z01",
+  "agent_id": "r1-z01-a1",
+  "zone": "natif/android/outils/analyse.py",
+  "round": 1,
+  "files_audited": 16,
+  "files_read": {
+    "full": [
+      "natif/android/outils/analyse.py",
+      "natif/android/outils/analyse_asr.py",
+      "natif/android/outils/decodage_python.py",
+      "natif/android/outils/endurance.py",
+      "natif/android/outils/essai-asr.sh",
+      "natif/android/outils/essai.sh",
+      "natif/android/outils/essai_endurance.py",
+      "natif/android/outils/injecter.mjs",
+      "natif/android/outils/pousser-modele.sh",
+      "natif/android/outils/preparer-reperes.sh",
+      "natif/android/outils/reference_logmel.py",
+      "natif/android/outils/sonde.sh",
+      "natif/android/outils/test_analyse_asr.py",
+      "natif/android/outils/test_endurance.py",
+      "natif/android/outils/test_essai.py",
+      "natif/android/outils/ui.sh"
+    ],
+    "diff_only": [],
+    "not_read": []
+  },
+  "duration_ms": 287336,
+  "bugs": [
+    {
+      "id": "r1-z01-001",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "attente-trop-courte",
+      "file": "natif/android/outils/essai_endurance.py",
+      "line": 111,
+      "title": "La dernière seconde du délai de vidage échappe à la collecte",
+      "description": "Sur une horloge simulée, la file vidée à 90 s est bien recueillie. Une réponse disponible à 120 s tombe après la dernière lecture à 119 s et produit « Transcription inachevée ». CaptureService.kt:275-282 peut attendre deux secondes pour la capture puis 120 s pour le moteur. La latence réelle des commandes peut réduire cet écart.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Borner un essai à horloge simulée aux deux côtés de la dernière lecture.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai_endurance.py"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "range\\(120\\)|time.sleep|file_videe",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai_endurance.py:111",
+              "natif/android/outils/essai_endurance.py:113",
+              "natif/android/outils/essai_endurance.py:115",
+              "natif/android/outils/essai_endurance.py:165",
+              "natif/android/outils/essai_endurance.py:175",
+              "natif/android/outils/essai_endurance.py:186",
+              "natif/android/outils/essai_endurance.py:209"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai_endurance.py"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-002",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "retablissement-apres-echec",
+      "file": "natif/android/outils/essai.sh",
+      "line": 55,
+      "title": "Le Mac reprend sa source après un échec de coupure du micro hôte",
+      "description": "Avec le double de test_essai.py, les deux derniers appels à hostmicoff ont échoué. Le script sort à 1 mais restaure quand même la source initiale. Un échec simultané de l’arrêt de la prise pourrait donc exposer le micro physique si la liaison suit cette source. Ce dernier effet reste à vérifier sur appareil.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Le choix de la source à conserver en cas de panne engage les réglages audio de l’utilisateur.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "hostmic|MICRO_MAC|SwitchAudioSource|PRISE",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:33",
+              "natif/android/outils/essai.sh:34",
+              "natif/android/outils/essai.sh:54",
+              "natif/android/outils/essai.sh:55",
+              "natif/android/outils/essai.sh:56",
+              "natif/android/outils/essai.sh:58",
+              "natif/android/outils/essai.sh:59",
+              "natif/android/outils/essai.sh:67",
+              "natif/android/outils/essai.sh:68",
+              "natif/android/outils/essai.sh:69",
+              "natif/android/outils/essai.sh:76",
+              "natif/android/outils/essai.sh:83",
+              "natif/android/outils/essai.sh:160",
+              "natif/android/outils/essai.sh:165"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-003",
+      "severity": "medium",
+      "category": "security",
+      "subcategory": "collecte-du-volet",
+      "file": "natif/android/outils/essai.sh",
+      "line": 131,
+      "title": "Le volet de notifications conserve aussi les textes des autres applications",
+      "description": "En scénario b1, le double de l’interface a renvoyé une notification tierce. Son texte se trouve dans 2-absence-textes.txt malgré le filtrage de dumpsys ligne 137. Le script conserve aussi l’image du volet entier. L’exposition dépend des notifications présentes sur l’instance. Aucune notification réelle n’a été lue.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "La portée des captures à conserver pour les preuves doit être décidée explicitement.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "[Nn]otification|VOLET|UI textes|UI capture",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:3",
+              "natif/android/outils/essai.sh:4",
+              "natif/android/outils/essai.sh:82",
+              "natif/android/outils/essai.sh:85",
+              "natif/android/outils/essai.sh:87",
+              "natif/android/outils/essai.sh:92",
+              "natif/android/outils/essai.sh:115",
+              "natif/android/outils/essai.sh:130",
+              "natif/android/outils/essai.sh:131",
+              "natif/android/outils/essai.sh:132",
+              "natif/android/outils/essai.sh:134",
+              "natif/android/outils/essai.sh:136",
+              "natif/android/outils/essai.sh:137",
+              "natif/android/outils/essai.sh:156",
+              "natif/android/outils/essai.sh:162"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-004",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "file-incomplete",
+      "file": "natif/android/outils/essai.sh",
+      "line": 173,
+      "title": "L’essai court accepte une fin de traitement déclarée incomplète",
+      "description": "Le double a renvoyé file_videe avec complet à false et les trois fichiers non vides. Le parcours doze s’est terminé à 0. CaptureService.kt:281-283 émet aussi cet événement à expiration, puis attend encore le moteur. Le script peut donc archiver des segments encore provisoires. L’événement avec un arriéré est traité de la même façon.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester une fin réussie, une expiration et un arriéré avant toute interprétation du résultat.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "file_videe|arriere_depuis_s|complet|journal.jsonl",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:62",
+              "natif/android/outils/essai.sh:96",
+              "natif/android/outils/essai.sh:168",
+              "natif/android/outils/essai.sh:169",
+              "natif/android/outils/essai.sh:173"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-005",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "unchecked-exit",
+      "file": "natif/android/outils/essai.sh",
+      "line": 108,
+      "title": "La panne des trois lectures de PID laisse réussir l’essai court",
+      "description": "Avec un double qui échoue sur pidof, la sortie vaut 0 et les trois lignes de PID sont vides. Les substitutions aux lignes 108, 129 et 163 laissent horo reprendre le statut de tee. Le journal de suivi du processus devient inexploitable.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester les trois instants avec un PID réel simulé, puis une lecture en erreur.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "unchecked-exit",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "pid|horo|pipefail",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:9",
+              "natif/android/outils/essai.sh:26",
+              "natif/android/outils/essai.sh:69",
+              "natif/android/outils/essai.sh:70",
+              "natif/android/outils/essai.sh:82",
+              "natif/android/outils/essai.sh:92",
+              "natif/android/outils/essai.sh:94",
+              "natif/android/outils/essai.sh:99",
+              "natif/android/outils/essai.sh:108",
+              "natif/android/outils/essai.sh:110",
+              "natif/android/outils/essai.sh:119",
+              "natif/android/outils/essai.sh:120",
+              "natif/android/outils/essai.sh:124",
+              "natif/android/outils/essai.sh:126",
+              "natif/android/outils/essai.sh:129",
+              "natif/android/outils/essai.sh:142",
+              "natif/android/outils/essai.sh:144",
+              "natif/android/outils/essai.sh:149",
+              "natif/android/outils/essai.sh:151",
+              "natif/android/outils/essai.sh:157",
+              "natif/android/outils/essai.sh:159",
+              "natif/android/outils/essai.sh:163",
+              "natif/android/outils/essai.sh:167",
+              "natif/android/outils/essai.sh:180"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-006",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "pid-multiligne",
+      "file": "natif/android/outils/analyse_asr.py",
+      "line": 193,
+      "title": "Un horodatage de la ligne suivante devient un faux PID",
+      "description": "Dans un déroulé simulé avec « pid pendant l’absence » vide suivi d’une lecture à 6000, analyser ajoute 6000 aux PID. La classe des caractères non numériques absorbe le saut de ligne. La panne de pidof observée dans essai.sh produit cette forme de ligne et peut faire conclure à un redémarrage fictif.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler le cas d’un champ vide suivi d’une date et le cas de deux vrais PID.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-007",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "unchecked-exit",
+      "file": "natif/android/outils/essai.sh",
+      "line": 115,
+      "title": "Les échecs de capture d’écran sont compatibles avec une sortie à zéro",
+      "description": "Une simulation dans laquelle chaque UI capture renvoie 1 termine doze à 0. Le script perd les preuves avant, pendant et après l’absence, ainsi qu’avant l’arrêt. Les lignes 131-134 traitent de la même manière les deux variantes du volet. ui.sh:29 ouvre aussi le fichier avant de connaître le résultat de la commande.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier que chaque capture obligatoire est exploitable et que le nettoyage s’exécute après panne.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "unchecked-exit",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "UI capture|UI textes|statusbar|pipefail|\\.png",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:9",
+              "natif/android/outils/essai.sh:82",
+              "natif/android/outils/essai.sh:87",
+              "natif/android/outils/essai.sh:92",
+              "natif/android/outils/essai.sh:115",
+              "natif/android/outils/essai.sh:131",
+              "natif/android/outils/essai.sh:132",
+              "natif/android/outils/essai.sh:134",
+              "natif/android/outils/essai.sh:156",
+              "natif/android/outils/essai.sh:162"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-008",
+      "severity": "high",
+      "category": "error-handling",
+      "subcategory": "unchecked-exit",
+      "file": "natif/android/outils/essai-asr.sh",
+      "line": 15,
+      "title": "L’essai instrumenté peut valider d’anciennes références audio",
+      "description": "En simulation, tous les transferts ont échoué, puis le double d’instrumentation a renvoyé PASSED. Le script est sorti à 0 avec une sortie nommée. Les commandes de préparation et de copie des lignes 11 à 18 se poursuivent sous set -uo pipefail. EssaiTranscription.kt:85-101 relit le dossier privé conservé entre lancements. Si les anciennes références y sont encore disponibles, elles peuvent être validées à la place du lot demandé.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier le lot effectivement transmis et l’arrêt avant instrumentation pour chaque erreur de préparation.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "unchecked-exit",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai-asr.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "^",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai-asr.sh:1",
+              "natif/android/outils/essai-asr.sh:2",
+              "natif/android/outils/essai-asr.sh:3",
+              "natif/android/outils/essai-asr.sh:4",
+              "natif/android/outils/essai-asr.sh:5",
+              "natif/android/outils/essai-asr.sh:6",
+              "natif/android/outils/essai-asr.sh:7",
+              "natif/android/outils/essai-asr.sh:8",
+              "natif/android/outils/essai-asr.sh:9",
+              "natif/android/outils/essai-asr.sh:10",
+              "natif/android/outils/essai-asr.sh:11",
+              "natif/android/outils/essai-asr.sh:12",
+              "natif/android/outils/essai-asr.sh:13",
+              "natif/android/outils/essai-asr.sh:14",
+              "natif/android/outils/essai-asr.sh:15",
+              "natif/android/outils/essai-asr.sh:16",
+              "natif/android/outils/essai-asr.sh:17",
+              "natif/android/outils/essai-asr.sh:18",
+              "natif/android/outils/essai-asr.sh:19",
+              "natif/android/outils/essai-asr.sh:20"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai-asr.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-009",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "relecture-sortie-standard",
+      "file": "natif/android/outils/essai-asr.sh",
+      "line": 20,
+      "title": "Sans fichier de sortie, le script relit sa propre sortie standard",
+      "description": "Avec une sortie standard capturée par un tube et une instrumentation simulée réussie, grep renvoie 2 sur /dev/stdout. La ligne 19 dirige tee dans un autre tube puis la ligne 20 tente de rouvrir le descripteur de sortie du script en lecture. Avec un fichier explicite, le même double rend 0.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester le verdict dans les modes avec fichier et avec sortie capturée.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-010",
+      "severity": "high",
+      "category": "resource-leak",
+      "subcategory": "verrou-de-session",
+      "file": "natif/android/outils/sonde.sh",
+      "line": 12,
+      "title": "La sonde peut attendre indéfiniment après avoir lancé la prise",
+      "description": "Par lecture du script exécuté avec Bash, le verrou est situé dans un chemin temporaire propre à une ancienne session. Si son parent est absent, mkdir échoue à chaque tour après activation du micro hôte et demande de démarrage. La boucle masque l’erreur et dort deux secondes. L’arrêt ligne 15 n’est alors jamais atteint. Le chemin diffère aussi du verrou de essai.sh:20. Aucune prise réelle lancée.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Il faut déterminer les règles de réservation communes et la remise en état des entrées audio.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/sonde.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "^",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/sonde.sh:1",
+              "natif/android/outils/sonde.sh:2",
+              "natif/android/outils/sonde.sh:3",
+              "natif/android/outils/sonde.sh:4",
+              "natif/android/outils/sonde.sh:5",
+              "natif/android/outils/sonde.sh:6",
+              "natif/android/outils/sonde.sh:7",
+              "natif/android/outils/sonde.sh:8",
+              "natif/android/outils/sonde.sh:9",
+              "natif/android/outils/sonde.sh:10",
+              "natif/android/outils/sonde.sh:11",
+              "natif/android/outils/sonde.sh:12",
+              "natif/android/outils/sonde.sh:13",
+              "natif/android/outils/sonde.sh:14",
+              "natif/android/outils/sonde.sh:15",
+              "natif/android/outils/sonde.sh:16",
+              "natif/android/outils/sonde.sh:17"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/sonde.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-011",
+      "severity": "medium",
+      "category": "resource-leak",
+      "subcategory": "micro-hote-maintenu",
+      "file": "natif/android/outils/sonde.sh",
+      "line": 9,
+      "title": "La sonde laisse l’entrée hôte active après l’essai",
+      "description": "Lecture de la sonde entière. Elle demande hostmicoff puis hostmicon, joue dans BlackHole et termine sur tail. La dernière demande reste hostmicon même après un parcours réussi. Contrairement à essai.sh:67-68, elle sélectionne BlackHole pour la lecture seule. La source réellement captée dépend de la configuration du Mac, non vérifiée.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "La remise en état doit tenir compte de la source hôte initiale et du consentement à l’usage du micro.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/sonde.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "^",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/sonde.sh:1",
+              "natif/android/outils/sonde.sh:2",
+              "natif/android/outils/sonde.sh:3",
+              "natif/android/outils/sonde.sh:4",
+              "natif/android/outils/sonde.sh:5",
+              "natif/android/outils/sonde.sh:6",
+              "natif/android/outils/sonde.sh:7",
+              "natif/android/outils/sonde.sh:8",
+              "natif/android/outils/sonde.sh:9",
+              "natif/android/outils/sonde.sh:10",
+              "natif/android/outils/sonde.sh:11",
+              "natif/android/outils/sonde.sh:12",
+              "natif/android/outils/sonde.sh:13",
+              "natif/android/outils/sonde.sh:14",
+              "natif/android/outils/sonde.sh:15",
+              "natif/android/outils/sonde.sh:16",
+              "natif/android/outils/sonde.sh:17"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/sonde.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-012",
+      "severity": "medium",
+      "category": "integration",
+      "subcategory": "cible-divergente",
+      "file": "natif/android/outils/sonde.sh",
+      "line": 11,
+      "title": "La sonde peut envoyer ses clics à une autre instance",
+      "description": "Lecture croisée avec ui.sh:4-5. Les lignes 11 et 15 héritent de SERIE et ADB alors que les autres commandes imposent emulator-5556 et le SDK par défaut. Une valeur héritée différente cible deux instances pour un même essai. Aucun appareil consulté.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester les commandes émises avec des doubles et une autre valeur héritée de SERIE.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/sonde.sh",
+          "natif/android/outils/ui.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "^",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/sonde.sh:1",
+              "natif/android/outils/sonde.sh:2",
+              "natif/android/outils/sonde.sh:3",
+              "natif/android/outils/sonde.sh:4",
+              "natif/android/outils/sonde.sh:5",
+              "natif/android/outils/sonde.sh:6",
+              "natif/android/outils/sonde.sh:7",
+              "natif/android/outils/sonde.sh:8",
+              "natif/android/outils/sonde.sh:9",
+              "natif/android/outils/sonde.sh:10",
+              "natif/android/outils/sonde.sh:11",
+              "natif/android/outils/sonde.sh:12",
+              "natif/android/outils/sonde.sh:13",
+              "natif/android/outils/sonde.sh:14",
+              "natif/android/outils/sonde.sh:15",
+              "natif/android/outils/sonde.sh:16",
+              "natif/android/outils/sonde.sh:17",
+              "natif/android/outils/ui.sh:1",
+              "natif/android/outils/ui.sh:2",
+              "natif/android/outils/ui.sh:3",
+              "natif/android/outils/ui.sh:4",
+              "natif/android/outils/ui.sh:5",
+              "natif/android/outils/ui.sh:6",
+              "natif/android/outils/ui.sh:7",
+              "natif/android/outils/ui.sh:8",
+              "natif/android/outils/ui.sh:9",
+              "natif/android/outils/ui.sh:10",
+              "natif/android/outils/ui.sh:11",
+              "natif/android/outils/ui.sh:12",
+              "natif/android/outils/ui.sh:13",
+              "natif/android/outils/ui.sh:14",
+              "natif/android/outils/ui.sh:15",
+              "natif/android/outils/ui.sh:16",
+              "natif/android/outils/ui.sh:17",
+              "natif/android/outils/ui.sh:18",
+              "natif/android/outils/ui.sh:19",
+              "natif/android/outils/ui.sh:20",
+              "natif/android/outils/ui.sh:21",
+              "natif/android/outils/ui.sh:22",
+              "natif/android/outils/ui.sh:23",
+              "natif/android/outils/ui.sh:24",
+              "natif/android/outils/ui.sh:25",
+              "natif/android/outils/ui.sh:26",
+              "natif/android/outils/ui.sh:27",
+              "natif/android/outils/ui.sh:28",
+              "natif/android/outils/ui.sh:29",
+              "natif/android/outils/ui.sh:30",
+              "natif/android/outils/ui.sh:31",
+              "natif/android/outils/ui.sh:32"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/sonde.sh",
+          "natif/android/outils/ui.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-013",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "unchecked-exit",
+      "file": "natif/android/outils/sonde.sh",
+      "line": 13,
+      "title": "Une panne de lecture ou un clic refusé peut aboutir à un ancien journal",
+      "description": "Lecture de la sonde sous set -u. Une erreur de lancement, de clic ou de SoX est suivie des commandes suivantes. L’identifiant relu à la fin peut désigner la prise précédente. Les pipelines avec tr et tail peuvent eux-mêmes réussir après une erreur de lecture. Le résultat peut paraître normal ou vide malgré l’échec.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Simuler les erreurs de chaque étape et contrôler la provenance du journal final.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "unchecked-exit",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/sonde.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "^",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/sonde.sh:1",
+              "natif/android/outils/sonde.sh:2",
+              "natif/android/outils/sonde.sh:3",
+              "natif/android/outils/sonde.sh:4",
+              "natif/android/outils/sonde.sh:5",
+              "natif/android/outils/sonde.sh:6",
+              "natif/android/outils/sonde.sh:7",
+              "natif/android/outils/sonde.sh:8",
+              "natif/android/outils/sonde.sh:9",
+              "natif/android/outils/sonde.sh:10",
+              "natif/android/outils/sonde.sh:11",
+              "natif/android/outils/sonde.sh:12",
+              "natif/android/outils/sonde.sh:13",
+              "natif/android/outils/sonde.sh:14",
+              "natif/android/outils/sonde.sh:15",
+              "natif/android/outils/sonde.sh:16",
+              "natif/android/outils/sonde.sh:17"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/sonde.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-014",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "arrondi-pcm",
+      "file": "natif/android/outils/decodage_python.py",
+      "line": 38,
+      "title": "Le redécodage perd un échantillon et parfois une trame log-mel",
+      "description": "Calcul sur les preuves versionnées. La ligne 5 de preuves/endurance/une-minute/segments.jsonl donne 31,049999999999997 s, soit 496799,99999999994 échantillons. int retient 496799 au lieu de 496800. Dix-huit fins sur 98 présentent aussi cet écart sur dix minutes. Direct.kt:199-200 utilise des bornes en échantillons et reference_logmel.py:46 divise la longueur par 160 avec troncature. Une trame peut disparaître du contrôle Python. Le modèle n’a pas été exécuté.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Comparer les tailles de tranches exactes sur les preuves avant de refaire la comparaison des textes.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-015",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "derniere-trame",
+      "file": "natif/android/outils/decodage_python.py",
+      "line": 48,
+      "title": "La détection de parole omet le dernier bloc complet du WAV",
+      "description": "Lecture de range avec une borne exclue. Pour 960 échantillons, seul l’indice 0 est examiné. Une parole commençant dans le second bloc de 480 échantillons passe inaperçue. Le fichier plus court qu’un bloc produit aussi une liste vide.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester des durées multiples de 480 et une fin partielle avec parole terminale.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-016",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "horodatage-incomplet",
+      "file": "natif/android/outils/analyse.py",
+      "line": 73,
+      "title": "Le bilan audio échoue sur un déroulé interrompu",
+      "description": "Dans le calcul des trois dates, un marqueur absent donne None puis group(1) lève AttributeError. Cette voie est distincte du chargeur corrigé dans analyse_asr.py:88-92. Elle concerne les prises interrompues dont le déroulé est conservé.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester la lecture d’un déroulé complet puis de chaque marqueur manquant.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-017",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "journal-vide",
+      "file": "natif/android/outils/analyse.py",
+      "line": 84,
+      "title": "Un journal sans seconde fait échouer le bilan audio",
+      "description": "Lecture de secondes[0] après filtrage. Un journal limité aux événements de début et d’arrêt provoque IndexError avant toute analyse. CaptureService.kt:233-246 écrit sa première seconde après accumulation de 16000 échantillons seulement.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Rejouer les journaux avec événements seuls et avec une première seconde valide.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-018",
+      "severity": "medium",
+      "category": "error-handling",
+      "subcategory": "correlation-vide",
+      "file": "natif/android/outils/analyse.py",
+      "line": 98,
+      "title": "Le recalage audio échoue sur une capture très courte",
+      "description": "Lorsque le décalage testé atteint la taille de l’enveloppe, la tranche est vide. En exécution isolée, correlation([1], []) lève StatisticsError dans fmean. Une tranche incomplète non vide est comparée à une référence plus longue, ce qui fausse aussi le dénominateur.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier des extraits de longueur égale et des captures interrompues avant le recalage.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-019",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "arrondi-enveloppe",
+      "file": "natif/android/outils/analyse.py",
+      "line": 108,
+      "title": "Des bornes de phrase reculent de 100 ms lors du découpage",
+      "description": "Calcul sur les pas de 0,1 s employés par phrases. À l’indice 43, int(4.3 / PAS) vaut 42. Les tranches des lignes 108 et 110 et les exclusions des blancs ligne 128 peuvent inclure le pas précédent ou perdre le dernier, ce qui décale la mesure de niveau.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler que chaque indice retrouve exactement son pas après conversion en secondes.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-020",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "nombre-compose",
+      "file": "natif/android/outils/analyse_asr.py",
+      "line": 48,
+      "title": "« Repère dix-huit » est reconnu comme le dixième numéro exact",
+      "description": "En exécution isolée, markers sur « Repère dix-huit. La réunion sur la terrasse. » renvoie le numéro 10 marqué exact. La frontière de mot devant le trait d’union suffit à terminer la correspondance. Les deux bilans réutilisent cette règle pour les numéros.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier les nombres composés et les dix numéros attendus en lettres et en chiffres.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-021",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "simulation-independante-des-clics",
+      "file": "natif/android/outils/test_essai.py",
+      "line": 101,
+      "title": "Le parcours dit complet réussit même sans démarrer la prise",
+      "description": "Sur une copie temporaire, remplacer le clic de démarrage par true laisse réussir test_parcours_complet_et_nom_deja_utilise. Même constat pour la suppression du clic d’arrêt normal dans ce seul test. Le double annonce Enregistrement en cours et file_videe indépendamment des gestes. Le résultat du test ne démontre donc pas la séquence réelle.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Relier le double aux transitions et vérifier que chaque suppression rend le parcours positif rouge.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-022",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "controle-vide",
+      "file": "natif/android/outils/test_essai.py",
+      "line": 106,
+      "title": "La suppression du relevé de notifications satisfait encore le test",
+      "description": "Sur une copie temporaire, remplacer toute la collecte filtrée par true avec redirection vide laisse le test positif réussir. Le double fournit exclusivement un titre étranger. Une implémentation qui perd aussi la notification du prototype satisfait donc l’assertion négative.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Introduire une ligne du prototype et vérifier à la fois sa présence et l’exclusion du texte étranger.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-023",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "xml-partage",
+      "file": "natif/android/outils/ui.sh",
+      "line": 10,
+      "title": "Deux lectures d’interface partagent les mêmes fichiers XML",
+      "description": "Lecture croisée des appels de essai.sh, sonde.sh et essai_endurance.py. Les chemins /sdcard/ui.xml et outils/ui.xml sont fixes. Deux lectures simultanées, y compris pour deux séries différentes côté Mac, peuvent remplacer le contenu entre dump et grep. Les coordonnées calculées peuvent alors provenir d’un autre écran. Aucun clic réel exécuté.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Tester deux lectures concurrentes sur écrans simulés distincts et vérifier les coordonnées retenues.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/ui.sh",
+          "natif/android/outils/essai.sh",
+          "natif/android/outils/essai_endurance.py",
+          "natif/android/outils/sonde.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "ui.xml|dump|SERIE",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/ui.sh:5",
+              "natif/android/outils/ui.sh:8",
+              "natif/android/outils/ui.sh:9",
+              "natif/android/outils/ui.sh:10",
+              "natif/android/outils/ui.sh:14",
+              "natif/android/outils/ui.sh:15",
+              "natif/android/outils/ui.sh:20",
+              "natif/android/outils/ui.sh:22",
+              "natif/android/outils/ui.sh:25",
+              "natif/android/outils/ui.sh:29",
+              "natif/android/outils/essai.sh:17",
+              "natif/android/outils/essai.sh:18",
+              "natif/android/outils/essai.sh:30",
+              "natif/android/outils/essai.sh:38",
+              "natif/android/outils/essai.sh:39",
+              "natif/android/outils/essai.sh:103",
+              "natif/android/outils/essai.sh:122",
+              "natif/android/outils/essai.sh:123",
+              "natif/android/outils/essai.sh:137",
+              "natif/android/outils/essai.sh:138",
+              "natif/android/outils/essai.sh:148",
+              "natif/android/outils/essai_endurance.py:38",
+              "natif/android/outils/essai_endurance.py:107",
+              "natif/android/outils/essai_endurance.py:149",
+              "natif/android/outils/essai_endurance.py:151",
+              "natif/android/outils/essai_endurance.py:208",
+              "natif/android/outils/essai_endurance.py:210",
+              "natif/android/outils/essai_endurance.py:216",
+              "natif/android/outils/essai_endurance.py:218",
+              "natif/android/outils/essai_endurance.py:224",
+              "natif/android/outils/essai_endurance.py:241",
+              "natif/android/outils/essai_endurance.py:242",
+              "natif/android/outils/essai_endurance.py:259"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/ui.sh",
+          "natif/android/outils/essai.sh",
+          "natif/android/outils/essai_endurance.py",
+          "natif/android/outils/sonde.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-024",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "decoupage-des-chemins",
+      "file": "natif/android/outils/preparer-reperes.sh",
+      "line": 16,
+      "title": "Un répertoire temporaire avec espaces casse la concaténation audio",
+      "description": "Par lecture de Bash, les dix chemins pourtant cités pendant la préparation sont réinjectés via une substitution non protégée dans la commande SoX. Si mktemp renvoie un chemin avec une espace, Bash le divise en plusieurs arguments et la concaténation échoue.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier les arguments de SoX avec un répertoire temporaire contenant une espace.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-025",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "variance-indefinie",
+      "file": "natif/android/outils/reference_logmel.py",
+      "line": 62,
+      "title": "Une entrée d’une trame produit une référence log-mel non finie",
+      "description": "Lecture du calcul pour un WAV de 160 à 319 échantillons. Le nombre de trames vaut un et ddof=1 donne une variance de dénominateur nul. Le terme ajouté après l’écart-type ne rend pas la normalisation finie. Traits.kt:124-125 rejette ces entrées. Le cas a été examiné par lecture, NumPy étant indisponible dans cet environnement.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Contrôler les entrées de zéro, une et deux trames ainsi que la parité avec la référence normale.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-026",
+      "severity": "medium",
+      "category": "logic-error",
+      "subcategory": "veille-non-atteinte",
+      "file": "natif/android/outils/essai.sh",
+      "line": 148,
+      "title": "Le cas doze se termine normalement avec un état ACTIVE",
+      "description": "En simulation du scénario doze, le double a répondu ACTIVE au relevé avant réveil. La valeur apparaît dans le déroulé et le script sort à 0. Le bilan court analyse_asr.py:147-150 utilise les heures de départ et de retour, y compris si la cible n’est pas en veille profonde. La collecte seule ne prouve donc pas la condition annoncée.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Il faut distinguer la réussite technique de la collecte et la validité expérimentale de la veille.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh",
+          "natif/android/outils/analyse_asr.py"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "deviceidle|VEILLE|veille|doze",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:3",
+              "natif/android/outils/essai.sh:13",
+              "natif/android/outils/essai.sh:34",
+              "natif/android/outils/essai.sh:35",
+              "natif/android/outils/essai.sh:37",
+              "natif/android/outils/essai.sh:38",
+              "natif/android/outils/essai.sh:53",
+              "natif/android/outils/essai.sh:72",
+              "natif/android/outils/essai.sh:117",
+              "natif/android/outils/essai.sh:120",
+              "natif/android/outils/essai.sh:121",
+              "natif/android/outils/essai.sh:123",
+              "natif/android/outils/essai.sh:124",
+              "natif/android/outils/essai.sh:139",
+              "natif/android/outils/essai.sh:147",
+              "natif/android/outils/essai.sh:148",
+              "natif/android/outils/essai.sh:149",
+              "natif/android/outils/essai.sh:152",
+              "natif/android/outils/essai.sh:153",
+              "natif/android/outils/essai.sh:154"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh",
+          "natif/android/outils/analyse_asr.py"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-027",
+      "severity": "medium",
+      "category": "race-condition",
+      "subcategory": "demarrage-incertain",
+      "file": "natif/android/outils/essai.sh",
+      "line": 82,
+      "title": "Une réponse perdue après le clic initial peut laisser la prise active",
+      "description": "Dans une simulation où le clic de démarrage revient en erreur, le script sort à 1 sans tenter l’arrêt. PRISE passe à 1 seulement après le retour du clic. Si la commande a été exécutée mais que sa réponse a été perdue, le rappel de sortie saute l’arrêt. Cette exécution côté appareil reste hypothétique.",
+      "fix_tier": "human-only",
+      "fix_tier_reason": "Toute tentative d’arrêt doit distinguer une nouvelle prise de celle d’un tiers.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/essai.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "PRISE|Démarrer|Arrêter|services",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/essai.sh:30",
+              "natif/android/outils/essai.sh:31",
+              "natif/android/outils/essai.sh:34",
+              "natif/android/outils/essai.sh:54",
+              "natif/android/outils/essai.sh:82",
+              "natif/android/outils/essai.sh:83",
+              "natif/android/outils/essai.sh:138",
+              "natif/android/outils/essai.sh:164",
+              "natif/android/outils/essai.sh:165"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/essai.sh"
+        ]
+      },
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-028",
+      "severity": "low",
+      "category": "logic-error",
+      "subcategory": "sourdine-inconnue",
+      "file": "natif/android/outils/analyse.py",
+      "line": 160,
+      "title": "Le bilan audio confond sourdine inconnue et absence de signalement",
+      "description": "Lecture du calcul pour la fenêtre et la séance entière, lignes 160 et 166. Les valeurs null et false ajoutent toutes deux zéro au nombre affiché comme muet_systeme. CaptureService.kt:236-243 écrit null si la configuration est indisponible. Le bilan audio peut donc être interprété comme une mesure malgré l’absence de données.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier séparément les valeurs positives, négatives et inconnues dans les deux fenêtres.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": null,
+      "confidence": "high",
+      "verification_score": null,
+      "verified": null
+    },
+    {
+      "id": "r1-z01-029",
+      "severity": "medium",
+      "category": "input-validation",
+      "subcategory": "coordonnees-invalides",
+      "file": "natif/android/outils/ui.sh",
+      "line": 24,
+      "title": "Un nœud sans coordonnées exploitables déclenche un clic à l’origine",
+      "description": "Lecture de toucher. Si le texte correspond mais que bounds est absent ou contient des coordonnées négatives, le filtre ne renvoie aucun nombre. Les quatre variables vides valent zéro en arithmétique Bash. La commande tente alors le point (0, 0). Aucun geste réel exécuté.",
+      "fix_tier": "test-first",
+      "fix_tier_reason": "Vérifier les coordonnées émises sur deux extraits XML simulés, avec et sans rectangle valide.",
+      "fix_applied": false,
+      "fix_commit": "",
+      "fix_evidence": null,
+      "negative_evidence": {
+        "claim": "missing-construct",
+        "complete": true,
+        "scope": [
+          "natif/android/outils/ui.sh"
+        ],
+        "exclusions": [],
+        "searches": [
+          {
+            "query": "bounds|read -r|tap|x1|y1",
+            "mode": "regex",
+            "matches": [
+              "natif/android/outils/ui.sh:21",
+              "natif/android/outils/ui.sh:24",
+              "natif/android/outils/ui.sh:25"
+            ]
+          }
+        ],
+        "inspected_files": [
+          "natif/android/outils/ui.sh"
+        ]
+      },
+      "confidence": "medium",
+      "verification_score": null,
+      "verified": null
+    }
+  ],
+  "recheck": [
+    {
+      "ancien": "r1-z01-001",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai_endurance.py:87-100 et 170. latest propage l’erreur avant le clic. Le test de panne initiale, test_endurance.py:185, passe.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-002",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai_endurance.py:103-109 et 172-179. Le nettoyage est enregistré avant le clic et recherche un service actif même sans identifiant. Le test test_endurance.py:339 confirme l’arrêt simulé sans lecture.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-003",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai_endurance.py:172-174 et 235-242. Les rappels ExitStack tentent la remise en état et l’arrêt même après une erreur de réveil. Le test test_endurance.py:320 passe. Une erreur de clic suspend la collecte, ce qui évite d’archiver une prise encore active.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-004",
+      "etat": "partiel",
+      "preuve": "natif/android/outils/essai_endurance.py:111-117. À 90 secondes simulées, la collecte attend bien. À 120 secondes, la dernière lecture précède la réponse. Les fichiers ne sont plus archivés prématurément.",
+      "nouveau": "r1-z01-001"
+    },
+    {
+      "ancien": "r1-z01-005",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai_endurance.py:147. La tranche [:1] sur une sortie vide renvoie [] et déclenche le diagnostic RuntimeError.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-006",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai_endurance.py:35-39 et ui.sh:4-5. Les clics héritent du même chemin ADB et de la même série que le pilote.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-007",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai_endurance.py:135-137 et 199. Seules les lignes terminées sont décodées. Le test de dernière ligne partielle, test_endurance.py:317, passe.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-008",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:125-129 et 192. La minute du retour doit correspondre à la durée demandée. Le test test_endurance.py:221 rejette le recalcul tronqué.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-009",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:54 et analyse_asr.py:80-82. Le décompte du préfixe exclut les lignes vides et inachevées. Test test_endurance.py:226 réussi.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-010",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:85-99. Le rang définit les attentes et les deux bornes du segment conditionnent désormais la preuve. À 20 secondes de départ simulé, le repère 4 manque et la continuité est fausse.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-011",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:130-136. Les écarts internes doivent être strictement positifs et sous deux secondes. Le test de rupture dans test_endurance.py:233 passe.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-012",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:137-142. Un arriéré non nul invalide le vidage. Le cas à 40 secondes de test_endurance.py:239 rend la continuité fausse.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-013",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:144-148 et 191. Une mesure inconnue donne None et empêche le succès. Le cas null de test_endurance.py:238 passe.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-014",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:79-82 et analyse_asr.py:62-77. Après inversion simulée des numéros 1 et 2, le bilan passe de 20 à 18 numéros exacts.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-015",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/endurance.py:79 et analyse_asr.py:65-75. Le cas simulé « quai numéro. Repère sept. » signale le repère 2 dans les fins à vérifier et invalide la continuité.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-016",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/analyse_asr.py:65-75. L’exécution de markers sur la phrase tronquée suivie de « Repère sept » donne une fin fausse pour le repère 2.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-017",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/analyse_asr.py:68-71. Le découpage par mots ne retourne aucun repère pour « Un entrain fou. » en exécution isolée.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-018",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/analyse_asr.py:169-185. Le texte de la phrase prime sur le numéro isolé. Le test test_analyse_asr.py:105 confirme que la phrase tardive n’est pas créditée.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-019",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/analyse_asr.py:111-113 et 180-182. Une horloge vide donne None, confirmé par test_analyse_asr.py:112.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-020",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/analyse_asr.py:88-92. L’absence d’un marqueur produit désormais une ValueError explicite. Le test test_analyse_asr.py:116 passe. Le bilan audio distinct est traité séparément.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-021",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/test_endurance.py:95 et 259. Le test de refus isolé reste vert après substitution d’un refus permanent, mais la mutation échoue désormais sur le parcours positif des deux démarrages.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-022",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/test_endurance.py:130 et 297-303. La lecture de la séance précédente via shell fait échouer le test ciblé. Supprimer le clic de démarrage fait échouer le test du parcours positif.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-023",
+      "etat": "partiel",
+      "preuve": "natif/android/outils/essai.sh:54-59. L’arrêt est tenté en premier et le statut final reflète la panne. La source initiale a néanmoins été restaurée malgré deux échecs de hostmicoff simulés.",
+      "nouveau": "r1-z01-002"
+    },
+    {
+      "ancien": "r1-z01-024",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:56-63. Le statut de restauration est conservé et la source relue. La panne restore de test_essai.py:121 renvoie un échec.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-025",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:20 et 32. Le verrou utilise TMPDIR et un seul mkdir. Le test test_essai.py:114 confirme le refus sans modification du micro.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-026",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:54, 65, 83 et 99. Une fois la prise lancée, le départ sur moteur non prêt passe par le rappel d’arrêt. En simulation moteur_erreur, un arrêt est demandé et le code de sortie vaut 1.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-027",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:35-54, 65-66 et 117. Les interruptions entraînent le nettoyage des lecteurs, la sortie de veille et la restauration de la batterie. Effet réel non vérifié.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-028",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:157-159. Un statut non nul de wait quitte avant le message de fin. La panne sox de test_essai.py:121 est détectée.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-029",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:164-173. Un clic en erreur interrompt le parcours et le journal doit contenir file_videe. La panne stop de test_essai.py:121 est détectée. La valeur complet constitue un problème distinct.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-030",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:16-18 et ui.sh:4-5. La cible exportée impose emulator-5556. Le test test_essai.py:99 passe malgré la valeur héritée autre.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-031",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:21-22. Un dossier déjà présent fait échouer mkdir avant les écritures. Le second lancement de test_essai.py:105 est rejeté.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-032",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:13. Un scénario inconnu est rejeté avant toute commande sur la cible comme le confirme test_essai.py:110.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-033",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:174-178. L’échec de logcat interrompt le script avant production des extraits. Le test test_essai.py:131 confirme l’absence de faux relevé HAL.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-034",
+      "etat": "partiel",
+      "preuve": "natif/android/outils/essai.sh:131-137. Le filtrage de dumpsys est corrigé, mais dans le cas b1 un texte tiers simulé a été conservé dans le relevé du volet.",
+      "nouveau": "r1-z01-003"
+    },
+    {
+      "ancien": "r1-z01-035",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:80-81 et 93-94. La lecture directe doit réussir et donner un identifiant valide et différent. La panne pointer de test_essai.py:121 est détectée.",
+      "nouveau": ""
+    },
+    {
+      "ancien": "r1-z01-036",
+      "etat": "corrigé",
+      "preuve": "natif/android/outils/essai.sh:169-173. Les trois copies passent par un fichier provisoire non vide et le statut de lecture est vérifié. La panne audio de test_essai.py:121 renvoie un échec.",
+      "nouveau": ""
+    }
+  ],
+  "controles": [
+    "Les 32 tests de python3 -B -m unittest discover -s natif/android/outils -v ont réussi. Syntaxe Bash des six scripts et Node.js vérifiée.",
+    "Les bilans recalculés des preuves archivées de 1 et 10 minutes indiquent 8/10 et 98/100 mots-clés. La continuité échoue dans les deux cas. Quatre dossiers de veille ont également été relus.",
+    "Les simulations utilisent uniquement des doubles et des fichiers temporaires. Aucun accès à un appareil, à un émulateur ou à un micro réel. Aucun décodage ONNX exécuté."
+  ]
+}
