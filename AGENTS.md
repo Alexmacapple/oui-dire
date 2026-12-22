@@ -56,6 +56,10 @@ Ouï-dire est une web app installable sur téléphone, à ajouter à l'écran d'
 - Micro remplacé par des fichiers audio de référence (technique du faux micro d'Earshot) ; taux d'erreur sur les mots (WER) inférieur ou égal à 15 %.
 - La définition de « terminé » de la première version est dans la spec, issue #1.
 
+## Commentaires dans le code
+
+Ne pas ajouter d'historique, d'audit, de relecture ni de numéro de ticket dans les commentaires : les mettre dans le commit ou l'issue. Ne supprimer aucune explication existante sans l'avoir d'abord déplacée dans la documentation.
+
 ## Preuves exigées
 
 - Ne déclarer une fonction faite qu'avec sa preuve : test automatisé qui passe, ou mesure sur téléphone réel nommée (appareil, version d'iOS, durée, résultat).
