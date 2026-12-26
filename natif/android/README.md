@@ -35,7 +35,7 @@ adb -s emulator-5556 install -r app/build/outputs/apk/debug/app-debug.apk
 outils/pousser-modele.sh   # facultatif : sinon, toucher « Télécharger le modèle » dans l'app
 ```
 
-L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Les annexes (`model.json`, `tokenizer.json`, `mel_filters.bin`) sont copiées de `app/assets/` à la construction.
+L'AVD `oui-dire-natif` est un Pixel 7 sous Android 16 (API 36, arm64). Pour les deux émulateurs de la version web, supprimés, voir [comment les recréer](../../docs/protocoles/recreer-emulateurs-android.md). Les annexes (`model.json`, `tokenizer.json`, `mel_filters.bin`) sont copiées de `app/assets/` à la construction.
 
 ## Tests
 
