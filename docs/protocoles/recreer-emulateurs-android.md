@@ -39,4 +39,4 @@ Sur `oui-dire-pixel`, ouvrir ensuite <https://alexmacapple.github.io/oui-dire/> 
 ## Vérifié le 26 décembre 2026
 
 - Android 16 : un émulateur d’essai créé ainsi a démarré avec Android 16 et Chrome 133.0.6943.137, puis a été supprimé.
-- Android 17 : la création passe avec l’image déjà présente. Le démarrage d’un émulateur recréé et le téléchargement de l’image n’ont pas été essayés.
+- Android 17 : la création passait avec l’image en révision 7, supprimée ensuite (8,2 Go). Google propose désormais la révision 8 : la version de Chrome peut différer de 149.0.7827.5. Le téléchargement et le démarrage d’un émulateur recréé n’ont pas été essayés.
